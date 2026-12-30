@@ -56,118 +56,8 @@ docs/
     └── tunneler-algorithms.md        # Dungeon tunneler algorithm research report
 ```
 
-### design/game-spec.md — the master specification
 
-Version history is kept in the header changelog (v0.2 → v0.10); v0.10 folded the §19.2 open
-questions into the body (first-person grid view confirmed, random encounters on, 4–8 quests
-per story arc each covering one dungeon, hard level cap 100, TPK penalty, topic-menu +
-free-text dialog, English v1, deterministic blacksmith recipes). 21 numbered sections:
 
-| § | Topic |
-|---|---|
-| 1–4 | Vision, design pillars, prototype references, core loop |
-| 5 | Campaigns & save system (§5.2 pins the on-disk save layout) |
-| 6 | Story arc — LLM-generated campaign story; the castle Ruler gives the whole arc |
-| 7 | Town hub (8 locations; Blacksmith's Forge first per §7 table order) |
-| 8 | Characters, classes & progression (20-class tree, XP curve, cap 100) |
-| 9 | Combat (flagged for a dedicated design pass — shipped as `design/combat.md`) |
-| 10 | Economy & shops |
-| 11 | Quests & flags (castle/quest-giver story flow) |
-| 12 | Dungeon generation (§12.2 v3 corridor-walker spec, §12.3 level scaling, §12.5 travelable list, §12.6 QuestBinder, §12.7 tile codes, §12.8 encounters) |
-| 13 | LLM integration (action protocol, Chronicler arc authoring) |
-| 14 | Data models (Core, deterministic) |
-| 15 | Asset pipeline — LLM selects, never generates art (theme/boss/item catalogs) |
-| 16 | UI (prototype-faithful) |
-| 17 | Code architecture (maps onto the repo layout) |
-| 18 | Testing strategy |
-| 19 | Risks & open questions |
-| 20 | Milestones (M1/M2 rows — the basis for each plan) |
-| 21 | Proofs of Concept — §21.1 POC 1 gate, §21.2 POC 2 gate (acceptance criteria) |
-
-### plans/ — per-milestone implementation plans
-
-Each plan is the authoritative task-card document for one milestone and follows a common
-structure: §1 what the milestone is (quoting the spec §20 milestone row) + what already
-exists ("do not rebuild" table), §2 delegation rules (one task card = one fresh subagent,
-sequential dispatch, orchestrator commits), §4 numbered design decisions (D#), §5 API sketch
-+ file map, §6 task cards (T#.#) each with a Verify section, §7 deferred scope, Appendix A
-spec excerpts. Plans are written to be handed to subagents with only the relevant excerpts.
-
-- **poc1.md** (619 lines) — campaign generator + grid-map validator; baseline: M0 done, no
-  `LlmRpg.Core` existed yet. Acceptance = spec §21.1 gate (BFS connectivity, ≥3 dead ends,
-  stairs/entrance placement, feature weight table). Status: done 2026-12-20.
-- **poc2.md** (428 lines) — dungeon walkthrough without combat; baseline: POC 1 done (17
-  test suites). Explores movement/collision, tile events, flags, per-dungeon persistence +
-  re-entry resume, MonoGame exploration scene. Acceptance = spec §21.2. Status: done 2026-12-21.
-- **m1.md** (552 lines) — characters, class tree, combat skeleton, saves; baseline: POC 1+2
-  done (21 suites). 4 phases / 13 task cards (T1.1–T4.2), decisions D1–D10. Status: done,
-  30 suites green.
-- **m2.md** (628 lines) — town hub: 8 locations, deterministic shops, guild recruit/party,
-  status screen, title + campaign lifecycle; decisions D1–D13. Status: done 2026-12-22
-  (phase 6 shipped — acceptance suite + playtest; 36 suites green).
-- **m3.md** (841 lines) — LLM dialog: the action protocol + grammar-constrained action
-  engine (in-process → sidecar → canned), DialogScene (portrait + typewriter + topics),
-  town talk rows; decisions D1–D15; §2.4 ticks each card's checkpoint. Status: done
-  2026-12-24 (4 phases; §20 sidecar gate CLOSED at 0.0% invalid-after-repair;
-  m3-phase-4 handoff).
-- **m4.md** (656 lines) — quests & flags: quest domain, flag registry, add_quest/turn-in
-  loop, journal visibility; decisions D1–D12. Status: done 2026-12-24 (5 phases;
-  m4-phase-5 handoff).
-- **m5.md** (786 lines) — dungeon crawl: exploration integration, battles, random
-  encounters, scaling, persistence, travel list; D1–D14 + the Phase 0 combat design pass
-  (`docs/design/combat.md`). Status: done 2026-12-24 (5 phases; m5-phase-5 handoff).
-- **m6.md** (746 lines) — story arc: chronicler generation, boss selection, final
-  confrontation, epilogue; campaign continue/old/new; D1–D15. Status: done 2026-12-24
-  (4 phases + session carryover; m6-phase-4 handoff).
-- **m7.md** (928 lines) — content & polish: 3 theme packs, portrait set, balance pass,
-  latency tuning, CPU fallback; D1–D11. Status: done 2026-12-25 — T6.1 acceptance green +
-  T6.2 owner sign-off; the six playtest findings became M8–M13.
-- **playtest-fixes.md** (223 lines) — the M8–M13 fix-milestone queue from the owner's M7
-  ship-candidate playtest (each finding → a fix milestone; D-pins record the decisions,
-  e.g. D-M8-1 think-cap). Status: M8–M13 all done (2026-12-25/26 — README status lines).
-- **m14-status-equip.md** (107 lines) — M14 status button + equip gear (town/dungeon;
-  combat excluded). Status: done 2026-12-26 (m14-handoff; smoke 18/18).
-
-### handoffs/ — session-to-session memory
-
-One file per completed unit of work — 51 files total. Early milestones (POC 2 – M7) used
-per-phase files `<milestone>-phase-<N>-handoff.md`; from M8 on, one `<milestone>-handoff.md`
-per milestone. Specials: mid-phase session carryovers (`m3-phase-3-session-handoff.md`,
-`m6-session-handoff.md`), a phase checkpoint (`m4-phase-2-t2.2-handoff.md`), milestone
-addenda (`m7-t62-playtest-feedback.md`, `m8-story-dialogue-handoff.md`) and a feature
-handoff (`campaign-script-generation-handoff.md` — the post-M14 campaign-script work).
-Each records:
-
-- **State at handoff** — build/test status (suite count), commit chain hashes, clean tree.
-- **What the phase shipped** — per task card, with file names.
-- **Deviations from the plan (record)** — every judgment call made without owner sign-off
-  (e.g. the `:02`→`:00` format-string bug fix in M1 phase 2; the controls rework in POC 2
-  phase 3 that superseded a §7 deferral). These are deliberately kept, not papered over.
-- **New API surface** — exact signatures/contracts the *next* phase's subagent prompts
-  must reference ("do not re-derive or edit" notes on final APIs).
-- **Orchestration conventions** — sequential subagent dispatch, subagents never commit,
-  verify each card's Verify section yourself, write the next handoff doc after the phase.
-
-The phase-4/final handoff doubles as the milestone sign-off: M1's final handoff records the
-§20 acceptance gate evidence (full-suite green run = sign-off) and what M2 builds on.
-
-Mid-phase SESSION handoffs (state carryover when a session ends before a phase completes)
-use `<milestone>-phase-<N>-session-handoff.md`. The real phase handoff still lands after
-the phase commit; the session handoff records the unresolved state so the next session can
-resume without re-deriving anything.
-
-### research/ — research records
-
-- **session1.md** (372 lines) — the feasibility spike that decided the whole tech stack:
-  model facts (Raon-1 nano: 3.1B params, hybrid linear-attention + MLA), latency
-  benchmarks of LiteRT-LM vs the llama.cpp fork (fork wins: CPU ~2–3 s, Vulkan ~0.5–0.8 s
-  per reply), hosting architecture options, and the confirmed decisions (name `llm-rpg`,
-  desktop-only, MonoGame/C#).
-- **tunneler-algorithms.md** (406 lines) — literature review of tunneler-family dungeon
-  generators (DungeonMaker/Cogmind lineage, Tyrant/accretion digger, DLA, rooms-and-mazes)
-  with a recommendation that became the shipped v3 corridor walker: guided-spine walk +
-  cadence branches + 3×3 rooms + capped join pass + 20% coverage floor, full parameter
-  table for 24×24 grids, all on the seeded SplitMix64 RNG contract.
 
 ## src/
 
@@ -350,43 +240,31 @@ LlmRpg.Inference/
 ├── NpcRoster.cs                      # NPC roster — the ACTIVE THEME PACK's NPC defs
 │                                     # (legacy assets/npcs.json loader remains; Id ?? Name keys)
 ├── RaonChatTransform.cs              # Renders Raon's ChatML protocol (legacy Raon path)
-├── RaonOptions.cs
-└── ThinkStripper.cs                  # Strips thinking block from stream/history
-```
+├── RaonOptions.cs### handoffs/ — session-to-session memory
 
-### src/LlmRpg.Poc1/ — POC 1 console harness (REFERENCE ONLY)
+One file per completed unit of work — 51 files total. Early milestones (POC 2 – M7) used
+per-phase files `<milestone>-phase-<N>-handoff.md`; from M8 on, one `<milestone>-handoff.md`
+per milestone. Specials: mid-phase session carryovers (`m3-phase-3-session-handoff.md`,
+`m6-session-handoff.md`), a phase checkpoint (`m4-phase-2-t2.2-handoff.md`), milestone
+addenda (`m7-t62-playtest-feedback.md`, `m8-story-dialogue-handoff.md`) and a feature
+handoff (`campaign-script-generation-handoff.md` — the post-M14 campaign-script work).
+Each records:
 
-> **Reference only — do NOT update, extend, or fix.** POC 1 stays in the solution as a
-> reference harness and compiles as-is; integrate any learnings into the main application.
+- **State at handoff** — build/test status (suite count), commit chain hashes, clean tree.
+- **What the phase shipped** — per task card, with file names.
+- **Deviations from the plan (record)** — every judgment call made without owner sign-off
+  (e.g. the `:02`→`:00` format-string bug fix in M1 phase 2; the controls rework in POC 2
+  phase 3 that superseded a §7 deferral). These are deliberately kept, not papered over.
+- **New API surface** — exact signatures/contracts the *next* phase's subagent prompts
+  must reference ("do not re-derive or edit" notes on final APIs).
+- **Orchestration conventions** — sequential subagent dispatch, subagents never commit,
+  verify each card's Verify section yourself, write the next handoff doc after the phase.
 
-```
-LlmRpg.Poc1/
-├── LlmRpg.Poc1.csproj
-├── Program.cs                        # create / batch / show commands, --chronicler, --selftest
-├── PocRuntimeConfig.cs
-├── Chronicler/
-│   ├── ChroniclerArcGenerator.cs     # Real Raon arc authoring
-│   ├── ChroniclerArcParser.cs
-│   ├── ChroniclerParserSelfTest.cs
-│   └── ChroniclerPrompt.cs
-└── Commands/
-    ├── CreateCommand.cs
-    ├── BatchCommand.cs
-    └── ShowCommand.cs
-```
 
-### src/LlmRpg.Poc2/ — POC 2 console harness (REFERENCE ONLY)
-
-> **Reference only — do NOT update, extend, or fix.** POC 2 stays in the solution as a
-> reference harness and compiles as-is; integrate any learnings into the main application.
-
-```
-LlmRpg.Poc2/
-├── LlmRpg.Poc2.csproj
-├── Program.cs                        # walk command
-└── Commands/
-    └── WalkCommand.cs                # Headless dungeon walkthrough
-```
+Mid-phase SESSION handoffs (state carryover when a session ends before a phase completes)
+use `<milestone>-phase-<N>-session-handoff.md`. The real phase handoff still lands after
+the phase commit; the session handoff records the unresolved state so the next session can
+resume without re-deriving anything.
 
 ### src/LlmRpg.ThemeCli/ — Theme pack CLI (`llm-rpg-themes`)
 

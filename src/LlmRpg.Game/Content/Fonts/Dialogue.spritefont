@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<XnaContent xmlns:Graphics="Microsoft.Xna.Framework.Content.Pipeline.Graphics">
+	<Asset Type="Graphics:FontDescription">
+		<FontName>DejaVuSansMono</FontName>
+		<Size>18</Size>
+		<Spacing>0</Spacing>
+		<UseKerning>true</UseKerning>
+		<Style>Regular</Style>
+		<!-- Substituted for any character missing from the regions below
+		     (DejaVu Sans Mono has no Hangul/CJK/emoji), so DrawString never
+		     throws "Text contains characters that cannot be resolved" on
+		     engine log lines or model output. -->
+		<DefaultCharacter>?</DefaultCharacter>
+		<CharacterRegions>
+			<!-- Basic Latin (ASCII printable). -->
+			<CharacterRegion>
+				<Start>&#32;</Start>
+				<End>&#126;</End>
+			</CharacterRegion>
+			<!-- Latin-1 Supplement: accents, NBSP, multiplication/division
+				symbols, etc. (fully covered by DejaVu Sans Mono). -->
+			<CharacterRegion>
+				<Start>160</Start>
+				<End>255</End>
+			</CharacterRegion>
+			<!-- General Punctuation — only the runs DejaVu Sans Mono actually
+				rasterizes (gaps like U+200B/U+2028/bidi controls would become
+				.notdef boxes, so they are left out and fall back to '?'):
+				spaces 2000-200A, dashes/quotes/bullets 2010-2023, ellipsis
+				2026, primes & per-mille 202F-2037, guillemets 2039-203A,
+				interrobangs 203C-203F, brackets 2045-2049, reversed pilcrow
+				204B, medium mathematical space 205F. -->
+			<CharacterRegion>
+				<Start>8192</Start>
+				<End>8202</End>
+			</CharacterRegion>
+			<CharacterRegion>
+				<Start>8208</Start>
+				<End>8227</End>
+			</CharacterRegion>
+			<CharacterRegion>
+				<Start>8230</Start>
+				<End>8230</End>
+			</CharacterRegion>
+			<CharacterRegion>
+				<Start>8239</Start>
+				<End>8247</End>
+			</CharacterRegion>
+			<CharacterRegion>
+				<Start>8249</Start>
+				<End>8250</End>
+			</CharacterRegion>
+			<CharacterRegion>
+				<Start>8252</Start>
+				<End>8255</End>
+			</CharacterRegion>
+			<CharacterRegion>
+				<Start>8261</Start>
+				<End>8265</End>
+			</CharacterRegion>
+			<CharacterRegion>
+				<Start>8267</Start>
+				<End>8267</End>
+			</CharacterRegion>
+			<CharacterRegion>
+				<Start>8351</Start>
+				<End>8351</End>
+			</CharacterRegion>
+		</CharacterRegions>
+	</Asset>
+</XnaContent>

@@ -1,0 +1,56 @@
+llm-rpg — bundling attribution (NOTICE)
+
+Canonical bundling attribution for llm-rpg. Model/native-binary bundling
+is decided at ship-candidate (this milestone, M7); the attributions below
+are required when those binaries ship. This file is the R8 mitigation
+(docs/design/game-spec.md §19.1 R8 (L1015): Apache-2.0 model + fork
+attribution (NOTICE) when bundling).
+
+Fact sources: README.md ("Licensing notes" + layout),
+docs/research/session1.md, src/LlmRpg.Game/Content/Fonts/.
+
+1. Raon-1 nano model — Apache-2.0 (KRAFTON)
+   KRAFTON Raon-1 nano (Q4_K_M GGUF): Apache-2.0 (KRAFTON).
+   Model page: https://huggingface.co/KRAFTON/raon-1-nano-Q4_K_M-GGUF
+
+2. llama.cpp fork — MIT (KRAFTON)
+   The KRAFTON `raon-1-nano` branch of llama.cpp
+   (github.com/krafton-ai/llama.cpp): MIT. Bundled native libs —
+   libllama.so*, libggml*.so*, and the llama-server sidecar closure —
+   require attribution when shipped.
+
+3. LLamaSharp — MIT (SciSharp STACK)
+   SciSharp/LLamaSharp 1.1.2 via NuGet (LLamaSharp +
+   LLamaSharp.Backend.Vulkan — the packages ship the prebuilt mainline
+   llama.cpp natives, MIT). Upstream license: MIT, Copyright (c) 2025
+   SciSharp STACK.
+   Upstream: https://github.com/SciSharp/LLamaSharp
+
+4. DejaVuSansMono font — DejaVu license
+   DejaVuSansMono.ttf ships in src/LlmRpg.Game/Content/Fonts/ (referenced
+   by Dialogue.spritefont): DejaVu license (Bitstream Vera-derived,
+   freely redistributable). No separate font license file ships beside
+   the font in-repo; the statement above is the README's "Licensing
+   notes" entry.
+
+5. Noto Sans Mono CJK fonts — SIL Open Font License 1.1
+   LlmRpgCJKJP.otf and LlmRpgCJKSC.otf in src/LlmRpg.Game/Content/Fonts/
+   are subsets of Noto Sans Mono CJK (Noto Sans CJK JP / SC Regular,
+   https://github.com/notofonts/noto-cjk), renamed for the content
+   pipeline and limited to Latin, punctuation, kana and common CJK
+   characters. Noto CJK is licensed under SIL Open Font License 1.1;
+   copyright/license metadata remains in the font name tables. Used by
+   DialogueCjkJp.spritefont / DialogueCjkSc.spritefont for campaigns
+   generated in Japanese or Simplified Chinese.
+
+Asset provenance (M7)
+   v1 image art is generated under owner instruction via the
+   owner-hosted image-generation services (krea2 `krea2-sycl` for the
+   original non-portrait art; qwen-image 2.1 `qwen-image` for the RGBA
+   transparent-background portrait set), landed in theme pack assets (themes/<pack>/assets/) per
+   each pack's asset-list/asset-manifest contract, and committed with the milestone. The
+   per-kind format + provenance attestation contract is documented in
+   themes/README.md; theme-pack sample art (anime_jrpg / gothic) is
+   generated via qwen-image 2.1 under the same attestation; audio
+   (ambience / music / SFX) placeholder-silent WAVs or owner drop-in
+   until supplied.

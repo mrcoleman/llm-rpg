@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Crypts of Valoria — Gothic Labyrinth RPG</title>
+<style>
+  :root {
+    --obsidian: #0a0c10;
+    --slate-deep: #11151d;
+    --slate-glass: rgba(16, 20, 28, 0.86);
+    --gold-bright: #ecd29a;
+    --gold-mid: #c59b4f;
+    --gold-dim: #73592a;
+    --ivory: #f1ece1;
+    --muted: #98a2b3;
+    --emerald-fog: #122126;
+    --hp-start: #9e2a2b;
+    --hp-end: #e75a5a;
+    --tp-start: #1d5b8c;
+    --tp-end: #4bb0e8;
+    --active-glow: #e8c77b;
+    --serif: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(28, 56, 58, 0.35), transparent 55%),
+      radial-gradient(ellipse at 85% 100%, rgba(84, 58, 24, 0.28), transparent 50%),
+      linear-gradient(180deg, #07090d 0%, #0d1118 50%, #080a0f 100%);
+    color: var(--ivory);
+    font-family: var(--sans);
+    overflow-x: hidden;
+  }
+
+  /* Ornate Slate & Brushed Antique Gold Panels */
+  .gothic-panel {
+    background: var(--slate-glass);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(197, 155, 79, 0.45);
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.65),
+      inset 0 1px 0 rgba(236, 210, 154, 0.22),
+      inset 0 0 0 1px rgba(10, 12, 16, 0.75);
+    border-radius: 6px;
+    position: relative;
+  }
+
+  .app-shell {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Header Bar */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .brand h1 {
+    font-family: var(--serif);
+    font-size: 1.25rem;
+    letter-spacing: 0.14em;
+    color: var(--gold-bright);
+    text-transform: uppercase;
+    text-shadow: 0 2px 10px rgba(197, 155, 79, 0.35);
+    font-weight: 600;
+  }
+
+  .brand .floor-subtitle {
+    font-family: var(--serif);
+    font-size: 0.82rem;
+    letter-spacing: 0.08em;
+    color: #9ec5be;
+  }
+
+  .hud-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hud-pill {
+    font-size: 0.78rem;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: rgba(8, 10, 14, 0.72);
+    border: 1px solid rgba(197, 155, 79, 0.3);
+    color: var(--muted);
+  }
+
+  .hud-pill strong {
+    color: var(--gold-bright);
+    font-weight: 600;
+  }
+
+  /* Buttons */
+  .btn {
+    font-family: var(--serif);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ivory);
+    background: linear-gradient(180deg, rgba(42, 48, 60, 0.92) 0%, rgba(20, 24, 32, 0.96) 100%);
+    border: 1px solid rgba(197, 155, 79, 0.52);
+    border-radius: 4px;
+    padding: 8px 12px;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 200, 0.14);
+    transition: border-color 0.15s, background 0.15s, transform 0.06s, color 0.15s;
+  }
+
+  .btn:hover:not(:disabled) {
+    border-color: var(--gold-bright);
+    color: var(--gold-bright);
+    background: linear-gradient(180deg, rgba(58, 66, 82, 0.96) 0%, rgba(28, 33, 44, 0.98) 100%);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  .btn.sm {
+    padding: 4px 9px;
+    font-size: 0.7rem;
+  }
+
+  .btn.gold {
+    background: linear-gradient(180deg, #6e5225 0%, #3d2c12 100%);
+    border-color: #e4c17a;
+    color: #fff2d1;
+  }
+
+  .btn.danger {
+    background: linear-gradient(180deg, #692328 0%, #3b1216 100%);
+    border-color: #d1686e;
+    color: #ffe3e5;
+  }
+
+  .btn.arcane {
+    background: linear-gradient(180deg, #1b4d70 0%, #0f2b42 100%);
+    border-color: #6bc2eb;
+    color: #dcf4ff;
+  }
+
+  /* Main Stage Grid */
+  .stage-grid {
+    display: grid;
+    grid-template-columns: 1fr 290px;
+    gap: 10px;
+    align-items: start;
+  }
+
+  @media (max-width: 920px) {
+    .stage-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* 3D Viewport */
+  .viewport-panel {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .viewport-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #06080b;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid rgba(197, 155, 79, 0.55);
+    box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.85);
+  }
+
+  #viewCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Vignette */
+  .viewport-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 52%, rgba(4, 6, 10, 0.72) 100%);
+  }
+
+  /* Ornate Rotating Brass Compass Overlay */
+  .compass-overlay {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 14px 5px 8px;
+    background: rgba(10, 14, 20, 0.78);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(228, 193, 122, 0.58);
+    border-radius: 999px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+    z-index: 6;
+  }
+
+  .compass-rose {
+    width: 36px;
+    height: 36px;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    filter: drop-shadow(0 0 4px rgba(236, 210, 154, 0.35));
+  }
+
+  .compass-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .compass-floor {
+    font-family: var(--serif);
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    color: #9ec5be;
+    text-transform: uppercase;
+  }
+
+  .compass-dirs {
+    display: flex;
+    gap: 8px;
+    font-family: var(--serif);
+    font-size: 0.85rem;
+    color: rgba(241, 236, 225, 0.42);
+    letter-spacing: 0.08em;
+  }
+
+  .compass-dirs span.active {
+    color: var(--gold-bright);
+    text-shadow: 0 0 8px rgba(236, 210, 154, 0.7);
+    font-weight: 700;
+  }
+
+  /* Encounter Banner */
+  .encounter-bar {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 240px;
+    max-width: 90%;
+    padding: 6px 16px;
+    background: linear-gradient(90deg, rgba(12, 14, 20, 0.2), rgba(14, 16, 24, 0.92), rgba(12, 14, 20, 0.2));
+    border-top: 1px solid rgba(228, 193, 122, 0.7);
+    border-bottom: 1px solid rgba(228, 193, 122, 0.7);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    z-index: 7;
+  }
+
+  .encounter-bar.visible {
+    display: flex;
+  }
+
+  .encounter-title {
+    font-family: var(--serif);
+    font-size: 0.92rem;
+    letter-spacing: 0.12em;
+    color: var(--gold-bright);
+    text-transform: uppercase;
+    text-shadow: 0 2px 6px #000;
+  }
+
+  .enemy-hp-track {
+    width: 200px;
+    height: 7px;
+    background: rgba(40, 12, 16, 0.85);
+    border: 1px solid rgba(228, 193, 122, 0.45);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .enemy-hp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #9e2a2b, #e86a5a);
+    transition: width 0.25s ease-out;
+  }
+
+  .key-hints {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 0.03em;
+  }
+
+  /* Right Sidebar */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--serif);
+    font-size: 0.76rem;
+    letter-spacing: 0.12em;
+    color: var(--gold-bright);
+    text-transform: uppercase;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(197, 155, 79, 0.26);
+    margin-bottom: 6px;
+  }
+
+  .map-panel {
+    padding: 10px;
+  }
+
+  .minimap-box {
+    display: flex;
+    justify-content: center;
+    background: #14191f;
+    border: 1px solid rgba(197, 155, 79, 0.35);
+    border-radius: 4px;
+    padding: 6px;
+  }
+
+  #minimapCanvas {
+    width: 240px;
+    height: 240px;
+    max-width: 100%;
+    display: block;
+    border-radius: 2px;
+  }
+
+  /* Expanded Map Modal */
+  .map-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 7, 11, 0.84);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+
+  .map-modal.open {
+    display: flex;
+  }
+
+  .map-modal-inner {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 96vw;
+  }
+
+  #expandedMapCanvas {
+    width: min(480px, 82vw);
+    height: min(480px, 82vw);
+    display: block;
+    border: 1px solid rgba(197, 155, 79, 0.45);
+    border-radius: 4px;
+  }
+
+  /* Docked Controls */
+  .controls-panel {
+    padding: 10px;
+  }
+
+  .dpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .combat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  /* Bottom Section: Party Roster + Chronicle Log */
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 10px;
+  }
+
+  @media (max-width: 920px) {
+    .bottom-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .party-panel {
+    padding: 10px;
+  }
+
+  .party-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  @media (max-width: 640px) {
+    .party-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .hero-card {
+    background: linear-gradient(180deg, rgba(22, 27, 38, 0.92) 0%, rgba(12, 15, 22, 0.96) 100%);
+    border: 1px solid rgba(197, 155, 79, 0.34);
+    border-radius: 5px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: border-color 0.18s, box-shadow 0.18s, transform 0.12s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-card.active-turn {
+    border-color: var(--active-glow);
+    box-shadow: 0 0 16px rgba(232, 199, 123, 0.32), inset 0 0 12px rgba(232, 199, 123, 0.12);
+    transform: translateY(-2px);
+  }
+
+  .hero-card.hit-shake {
+    animation: hitShake 0.32s ease;
+  }
+
+  .hero-card.ko {
+    opacity: 0.48;
+    filter: grayscale(0.85);
+  }
+
+  @keyframes hitShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); border-color: #ef4444; }
+    60% { transform: translateX(5px); border-color: #ef4444; }
+  }
+
+  .portrait-frame {
+    width: 100%;
+    aspect-ratio: 4 / 3.4;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid rgba(228, 193, 122, 0.45);
+    background: #0d1118;
+    position: relative;
+  }
+
+  .portrait-frame svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .status-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: rgba(10, 14, 20, 0.85);
+    border: 1px solid var(--gold-mid);
+    color: var(--gold-bright);
+    text-transform: uppercase;
+  }
+
+  .hero-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .hero-name {
+    font-family: var(--serif);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--gold-bright);
+  }
+
+  .hero-class {
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+
+  /* Meters with delayed damage drain */
+  .meter {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .meter-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.68rem;
+    color: #cbd5e1;
+  }
+
+  .meter-track {
+    position: relative;
+    height: 7px;
+    border-radius: 99px;
+    background: #0a0d12;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    overflow: hidden;
+  }
+
+  .meter-trail {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: rgba(247, 178, 103, 0.65);
+    transition: width 0.65s ease-out;
+  }
+
+  .meter-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    transition: width 0.18s ease-out;
+  }
+
+  .meter-fill.hp {
+    background: linear-gradient(90deg, var(--hp-start), var(--hp-end));
+  }
+
+  .meter-fill.tp {
+    background: linear-gradient(90deg, var(--tp-start), var(--tp-end));
+  }
+
+  /* Chronicle / Combat Log */
+  .log-panel {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .log-box {
+    height: 186px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    background: rgba(7, 9, 13, 0.72);
+    border: 1px solid rgba(197, 155, 79, 0.28);
+    border-radius: 4px;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .log-line { color: #dce1ea; }
+  .log-line.damage { color: #ff9c9e; }
+  .log-line.heal { color: #7ce6b3; }
+  .log-line.spell { color: #7fd1fa; }
+  .log-line.loot { color: #f6d57f; }
+  .log-line.system { color: #9ec5be; font-style: italic; }
+
+  .muted-note {
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 6px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Header -->
+  <header class="gothic-panel top-bar">
+    <div class="brand">
+      <h1>Crypts of Valoria</h1>
+      <span class="floor-subtitle" id="floorTitle">B1F — Mossy Cloister</span>
+    </div>
+    <div class="hud-pills">
+      <div class="hud-pill">Gold <strong id="goldVal">0</strong></div>
+      <div class="hud-pill">Relic Key <strong id="keyVal">None</strong></div>
+      <div class="hud-pill">Sector <strong id="posVal">B2 · E</strong></div>
+      <button class="btn sm" id="muteBtn" type="button">Audio: On</button>
+      <button class="btn sm" id="restartBtn" type="button">Restart</button>
+    </div>
+  </header>
+
+  <!-- Main Stage -->
+  <div class="stage-grid">
+    <!-- First-Person Viewport -->
+    <section class="gothic-panel viewport-panel">
+      <div class="viewport-frame">
+        <canvas id="viewCanvas"></canvas>
+        <div class="viewport-vignette"></div>
+
+        <!-- Rotating Astronomical Brass Compass -->
+        <div class="compass-overlay" aria-label="Compass">
+          <svg class="compass-rose" id="compassRose" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="29" stroke="#c59b4f" stroke-width="2" fill="rgba(12,16,22,0.85)" />
+            <circle cx="32" cy="32" r="23" stroke="rgba(236,210,154,0.35)" stroke-width="1" stroke-dasharray="3 3" />
+            <polygon points="32,6 37,28 32,24 27,28" fill="#e75a5a" stroke="#ecd29a" stroke-width="0.8" />
+            <polygon points="32,58 37,36 32,40 27,36" fill="#5e6b7c" stroke="#c59b4f" stroke-width="0.8" />
+            <polygon points="58,32 36,37 40,32 36,27" fill="#c59b4f" />
+            <polygon points="6,32 28,37 24,32 28,27" fill="#c59b4f" />
+            <circle cx="32" cy="32" r="4" fill="#ecd29a" />
+          </svg>
+          <div class="compass-meta">
+            <span class="compass-floor" id="compassFloor">B1F · Cloister</span>
+            <div class="compass-dirs" id="compassDirs">
+              <span data-dir="0">N</span>
+              <span data-dir="1">E</span>
+              <span data-dir="2">S</span>
+              <span data-dir="3">W</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Encounter Bar -->
+        <div class="encounter-bar" id="encounterBar">
+          <div class="encounter-title" id="encounterTitle">Shadow Wraith</div>
+          <div class="enemy-hp-track">
+            <div class="enemy-hp-fill" id="enemyHpFill" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="key-hints">W/S or ↑/↓ Step · A/D or ←/→ Turn · Q/E Strafe · Space/Enter Interact · M Expand Map</div>
+    </section>
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <!-- Auto-Map -->
+      <div class="gothic-panel map-panel">
+        <div class="panel-header">
+          <span>Labyrinth Chart</span>
+          <button class="btn sm" id="expandMapBtn" type="button">Expand (M)</button>
+        </div>
+        <div class="minimap-box">
+          <canvas id="minimapCanvas" width="256" height="256"></canvas>
+        </div>
+      </div>
+
+      <!-- Command Bar -->
+      <div class="gothic-panel controls-panel">
+        <div class="panel-header">
+          <span id="commandHeader">Navigation</span>
+          <span id="turnBadge" style="color:#9ec5be;">Explore</span>
+        </div>
+
+        <div class="dpad-grid" id="exploreControls">
+          <button class="btn" data-action="turnLeft" type="button">↺ Turn</button>
+          <button class="btn gold" data-action="forward" type="button">▲ Fwd</button>
+          <button class="btn" data-action="turnRight" type="button">Turn ↻</button>
+          <button class="btn" data-action="strafeLeft" type="button">◄ Left</button>
+          <button class="btn" data-action="backward" type="button">▼ Back</button>
+          <button class="btn" data-action="strafeRight" type="button">Right ►</button>
+          <button class="btn gold" data-action="interact" type="button" style="grid-column: span 3;">Interact / Open Door (Space)</button>
+        </div>
+
+        <div class="combat-grid" id="combatControls" style="display:none;">
+          <button class="btn danger" id="btnAttack" type="button">⚔ Attack</button>
+          <button class="btn arcane" id="btnSpell" type="button">✦ Skill</button>
+          <button class="btn" id="btnDefend" type="button">🛡 Defend</button>
+          <button class="btn" id="btnFlee" type="button">↩ Flee</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Bottom Grid -->
+  <div class="bottom-grid">
+    <section class="gothic-panel party-panel">
+      <div class="panel-header">
+        <span>Guild Party</span>
+        <span id="partyHint" style="color:#9ec5be;font-family:var(--sans);text-transform:none;letter-spacing:0;">Click a member during combat to act</span>
+      </div>
+      <div class="party-grid" id="partyGrid"></div>
+    </section>
+
+    <section class="gothic-panel log-panel">
+      <div class="panel-header">
+        <span>Chronicle Log</span>
+        <button class="btn sm" id="clearLogBtn" type="button">Clear</button>
+      </div>
+      <div class="log-box" id="logBox"></div>
+      <div class="muted-note">Defeat guardians, claim the Iron Key, and descend the stairs.</div>
+    </section>
+  </div>
+</div>
+
+<!-- Expanded Map Modal -->
+<div class="map-modal" id="mapModal" role="dialog" aria-label="Expanded Auto-Map">
+  <div class="gothic-panel map-modal-inner">
+    <div class="panel-header" style="margin-bottom:0;">
+      <span>B1F — Full Labyrinth Cartography</span>
+      <button class="btn sm" id="closeMapBtn" type="button">Close (M)</button>
+    </div>
+    <canvas id="expandedMapCanvas" width="512" height="512"></canvas>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+   * 1. CONSTANTS & DUNGEON MAP
+   * ========================================================================= */
+  const MAP_SIZE = 16;
+  const TEX_SIZE = 128;
+
+  const T_FLOOR = 0;
+  const T_WALL = 1;       // Gothic carved limestone with moss & ivy
+  const T_WALL_TORCH = 2; // Limestone arch with glowing amber torch sconce
+  const T_WALL_NICHE = 6; // Stained-glass / glowing emerald rune niche
+  const T_DOOR = 3;       // Ornate gilded wooden door
+  const T_LOCKED = 4;     // Iron portcullis (requires Iron Key)
+  const T_STAIRS = 5;     // Descending stone stairway
+
+  const DIR_NAMES = ['N', 'E', 'S', 'W'];
+  const DIR_DX = [0, 1, 0, -1];
+  const DIR_DY = [-1, 0, 1, 0];
+
+  const FLOOR_NAMES = [
+    'Mossy Cloister',
+    'Sunken Nave',
+    'Sanctum of Echoes',
+    'Obsidian Vault'
+  ];
+
+  // Classic 16x16 dungeon layout with added rune niches (6)
+  const BASE_MAP = [
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,2,0,0,0,1,0,0,0,0,0,0,1],
+    [1,0,6,0,1,0,1,0,1,0,1,1,6,1,0,1],
+    [1,0,1,0,0,0,1,0,3,0,0,0,0,1,0,1],
+    [1,0,1,1,3,1,1,0,1,1,1,1,0,1,0,1],
+    [1,0,0,0,0,0,0,0,2,0,0,1,0,0,0,1],
+    [1,1,1,0,1,1,0,1,1,1,0,1,1,3,1,1],
+    [1,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1],
+    [1,0,1,1,1,0,1,2,0,1,1,6,1,1,0,1],
+    [1,0,0,0,3,0,1,0,0,0,0,0,0,1,0,1],
+    [1,2,1,0,1,0,1,0,1,1,1,1,0,1,0,1],
+    [1,0,1,0,1,0,0,0,1,0,0,0,0,4,0,1],
+    [1,0,1,0,1,6,1,0,1,0,1,1,1,1,0,1],
+    [1,0,0,0,0,0,1,0,0,0,1,5,0,0,0,1],
+    [1,0,1,1,2,0,0,0,1,0,0,0,0,1,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+  ];
+
+  /* =========================================================================
+   * 2. WEB AUDIO API SYNTHESIZER (Optional SFX with Mute Toggle)
+   * ========================================================================= */
+  const sfx = {
+    ctx: null,
+    muted: false,
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    },
+    step() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(92, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(38, ctx.currentTime + 0.08);
+      g.gain.setValueAtTime(0.08, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+      o.connect(g).connect(ctx.destination);
+      o.start();
+      o.stop(ctx.currentTime + 0.09);
+    },
+    door() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(110, ctx.currentTime);
+      o.frequency.linearRampToValueAtTime(68, ctx.currentTime + 0.24);
+      g.gain.setValueAtTime(0.06, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.26);
+      o.connect(g).connect(ctx.destination);
+      o.start();
+      o.stop(ctx.currentTime + 0.26);
+    },
+    slash() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(520, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(95, ctx.currentTime + 0.14);
+      g.gain.setValueAtTime(0.11, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+      o.connect(g).connect(ctx.destination);
+      o.start();
+      o.stop(ctx.currentTime + 0.15);
+    },
+    spell() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      [440, 554.37, 659.25, 880].forEach((f, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        const t = ctx.currentTime + i * 0.055;
+        o.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.06, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+        o.connect(g).connect(ctx.destination);
+        o.start(t);
+        o.stop(t + 0.29);
+      });
+    },
+    victory() {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      [392, 493.88, 587.33, 783.99].forEach((f, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'triangle';
+        const t = ctx.currentTime + i * 0.09;
+        o.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.07, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+        o.connect(g).connect(ctx.destination);
+        o.start(t);
+        o.stop(t + 0.44);
+      });
+    }
+  };
+
+  /* =========================================================================
+   * 3. HIGH-DETAIL 128x128 PROCEDURAL GOTHIC TEXTURES
+   * ========================================================================= */
+  function createCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function rngSeeded(seed) {
+    let s = seed % 2147483647;
+    if (s <= 0) s += 2147483646;
+    return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  }
+
+  function buildTextures() {
+    const textures = {};
+
+    // Carved Gothic Limestone with Moss & Ivy Vines
+    const wall = createCanvas(TEX_SIZE, TEX_SIZE);
+    {
+      const ctx = wall.getContext('2d');
+      const rng = rngSeeded(42);
+      const base = ctx.createLinearGradient(0, 0, 0, TEX_SIZE);
+      base.addColorStop(0, '#1f262d');
+      base.addColorStop(0.5, '#343c44');
+      base.addColorStop(1, '#1b2226');
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+
+      // Ashlar stone blocks
+      const rows = 6;
+      const rh = TEX_SIZE / rows;
+      for (let r = 0; r < rows; r++) {
+        const y = r * rh;
+        const off = (r % 2) * 20;
+        for (let x = -20; x < TEX_SIZE + 20; x += 40) {
+          const v = 56 + Math.floor(rng() * 26);
+          const g = ctx.createLinearGradient(x + off, y, x + off, y + rh);
+          g.addColorStop(0, `rgb(${v + 12}, ${v + 14}, ${v + 18})`);
+          g.addColorStop(1, `rgb(${v - 10}, ${v - 8}, ${v - 5})`);
+          ctx.fillStyle = g;
+          ctx.fillRect(x + off + 1.5, y + 1.5, 37, rh - 3);
+          ctx.strokeStyle = 'rgba(10,12,16,0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x + off + 1.5, y + 1.5, 37, rh - 3);
+          // Highlight bevel
+          ctx.fillStyle = 'rgba(220,230,240,0.08)';
+          ctx.fillRect(x + off + 2, y + 2, 36, 2);
+        }
+      }
+
+      // Vertical carved gothic pilasters on edges
+      ctx.fillStyle = 'rgba(20, 24, 30, 0.55)';
+      ctx.fillRect(0, 0, 10, TEX_SIZE);
+      ctx.fillRect(TEX_SIZE - 10, 0, 10, TEX_SIZE);
+      ctx.fillStyle = 'rgba(180, 195, 210, 0.12)';
+      ctx.fillRect(10, 0, 2, TEX_SIZE);
+      ctx.fillRect(TEX_SIZE - 12, 0, 2, TEX_SIZE);
+
+      // Subtle hanging ivy & emerald moss (Etrian Odyssey mood)
+      for (let i = 0; i < 16; i++) {
+        const ix = 14 + rng() * (TEX_SIZE - 28);
+        const len = 14 + rng() * 52;
+        ctx.strokeStyle = `rgba(48, 92, 62, ${0.45 + rng() * 0.35})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(ix, 0);
+        ctx.quadraticCurveTo(ix + (rng() - 0.5) * 14, len * 0.5, ix + (rng() - 0.5) * 10, len);
+        ctx.stroke();
+        for (let k = 0; k < 5; k++) {
+          ctx.fillStyle = rng() > 0.4 ? 'rgba(66, 130, 84, 0.65)' : 'rgba(96, 162, 106, 0.5)';
+          ctx.beginPath();
+          ctx.arc(ix + (rng() - 0.5) * 8, (k / 5) * len, 2 + rng() * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Base damp moss gradient
+      const moss = ctx.createLinearGradient(0, TEX_SIZE * 0.72, 0, TEX_SIZE);
+      moss.addColorStop(0, 'rgba(38, 72, 54, 0)');
+      moss.addColorStop(1, 'rgba(28, 56, 42, 0.72)');
+      ctx.fillStyle = moss;
+      ctx.fillRect(0, TEX_SIZE * 0.72, TEX_SIZE, TEX_SIZE * 0.28);
+
+      textures[T_WALL] = wall;
+    }
+
+    // Torch Sconce Arch Wall
+    const torch = createCanvas(TEX_SIZE, TEX_SIZE);
+    {
+      const ctx = torch.getContext('2d');
+      ctx.drawImage(wall, 0, 0);
+      // Warm radial illumination
+      const halo = ctx.createRadialGradient(64, 46, 4, 64, 46, 54);
+      halo.addColorStop(0, 'rgba(255, 214, 120, 0.7)');
+      halo.addColorStop(0.45, 'rgba(235, 132, 42, 0.28)');
+      halo.addColorStop(1, 'rgba(235, 110, 20, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+      // Gothic iron bracket
+      ctx.fillStyle = '#1b1d22';
+      ctx.fillRect(60, 56, 8, 28);
+      ctx.fillStyle = '#c59b4f';
+      ctx.fillRect(54, 52, 20, 6);
+      // Flame
+      const fg = ctx.createRadialGradient(64, 40, 2, 64, 42, 16);
+      fg.addColorStop(0, '#fff9db');
+      fg.addColorStop(0.45, '#ffb732');
+      fg.addColorStop(1, 'rgba(220, 60, 20, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.ellipse(64, 41, 10, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      textures[T_WALL_TORCH] = torch;
+    }
+
+    // Stained-Glass / Glowing Emerald Rune Niche
+    const niche = createCanvas(TEX_SIZE, TEX_SIZE);
+    {
+      const ctx = niche.getContext('2d');
+      ctx.drawImage(wall, 0, 0);
+      // Pointed gothic arch alcove
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(34, 104);
+      ctx.lineTo(34, 52);
+      ctx.quadraticCurveTo(34, 22, 64, 16);
+      ctx.quadraticCurveTo(94, 22, 94, 52);
+      ctx.lineTo(94, 104);
+      ctx.closePath();
+      const glass = ctx.createLinearGradient(0, 16, 0, 104);
+      glass.addColorStop(0, '#4be3c4');
+      glass.addColorStop(0.5, '#1d7378');
+      glass.addColorStop(1, '#102e3a');
+      ctx.fillStyle = glass;
+      ctx.fill();
+      ctx.strokeStyle = '#c59b4f';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Lead glass tracery
+      ctx.strokeStyle = 'rgba(10, 18, 22, 0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(64, 18); ctx.lineTo(64, 104);
+      ctx.moveTo(34, 62); ctx.lineTo(94, 62);
+      ctx.arc(64, 52, 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      const glow = ctx.createRadialGradient(64, 56, 6, 64, 56, 56);
+      glow.addColorStop(0, 'rgba(90, 235, 200, 0.28)');
+      glow.addColorStop(1, 'rgba(90, 235, 200, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+      textures[T_WALL_NICHE] = niche;
+    }
+
+    // Ornate Gilded Wooden Door
+    const door = createCanvas(TEX_SIZE, TEX_SIZE);
+    {
+      const ctx = door.getContext('2d');
+      ctx.drawImage(wall, 0, 0);
+      ctx.fillStyle = '#0c0a09';
+      ctx.fillRect(16, 12, 96, 116);
+      // Archwood planks
+      for (let i = 0; i < 6; i++) {
+        const x = 20 + i * 14.5;
+        const g = ctx.createLinearGradient(x, 0, x + 14, 0);
+        g.addColorStop(0, '#3d2516');
+        g.addColorStop(0.5, '#593822');
+        g.addColorStop(1, '#2b190f');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 16, 13.5, 112);
+      }
+      // Gilded frame & crossbars
+      ctx.strokeStyle = '#c59b4f';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(20, 16, 88, 110);
+      ctx.fillStyle = '#25282e';
+      ctx.fillRect(20, 40, 88, 8);
+      ctx.fillRect(20, 88, 88, 8);
+      // Gold boss rivets
+      ctx.fillStyle = '#ecd29a';
+      for (let x = 28; x <= 100; x += 18) {
+        ctx.beginPath(); ctx.arc(x, 44, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, 92, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+      // Ring handle
+      ctx.strokeStyle = '#ecd29a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(90, 68, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      textures[T_DOOR] = door;
+    }
+
+    // Iron Portcullis (Locked)
+    const locked = createCanvas(TEX_SIZE, TEX_SIZE);
+    {
+      const ctx = locked.getContext('2d');
+      ctx.drawImage(wall, 0, 0);
+      ctx.fillStyle = '#07090c';
+      ctx.fillRect(16, 10, 96, 118);
+      for (let x = 24; x <= 104; x += 16) {
+        const g = ctx.createLinearGradient(x, 0, x + 7, 0);
+        g.addColorStop(0, '#2a3038');
+        g.addColorStop(0.5, '#646e7d');
+        g.addColorStop(1, '#1c2026');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 10, 7, 118);
+      }
+      for (let y = 30; y <= 98; y += 34) {
+        ctx.fillStyle = '#383f4a';
+        ctx.fillRect(16, y, 96, 7);
+      }
+      // Ornate gold padlock
+      ctx.fillStyle = '#c59b4f';
+      ctx.fillRect(52, 58, 24, 24);
+      ctx.strokeStyle = '#ecd29a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(64, 58, 8, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#14171d';
+      ctx.beginPath();
+      ctx.arc(64, 68, 3, 0, Math.PI * 2);
+      ctx.fill();
+      textures[T_LOCKED] = locked;
+    }
+
+    return textures;
+  }
+
+  /* =========================================================================
+   * 4. LAYERED PROCEDURAL MONSTER & PROP ILLUSTRATIONS (Canvas)
+   * ========================================================================= */
+  function buildSprites() {
+    const out = {};
+
+    // Emerald Ooze / Slime (translucent glowing core)
+    {
+      const c = createCanvas(160, 160);
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(80, 98, 10, 80, 108, 58);
+      g.addColorStop(0, 'rgba(130, 255, 200, 0.95)');
+      g.addColorStop(0.45, 'rgba(40, 185, 130, 0.85)');
+      g.addColorStop(1, 'rgba(14, 72, 56, 0.45)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(26, 124);
+      ctx.quadraticCurveTo(22, 62, 80, 56);
+      ctx.quadraticCurveTo(138, 62, 134, 124);
+      ctx.quadraticCurveTo(80, 142, 26, 124);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(170, 255, 220, 0.7)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      // Core crystal
+      ctx.fillStyle = '#e8fff6';
+      ctx.beginPath();
+      ctx.arc(80, 96, 10, 0, Math.PI * 2);
+      ctx.fill();
+      // Gloss highlights
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(58, 78, 14, 6, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      out.slime = c;
+    }
+
+    // Goblin Cutthroat
+    {
+      const c = createCanvas(160, 160);
+      const ctx = c.getContext('2d');
+      // Cloak
+      ctx.fillStyle = '#2d3b2d';
+      ctx.beginPath();
+      ctx.moveTo(42, 146); ctx.lineTo(54, 74); ctx.lineTo(106, 74); ctx.lineTo(118, 146); ctx.closePath();
+      ctx.fill();
+      // Hood & Ears
+      ctx.fillStyle = '#4e7d42';
+      ctx.beginPath(); ctx.moveTo(50, 56); ctx.lineTo(24, 46); ctx.lineTo(54, 68); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(110, 56); ctx.lineTo(136, 46); ctx.lineTo(106, 68); ctx.fill();
+      ctx.beginPath(); ctx.arc(80, 58, 24, 0, Math.PI * 2); ctx.fill();
+      // Eyes
+      ctx.fillStyle = '#ffcb47';
+      ctx.beginPath(); ctx.ellipse(70, 58, 5, 3.5, 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(90, 58, 5, 3.5, -0.15, 0, Math.PI * 2); ctx.fill();
+      // Curved dagger
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(112, 108); ctx.quadraticCurveTo(134, 82, 122, 54); ctx.stroke();
+      ctx.fillStyle = '#c59b4f';
+      ctx.fillRect(102, 104, 20, 6);
+      out.goblin = c;
+    }
+
+    // Skeleton Knight with ornate helm & glowing eyes
+    {
+      const c = createCanvas(160, 160);
+      const ctx = c.getContext('2d');
+      // Dark tattered cape
+      ctx.fillStyle = '#25212b';
+      ctx.beginPath();
+      ctx.moveTo(40, 150); ctx.lineTo(52, 62); ctx.lineTo(108, 62); ctx.lineTo(122, 150); ctx.closePath();
+      ctx.fill();
+      // Ribcage & armor
+      ctx.fillStyle = '#6c7685';
+      ctx.fillRect(54, 72, 52, 56);
+      ctx.strokeStyle = '#c59b4f';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(54, 72, 52, 56);
+      // Ornate helm
+      ctx.fillStyle = '#8b95a5';
+      ctx.beginPath();
+      ctx.moveTo(58, 64); ctx.lineTo(58, 34); ctx.quadraticCurveTo(80, 14, 102, 34); ctx.lineTo(102, 64); ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Plume
+      ctx.fillStyle = '#9e2a2b';
+      ctx.beginPath();
+      ctx.moveTo(80, 22); ctx.quadraticCurveTo(96, 2, 110, 24); ctx.quadraticCurveTo(94, 22, 80, 28); ctx.fill();
+      // Visor & glowing cyan eyes
+      ctx.fillStyle = '#0d1016';
+      ctx.fillRect(64, 42, 32, 10);
+      ctx.fillStyle = '#5eead4';
+      ctx.beginPath(); ctx.arc(72, 47, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(88, 47, 3.5, 0, Math.PI * 2); ctx.fill();
+      // Greatsword
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(118, 134); ctx.lineTo(132, 38); ctx.stroke();
+      out.skeleton = c;
+    }
+
+    // Shadow Wraith
+    {
+      const c = createCanvas(160, 160);
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(80, 74, 8, 80, 82, 64);
+      g.addColorStop(0, 'rgba(90, 52, 148, 0.95)');
+      g.addColorStop(0.6, 'rgba(20, 16, 36, 0.9)');
+      g.addColorStop(1, 'rgba(10, 8, 18, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(80, 74, 62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0e0c1a';
+      ctx.beginPath();
+      ctx.moveTo(34, 146); ctx.quadraticCurveTo(44, 52, 80, 22); ctx.quadraticCurveTo(116, 52, 126, 146); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#c084fc';
+      ctx.beginPath(); ctx.ellipse(68, 62, 6, 3, 0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(92, 62, 6, 3, -0.25, 0, Math.PI * 2); ctx.fill();
+      out.wraith = c;
+    }
+
+    // Gilded Chest
+    {
+      const c = createCanvas(128, 128);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#4a2c18';
+      ctx.fillRect(24, 56, 80, 48);
+      ctx.strokeStyle = '#d4aa59';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(24, 56, 80, 48);
+      ctx.fillStyle = '#3b2111';
+      ctx.fillRect(24, 42, 80, 16);
+      ctx.strokeRect(24, 42, 80, 16);
+      ctx.fillStyle = '#ecd29a';
+      ctx.fillRect(58, 52, 12, 16);
+      out.chest = c;
+    }
+
+    // Glowing Iron Key
+    {
+      const c = createCanvas(128, 128);
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 42);
+      g.addColorStop(0, 'rgba(255, 220, 130, 0.65)');
+      g.addColorStop(1, 'rgba(255, 200, 90, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#f5d27a';
+      ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(64, 42, 16, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(64, 58); ctx.lineTo(64, 102); ctx.moveTo(64, 84); ctx.lineTo(80, 84); ctx.moveTo(64, 96); ctx.lineTo(84, 96); ctx.stroke();
+      out.key = c;
+    }
+
+    // Descending Stairs Portal
+    {
+      const c = createCanvas(128, 128);
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 72, 6, 64, 72, 50);
+      g.addColorStop(0, 'rgba(90, 225, 245, 0.55)');
+      g.addColorStop(1, 'rgba(20, 70, 90, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#8be9fd';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = `rgba(18, 28, 38, ${0.85 - i * 0.14})`;
+        ctx.fillRect(22 + i * 8, 52 + i * 14, 84 - i * 16, 12);
+        ctx.strokeRect(22 + i * 8, 52 + i * 14, 84 - i * 16, 12);
+      }
+      out.stairs = c;
+    }
+
+    return out;
+  }
+
+  /* =========================================================================
+   * 5. HIGH-CRAFT SVG CHARACTER BUST PORTRAITS
+   * ========================================================================= */
+  function portraitSVG(role, hurt, ko) {
+    const bg = {
+      Paladin: ['#2d2417', '#5a4320'],
+      Rogue: ['#162620', '#2b4d3e'],
+      Mage: ['#172038', '#2c4170'],
+      Cleric: ['#2b1f29', '#573a4c']
+    }[role];
+    const eyeCol = ko ? '#64748b' : hurt ? '#ff8787' : {
+      Paladin: '#60a5fa',
+      Rogue: '#4ade80',
+      Mage: '#7dd3fc',
+      Cleric: '#f9a8d4'
+    }[role];
+
+    const hair = {
+      Paladin: '#c8a96e',
+      Rogue: '#1e293b',
+      Mage: '#cbd5e1',
+      Cleric: '#8c4f41'
+    }[role];
+
+    const armor = {
+      Paladin: '#94a3b8',
+      Rogue: '#243b30',
+      Mage: '#1e3a6e',
+      Cleric: '#e2dcd0'
+    }[role];
+
+    return `
+      <svg viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="bg_${role}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${bg[0]}"/>
+            <stop offset="100%" stop-color="${bg[1]}"/>
+          </linearGradient>
+        </defs>
+        <rect width="120" height="100" fill="url(#bg_${role})"/>
+        <!-- Subtle halo/back ornament -->
+        <circle cx="60" cy="44" r="32" fill="none" stroke="rgba(236,210,154,0.22)" stroke-width="1.5"/>
+        <!-- Shoulders / Cloak -->
+        <path d="M18 100 Q24 68 60 66 Q96 68 102 100 Z" fill="${armor}" stroke="#c59b4f" stroke-width="1.5"/>
+        ${role === 'Paladin' ? '<path d="M48 68 L60 94 L72 68" fill="#8c2328" stroke="#ecd29a" stroke-width="1.2"/>' : ''}
+        ${role === 'Cleric' ? '<path d="M56 72 H64 V92 H56 Z M49 78 H71 V84 H49 Z" fill="#c59b4f"/>' : ''}
+        <!-- Hair back -->
+        <path d="M36 46 Q34 18 60 16 Q86 18 84 46 L86 68 Q60 72 34 68 Z" fill="${hair}"/>
+        <!-- Face -->
+        <path d="M43 38 Q43 66 60 68 Q77 66 77 38 Q77 24 60 24 Q43 24 43 38 Z" fill="#f3d5be"/>
+        <!-- Blush / shadow -->
+        <path d="M44 54 Q60 66 76 54" fill="rgba(160,95,80,0.16)"/>
+        <!-- Eyes -->
+        ${ko
+          ? '<path d="M48 44 L55 48 M55 44 L48 48 M65 44 L72 48 M72 44 L65 48" stroke="#334155" stroke-width="2"/>'
+          : `<ellipse cx="52" cy="45" rx="4" ry="3.2" fill="#fff"/>
+             <circle cx="52" cy="45" r="2.2" fill="${eyeCol}"/>
+             <ellipse cx="68" cy="45" rx="4" ry="3.2" fill="#fff"/>
+             <circle cx="68" cy="45" r="2.2" fill="${eyeCol}"/>`
+        }
+        <!-- Mouth -->
+        <path d="${hurt ? 'M55 58 Q60 54 65 58' : 'M55 57 Q60 60 65 57'}" fill="none" stroke="#8a5a4d" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- Hair bangs / Crown / Hat -->
+        <path d="M40 38 Q48 22 60 32 Q72 22 80 38 Q74 18 60 18 Q46 18 40 38 Z" fill="${hair}"/>
+        ${role === 'Paladin' ? '<path d="M42 26 L60 14 L78 26" fill="none" stroke="#ecd29a" stroke-width="2.5"/>' : ''}
+        ${role === 'Mage' ? '<path d="M22 28 Q60 18 98 28 L72 6 L48 6 Z" fill="#182b52" stroke="#c59b4f" stroke-width="1.4"/>' : ''}
+        ${role === 'Cleric' ? '<path d="M42 28 Q60 22 78 28" fill="none" stroke="#ecd29a" stroke-width="2"/>' : ''}
+      </svg>`;
+  }
+
+  /* =========================================================================
+   * 6. GAME STATE
+   * ========================================================================= */
+  const state = {
+    floor: 1,
+    gold: 0,
+    hasKey: false,
+    map: [],
+    explored: [],
+    entities: [],
+    player: { x: 1, y: 1, dir: 1 },
+    cam: { x: 1.5, y: 1.5, angle: 0, bob: 0 },
+    party: [],
+    inCombat: false,
+    activeEnemy: null,
+    activeMemberIdx: 0,
+    defending: new Set(),
+    flashAlpha: 0,
+    flashColor: '#fff',
+    shake: 0,
+    particles: [],
+    motes: []
+  };
+
+  function createParty() {
+    return [
+      { id: 'p1', name: 'Aldric', cls: 'Paladin', hp: 52, trailHp: 52, maxHp: 52, tp: 20, maxTp: 20, atk: 11, skill: 'Aegis Smite', cost: 7, hit: 0 },
+      { id: 'p2', name: 'Lyra', cls: 'Rogue', hp: 40, trailHp: 40, maxHp: 40, tp: 18, maxTp: 18, atk: 12, skill: 'Shadow Fang', cost: 6, hit: 0 },
+      { id: 'p3', name: 'Vaelen', cls: 'Mage', hp: 32, trailHp: 32, maxHp: 32, tp: 42, maxTp: 42, atk: 6, skill: 'Frost Lance', cost: 9, hit: 0 },
+      { id: 'p4', name: 'Seraphina', cls: 'Cleric', hp: 38, trailHp: 38, maxHp: 38, tp: 38, maxTp: 38, atk: 7, skill: 'Sanctuary', cost: 8, hit: 0 }
+    ];
+  }
+
+  function initMotes() {
+    state.motes = Array.from({ length: 34 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1 + Math.random() * 2.2,
+      vx: (Math.random() - 0.5) * 0.012,
+      vy: -0.008 - Math.random() * 0.015,
+      a: 0.2 + Math.random() * 0.5
+    }));
+  }
+
+  function loadFloor(floorNum) {
+    state.floor = floorNum;
+    state.hasKey = false;
+    state.inCombat = false;
+    state.activeEnemy = null;
+    state.defending.clear();
+    state.map = BASE_MAP.map(r => [...r]);
+    state.explored = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(false));
+    state.player = { x: 1, y: 1, dir: 1 };
+    state.cam = { x: 1.5, y: 1.5, angle: dirToAngle(1), bob: 0 };
+
+    const s = 1 + (floorNum - 1) * 0.35;
+    state.entities = [
+      { id: 'e1', type: 'slime', name: 'Emerald Ooze', x: 3, y: 1, hp: Math.round(20 * s), maxHp: Math.round(20 * s), atk: Math.round(6 * s), gold: 18 },
+      { id: 'e2', type: 'goblin', name: 'Goblin Cutthroat', x: 7, y: 5, hp: Math.round(26 * s), maxHp: Math.round(26 * s), atk: Math.round(8 * s), gold: 32 },
+      { id: 'e3', type: 'skeleton', name: 'Skeleton Knight', x: 11, y: 9, hp: Math.round(36 * s), maxHp: Math.round(36 * s), atk: Math.round(11 * s), gold: 50 },
+      { id: 'e4', type: 'wraith', name: 'Shadow Wraith', x: 12, y: 13, hp: Math.round(42 * s), maxHp: Math.round(42 * s), atk: Math.round(13 * s), gold: 65 },
+      { id: 'c1', type: 'chest', name: 'Gilded Chest', x: 14, y: 3, gold: Math.round(70 * s) },
+      { id: 'c2', type: 'chest', name: 'Gilded Chest', x: 1, y: 13, gold: Math.round(50 * s) },
+      { id: 'k1', type: 'key', name: 'Iron Key', x: 5, y: 11 }
+    ];
+
+    reveal(1, 1);
+    const fname = FLOOR_NAMES[(floorNum - 1) % FLOOR_NAMES.length];
+    document.getElementById('floorTitle').textContent = `B${floorNum}F — ${fname}`;
+    document.getElementById('compassFloor').textContent = `B${floorNum}F · ${fname.split(' ')[0]}`;
+    addLog(`Entered B${floorNum}F — ${fname}.`, 'system');
+    updateUI();
+  }
+
+  function dirToAngle(d) {
+    return [-Math.PI / 2, 0, Math.PI / 2, Math.PI][d];
+  }
+
+  function normAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+  }
+
+  /* =========================================================================
+   * 7. UI, LOG & MAP RENDERING
+   * ========================================================================= */
+  const viewCanvas = document.getElementById('viewCanvas');
+  const viewCtx = viewCanvas.getContext('2d');
+  const minimapCanvas = document.getElementById('minimapCanvas');
+  const expandedMapCanvas = document.getElementById('expandedMapCanvas');
+  const logBox = document.getElementById('logBox');
+  const partyGrid = document.getElementById('partyGrid');
+
+  const textures = buildTextures();
+  const sprites = buildSprites();
+
+  function addLog(text, cls = '') {
+    const div = document.createElement('div');
+    div.className = `log-line ${cls}`;
+    div.textContent = text;
+    logBox.appendChild(div);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  function renderParty() {
+    partyGrid.innerHTML = '';
+    state.party.forEach((m, idx) => {
+      const isActive = state.inCombat && idx === state.activeMemberIdx && m.hp > 0;
+      const isHurt = m.hp > 0 && m.hp / m.maxHp < 0.45;
+      const isKo = m.hp <= 0;
+      const card = document.createElement('div');
+      card.className = `hero-card ${isActive ? 'active-turn' : ''} ${isKo ? 'ko' : ''} ${m.hit ? 'hit-shake' : ''}`;
+      card.innerHTML = `
+        <div class="portrait-frame">
+          ${portraitSVG(m.cls, isHurt, isKo)}
+          ${state.defending.has(m.id) ? '<span class="status-badge">Guard</span>' : isKo ? '<span class="status-badge">KO</span>' : ''}
+        </div>
+        <div class="hero-meta">
+          <span class="hero-name">${m.name}</span>
+          <span class="hero-class">${m.cls}</span>
+        </div>
+        <div class="meter">
+          <div class="meter-top"><span>HP</span><span>${m.hp}/${m.maxHp}</span></div>
+          <div class="meter-track">
+            <div class="meter-trail" style="width:${Math.max(0, (m.trailHp / m.maxHp) * 100)}%"></div>
+            <div class="meter-fill hp" style="width:${Math.max(0, (m.hp / m.maxHp) * 100)}%"></div>
+          </div>
+        </div>
+        <div class="meter">
+          <div class="meter-top"><span>TP</span><span>${m.tp}/${m.maxTp}</span></div>
+          <div class="meter-track">
+            <div class="meter-fill tp" style="width:${Math.max(0, (m.tp / m.maxTp) * 100)}%"></div>
+          </div>
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        if (state.inCombat && m.hp > 0) {
+          state.activeMemberIdx = idx;
+          renderParty();
+          updateCombatUI();
+        }
+      });
+      partyGrid.appendChild(card);
+    });
+  }
+
+  function updateCombatUI() {
+    const ex = document.getElementById('exploreControls');
+    const cb = document.getElementById('combatControls');
+    const bar = document.getElementById('encounterBar');
+    const hdr = document.getElementById('commandHeader');
+    const badge = document.getElementById('turnBadge');
+
+    if (state.inCombat && state.activeEnemy) {
+      ex.style.display = 'none';
+      cb.style.display = 'grid';
+      bar.classList.add('visible');
+      document.getElementById('encounterTitle').textContent = state.activeEnemy.name;
+      document.getElementById('enemyHpFill').style.width = `${Math.max(0, (state.activeEnemy.hp / state.activeEnemy.maxHp) * 100)}%`;
+      hdr.textContent = 'Combat';
+      const m = state.party[state.activeMemberIdx];
+      if (m) {
+        badge.textContent = m.name;
+        const sb = document.getElementById('btnSpell');
+        sb.textContent = `✦ ${m.skill} (${m.cost})`;
+        sb.disabled = m.tp < m.cost;
+      }
+    } else {
+      ex.style.display = 'grid';
+      cb.style.display = 'none';
+      bar.classList.remove('visible');
+      hdr.textContent = 'Navigation';
+      badge.textContent = 'Explore';
+    }
+  }
+
+  function drawMapTo(canvas) {
+    const ctx = canvas.getContext('2d');
+    const cell = canvas.width / MAP_SIZE;
+    ctx.fillStyle = '#0e1318';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle parchment/slate grid
+    ctx.strokeStyle = 'rgba(197, 155, 79, 0.08)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= MAP_SIZE; i++) {
+      ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, canvas.height); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * cell); ctx.lineTo(canvas.width, i * cell); ctx.stroke();
+    }
+
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        if (!state.explored[y][x]) continue;
+        const t = state.map[y][x];
+        if (t === T_WALL || t === T_WALL_TORCH || t === T_WALL_NICHE) {
+          ctx.fillStyle = t === T_WALL_NICHE ? '#29575c' : '#404a57';
+          ctx.fillRect(x * cell + 0.5, y * cell + 0.5, cell - 1, cell - 1);
+          ctx.strokeStyle = 'rgba(236, 210, 154, 0.25)';
+          ctx.strokeRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2);
+        } else if (t === T_DOOR) {
+          ctx.fillStyle = '#252c36';
+          ctx.fillRect(x * cell, y * cell, cell, cell);
+          ctx.fillStyle = '#c59b4f';
+          ctx.fillRect(x * cell + cell * 0.25, y * cell + cell * 0.25, cell * 0.5, cell * 0.5);
+        } else if (t === T_LOCKED) {
+          ctx.fillStyle = '#5c2626';
+          ctx.fillRect(x * cell + 2, y * cell + 2, cell - 4, cell - 4);
+        } else if (t === T_STAIRS) {
+          ctx.fillStyle = '#224f5e';
+          ctx.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2);
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.strokeRect(x * cell + 3, y * cell + 3, cell - 6, cell - 6);
+        } else {
+          ctx.fillStyle = 'rgba(130, 155, 165, 0.18)';
+          ctx.fillRect(x * cell + 0.5, y * cell + 0.5, cell - 1, cell - 1);
+        }
+      }
+    }
+
+    // Visible entities
+    state.entities.forEach(e => {
+      if (!state.explored[e.y][e.x]) return;
+      ctx.fillStyle = e.type === 'chest' || e.type === 'key' ? '#f6d57f' : '#e75a5a';
+      ctx.beginPath();
+      ctx.arc((e.x + 0.5) * cell, (e.y + 0.5) * cell, cell * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Player directional marker
+    const px = (state.player.x + 0.5) * cell;
+    const py = (state.player.y + 0.5) * cell;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(dirToAngle(state.player.dir) + Math.PI / 2);
+    ctx.fillStyle = '#ecd29a';
+    ctx.strokeStyle = '#0a0c10';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -cell * 0.42);
+    ctx.lineTo(cell * 0.3, cell * 0.34);
+    ctx.lineTo(0, cell * 0.18);
+    ctx.lineTo(-cell * 0.3, cell * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function updateUI() {
+    document.getElementById('goldVal').textContent = state.gold;
+    document.getElementById('keyVal').textContent = state.hasKey ? 'Iron Key' : 'None';
+    const col = String.fromCharCode(65 + state.player.x);
+    document.getElementById('posVal').textContent = `${col}${state.player.y + 1} · ${DIR_NAMES[state.player.dir]}`;
+    document.getElementById('compassRose').style.transform = `rotate(${-state.player.dir * 90}deg)`;
+    document.querySelectorAll('#compassDirs span').forEach(el => {
+      el.classList.toggle('active', Number(el.dataset.dir) === state.player.dir);
+    });
+    updateCombatUI();
+    renderParty();
+    drawMapTo(minimapCanvas);
+    if (document.getElementById('mapModal').classList.contains('open')) {
+      drawMapTo(expandedMapCanvas);
+    }
+  }
+
+  /* =========================================================================
+   * 8. EXPLORATION & TURN-BASED COMBAT
+   * ========================================================================= */
+  function reveal(px, py) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = px + dx, ny = py + dy;
+        if (nx >= 0 && nx < MAP_SIZE && ny >= 0 && ny < MAP_SIZE) {
+          state.explored[ny][nx] = true;
+        }
+      }
+    }
+  }
+
+  function isSolid(t) {
+    return t === T_WALL || t === T_WALL_TORCH || t === T_WALL_NICHE || t === T_DOOR || t === T_LOCKED;
+  }
+
+  function spawnParticles(color, count = 18) {
+    for (let i = 0; i < count; i++) {
+      state.particles.push({
+        x: 0.5 + (Math.random() - 0.5) * 0.2,
+        y: 0.5 + (Math.random() - 0.5) * 0.2,
+        vx: (Math.random() - 0.5) * 0.018,
+        vy: (Math.random() - 0.5) * 0.018,
+        life: 1,
+        color
+      });
+    }
+  }
+
+  function tryMove(dx, dy) {
+    if (state.inCombat) {
+      addLog('Cannot flee by stepping—use the Flee command.', 'damage');
+      return;
+    }
+    const nx = state.player.x + dx;
+    const ny = state.player.y + dy;
+    if (nx < 0 || nx >= MAP_SIZE || ny < 0 || ny >= MAP_SIZE) return;
+
+    const tile = state.map[ny][nx];
+    if (tile === T_DOOR) {
+      state.map[ny][nx] = T_FLOOR;
+      sfx.door();
+      addLog('You unlatch and push open the gilded door.', 'system');
+      updateUI();
+      return;
+    }
+    if (tile === T_LOCKED) {
+      if (state.hasKey) {
+        state.map[ny][nx] = T_FLOOR;
+        state.hasKey = false;
+        sfx.door();
+        addLog('The Iron Key turns with a heavy chime. The portcullis rises!', 'loot');
+      } else {
+        addLog('The iron portcullis is sealed. Seek the Iron Key.', 'system');
+      }
+      updateUI();
+      return;
+    }
+    if (isSolid(tile)) {
+      state.shake = 0.25;
+      return;
+    }
+
+    state.player.x = nx;
+    state.player.y = ny;
+    state.cam.bob = 1;
+    sfx.step();
+    reveal(nx, ny);
+
+    if (tile === T_STAIRS) {
+      sfx.victory();
+      loadFloor(state.floor + 1);
+      return;
+    }
+
+    const idx = state.entities.findIndex(e => e.x === nx && e.y === ny);
+    if (idx !== -1) {
+      const ent = state.entities[idx];
+      if (ent.type === 'chest') {
+        state.gold += ent.gold;
+        state.entities.splice(idx, 1);
+        sfx.victory();
+        addLog(`Opened a Gilded Chest and claimed ${ent.gold} gold!`, 'loot');
+      } else if (ent.type === 'key') {
+        state.hasKey = true;
+        state.entities.splice(idx, 1);
+        sfx.spell();
+        addLog('Obtained the Iron Key!', 'loot');
+      } else {
+        state.inCombat = true;
+        state.activeEnemy = ent;
+        state.defending.clear();
+        state.activeMemberIdx = Math.max(0, state.party.findIndex(m => m.hp > 0));
+        addLog(`A ${ent.name} emerges from the mist!`, 'damage');
+      }
+    }
+    updateUI();
+  }
+
+  function handleAction(action) {
+    if (action === 'turnLeft') { state.player.dir = (state.player.dir + 3) % 4; updateUI(); }
+    else if (action === 'turnRight') { state.player.dir = (state.player.dir + 1) % 4; updateUI(); }
+    else if (action === 'forward') tryMove(DIR_DX[state.player.dir], DIR_DY[state.player.dir]);
+    else if (action === 'backward') tryMove(-DIR_DX[state.player.dir], -DIR_DY[state.player.dir]);
+    else if (action === 'strafeLeft') { const d = (state.player.dir + 3) % 4; tryMove(DIR_DX[d], DIR_DY[d]); }
+    else if (action === 'strafeRight') { const d = (state.player.dir + 1) % 4; tryMove(DIR_DX[d], DIR_DY[d]); }
+    else if (action === 'interact') {
+      if (state.inCombat) combatAttack();
+      else tryMove(DIR_DX[state.player.dir], DIR_DY[state.player.dir]);
+    }
+  }
+
+  function nextTurn() {
+    if (!state.inCombat || !state.activeEnemy) return;
+    if (state.activeEnemy.hp <= 0) {
+      sfx.victory();
+      addLog(`${state.activeEnemy.name} vanquished! +${state.activeEnemy.gold} gold.`, 'loot');
+      state.gold += state.activeEnemy.gold;
+      state.entities = state.entities.filter(e => e.id !== state.activeEnemy.id);
+      state.inCombat = false;
+      state.activeEnemy = null;
+      state.defending.clear();
+      updateUI();
+      return;
+    }
+
+    let n = state.activeMemberIdx + 1;
+    while (n < state.party.length && state.party[n].hp <= 0) n++;
+
+    if (n >= state.party.length) {
+      const alive = state.party.filter(m => m.hp > 0);
+      if (!alive.length) {
+        addLog('Your guild has fallen. Reforming at the entrance...', 'damage');
+        setTimeout(restartGame, 1200);
+        return;
+      }
+      const target = alive[Math.floor(Math.random() * alive.length)];
+      let dmg = Math.max(1, state.activeEnemy.atk + Math.floor(Math.random() * 4) - 2);
+      if (state.defending.has(target.id)) dmg = Math.max(1, Math.floor(dmg * 0.5));
+      target.trailHp = target.hp;
+      target.hp = Math.max(0, target.hp - dmg);
+      target.hit = 1;
+      state.shake = 0.6;
+      state.flashColor = '#ef4444';
+      state.flashAlpha = 0.25;
+      setTimeout(() => { target.hit = 0; renderParty(); }, 340);
+      setTimeout(() => { target.trailHp = target.hp; renderParty(); }, 180);
+      addLog(`${state.activeEnemy.name} strikes ${target.name} for ${dmg} damage.`, 'damage');
+      state.defending.clear();
+      state.activeMemberIdx = Math.max(0, state.party.findIndex(m => m.hp > 0));
+    } else {
+      state.activeMemberIdx = n;
+    }
+    updateUI();
+  }
+
+  function combatAttack() {
+    if (!state.inCombat || !state.activeEnemy) return;
+    const m = state.party[state.activeMemberIdx];
+    const dmg = Math.max(3, m.atk + Math.floor(Math.random() * 5) - 1);
+    state.activeEnemy.hp = Math.max(0, state.activeEnemy.hp - dmg);
+    sfx.slash();
+    state.flashColor = '#fff7e0';
+    state.flashAlpha = 0.22;
+    spawnParticles('#f5d27a', 16);
+    addLog(`${m.name} deals ${dmg} damage to ${state.activeEnemy.name}.`, 'damage');
+    nextTurn();
+  }
+
+  function combatSpell() {
+    if (!state.inCombat || !state.activeEnemy) return;
+    const m = state.party[state.activeMemberIdx];
+    if (m.tp < m.cost) return;
+    m.tp -= m.cost;
+    sfx.spell();
+    if (m.cls === 'Cleric') {
+      const heal = 16 + Math.floor(Math.random() * 6);
+      state.party.forEach(p => { if (p.hp > 0) { p.hp = Math.min(p.maxHp, p.hp + heal); p.trailHp = p.hp; } });
+      state.flashColor = '#6ee7b7';
+      state.flashAlpha = 0.22;
+      spawnParticles('#6ee7b7', 20);
+      addLog(`${m.name} weaves ${m.skill}! Party restores ${heal} HP.`, 'heal');
+    } else {
+      const dmg = m.cls === 'Mage' ? 18 + Math.floor(Math.random() * 9) : 14 + Math.floor(Math.random() * 6);
+      state.activeEnemy.hp = Math.max(0, state.activeEnemy.hp - dmg);
+      state.flashColor = '#7dd3fc';
+      state.flashAlpha = 0.24;
+      spawnParticles('#7dd3fc', 22);
+      addLog(`${m.name} unleashes ${m.skill} for ${dmg} damage!`, 'spell');
+    }
+    nextTurn();
+  }
+
+  function combatDefend() {
+    if (!state.inCombat) return;
+    const m = state.party[state.activeMemberIdx];
+    state.defending.add(m.id);
+    addLog(`${m.name} takes a defensive stance.`, 'system');
+    nextTurn();
+  }
+
+  function combatFlee() {
+    if (!state.inCombat) return;
+    if (Math.random() < 0.65) {
+      addLog('Escaped back into the labyrinth!', 'system');
+      state.inCombat = false;
+      state.activeEnemy = null;
+      state.defending.clear();
+    } else {
+      addLog('Escape failed!', 'damage');
+    }
+    nextTurn();
+  }
+
+  /* =========================================================================
+   * 9. SMOOTH FIRST-PERSON 3D RENDERER
+   * ========================================================================= */
+  function resizeViewport() {
+    const r = viewCanvas.parentElement.getBoundingClientRect();
+    viewCanvas.width = Math.max(480, Math.min(960, Math.floor(r.width)));
+    viewCanvas.height = Math.max(270, Math.min(540, Math.floor(r.height)));
+  }
+
+  function renderFrame(now) {
+    const w = viewCanvas.width;
+    const h = viewCanvas.height;
+
+    // Smooth camera interpolation + head-bob
+    state.cam.x += (state.player.x + 0.5 - state.cam.x) * 0.18;
+    state.cam.y += (state.player.y + 0.5 - state.cam.y) * 0.18;
+    state.cam.angle += normAngle(dirToAngle(state.player.dir) - state.cam.angle) * 0.18;
+    state.cam.bob *= 0.82;
+    state.shake *= 0.82;
+    state.flashAlpha *= 0.86;
+
+    const bobY = Math.sin(state.cam.bob * Math.PI) * 7;
+    const shakeX = (Math.random() - 0.5) * state.shake * 14;
+    const shakeY = (Math.random() - 0.5) * state.shake * 10;
+
+    viewCtx.save();
+    viewCtx.translate(shakeX, shakeY + bobY);
+
+    // Vaulted twilight ceiling
+    const ceil = viewCtx.createLinearGradient(0, 0, 0, h * 0.5);
+    ceil.addColorStop(0, '#070a10');
+    ceil.addColorStop(1, '#18242b');
+    viewCtx.fillStyle = ceil;
+    viewCtx.fillRect(-20, -20, w + 40, h * 0.5 + 20);
+
+    // Flagstone floor with subtle emerald-blue misty reflection
+    const flr = viewCtx.createLinearGradient(0, h * 0.5, 0, h);
+    flr.addColorStop(0, '#101d21');
+    flr.addColorStop(0.55, '#1d272d');
+    flr.addColorStop(1, '#2b333a');
+    viewCtx.fillStyle = flr;
+    viewCtx.fillRect(-20, h * 0.5, w + 40, h * 0.5 + 20);
+
+    const fov = Math.PI / 2.6;
+    const dirX = Math.cos(state.cam.angle);
+    const dirY = Math.sin(state.cam.angle);
+    const planeX = -dirY * Math.tan(fov / 2);
+    const planeY = dirX * Math.tan(fov / 2);
+
+    const zBuf = new Float32Array(w);
+    const step = 2; // Crisp & smooth high-FPS raycast columns
+
+    for (let x = 0; x < w; x += step) {
+      const cx = (2 * x) / w - 1;
+      const rdx = dirX + planeX * cx;
+      const rdy = dirY + planeY * cx;
+      let mx = Math.floor(state.cam.x);
+      let my = Math.floor(state.cam.y);
+      const ddx = rdx === 0 ? 1e30 : Math.abs(1 / rdx);
+      const ddy = rdy === 0 ? 1e30 : Math.abs(1 / rdy);
+      let sx, sy, sdx, sdy;
+      if (rdx < 0) { sx = -1; sdx = (state.cam.x - mx) * ddx; }
+      else { sx = 1; sdx = (mx + 1 - state.cam.x) * ddx; }
+      if (rdy < 0) { sy = -1; sdy = (state.cam.y - my) * ddy; }
+      else { sy = 1; sdy = (my + 1 - state.cam.y) * ddy; }
+
+      let hit = false, side = 0, tile = T_WALL;
+      for (let i = 0; i < 28; i++) {
+        if (sdx < sdy) { sdx += ddx; mx += sx; side = 0; }
+        else { sdy += ddy; my += sy; side = 1; }
+        if (mx < 0 || mx >= MAP_SIZE || my < 0 || my >= MAP_SIZE) { hit = true; break; }
+        tile = state.map[my][mx];
+        if (isSolid(tile)) { hit = true; break; }
+      }
+
+      const dist = Math.max(0.05, side === 0 ? sdx - ddx : sdy - ddy);
+      for (let k = 0; k < step && x + k < w; k++) zBuf[x + k] = dist;
+
+      if (hit) {
+        const lh = Math.floor(h / dist);
+        const y0 = Math.floor(-lh / 2 + h / 2);
+        let wx = side === 0 ? state.cam.y + dist * rdy : state.cam.x + dist * rdx;
+        wx -= Math.floor(wx);
+        let tx = Math.floor(wx * TEX_SIZE);
+        if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) tx = TEX_SIZE - tx - 1;
+
+        const tex = textures[tile] || textures[T_WALL];
+        viewCtx.drawImage(tex, tx, 0, 1, TEX_SIZE, x, y0, step, lh);
+
+        // Atmospheric twilight/emerald-blue fog
+        const fog = Math.min(0.84, dist * 0.12 + (side === 1 ? 0.16 : 0));
+        if (fog > 0) {
+          viewCtx.fillStyle = `rgba(12, 22, 26, ${fog.toFixed(2)})`;
+          viewCtx.fillRect(x, y0, step, lh);
+        }
+      }
+    }
+
+    // Billboarded Sprites with gentle breathing animation
+    const drawables = [...state.entities];
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        if (state.map[y][x] === T_STAIRS) drawables.push({ type: 'stairs', x, y });
+      }
+    }
+
+    drawables
+      .map(e => {
+        const rx = e.x + 0.5 - state.cam.x;
+        const ry = e.y + 0.5 - state.cam.y;
+        return { e, rx, ry, d: rx * rx + ry * ry };
+      })
+      .sort((a, b) => b.d - a.d)
+      .forEach(({ e, rx, ry }) => {
+        const inv = 1 / (planeX * dirY - dirX * planeY);
+        const tx = inv * (dirY * rx - dirX * ry);
+        const ty = inv * (-planeY * rx + planeX * ry);
+        if (ty <= 0.18) return;
+        const sx = (w / 2) * (1 + tx / ty);
+        const sz = Math.abs((h / ty) * 0.72);
+        const mid = Math.max(0, Math.min(w - 1, Math.floor(sx)));
+        if (ty >= zBuf[mid]) return;
+        const img = sprites[e.type];
+        if (!img) return;
+        const breath = e.type !== 'chest' && e.type !== 'stairs' ? Math.sin(now * 0.004 + e.x) * 4 : 0;
+        viewCtx.drawImage(img, sx - sz / 2, h / 2 - sz / 2 + sz * 0.14 + breath, sz, sz - breath);
+      });
+
+    // Floating mystical dust motes / spores
+    state.motes.forEach(m => {
+      m.x += m.vx;
+      m.y += m.vy;
+      if (m.y < 0) { m.y = 1; m.x = Math.random(); }
+      if (m.x < 0) m.x = 1;
+      if (m.x > 1) m.x = 0;
+      const pulse = 0.65 + Math.sin(now * 0.002 + m.x * 10) * 0.35;
+      viewCtx.fillStyle = `rgba(180, 240, 220, ${(m.a * pulse).toFixed(2)})`;
+      viewCtx.beginPath();
+      viewCtx.arc(m.x * w, m.y * h, m.r, 0, Math.PI * 2);
+      viewCtx.fill();
+    });
+
+    // Combat slash / spell particles
+    state.particles = state.particles.filter(p => p.life > 0.05);
+    state.particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.life *= 0.9;
+      viewCtx.globalAlpha = p.life;
+      viewCtx.fillStyle = p.color;
+      viewCtx.beginPath();
+      viewCtx.arc(p.x * w, p.y * h, 4 * p.life, 0, Math.PI * 2);
+      viewCtx.fill();
+    });
+    viewCtx.globalAlpha = 1;
+
+    viewCtx.restore();
+
+    if (state.flashAlpha > 0.01) {
+      viewCtx.fillStyle = state.flashColor;
+      viewCtx.globalAlpha = state.flashAlpha;
+      viewCtx.fillRect(0, 0, w, h);
+      viewCtx.globalAlpha = 1;
+    }
+
+    requestAnimationFrame(renderFrame);
+  }
+
+  /* =========================================================================
+   * 10. EVENT BINDINGS & INIT
+   * ========================================================================= */
+  function restartGame() {
+    logBox.innerHTML = '';
+    state.gold = 0;
+    state.party = createParty();
+    initMotes();
+    loadFloor(1);
+  }
+
+  function toggleMapModal() {
+    const m = document.getElementById('mapModal');
+    m.classList.toggle('open');
+    if (m.classList.contains('open')) drawMapTo(expandedMapCanvas);
+  }
+
+  document.querySelectorAll('[data-action]').forEach(b =>
+    b.addEventListener('click', () => handleAction(b.dataset.action))
+  );
+  document.getElementById('btnAttack').addEventListener('click', combatAttack);
+  document.getElementById('btnSpell').addEventListener('click', combatSpell);
+  document.getElementById('btnDefend').addEventListener('click', combatDefend);
+  document.getElementById('btnFlee').addEventListener('click', combatFlee);
+  document.getElementById('restartBtn').addEventListener('click', restartGame);
+  document.getElementById('clearLogBtn').addEventListener('click', () => { logBox.innerHTML = ''; });
+  document.getElementById('expandMapBtn').addEventListener('click', toggleMapModal);
+  document.getElementById('closeMapBtn').addEventListener('click', toggleMapModal);
+  document.getElementById('muteBtn').addEventListener('click', (e) => {
+    sfx.muted = !sfx.muted;
+    e.target.textContent = `Audio: ${sfx.muted ? 'Off' : 'On'}`;
+  });
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    if (k === 'm') { toggleMapModal(); return; }
+    if (k === 'w' || k === 'arrowup') handleAction('forward');
+    else if (k === 's' || k === 'arrowdown') handleAction('backward');
+    else if (k === 'a' || k === 'arrowleft') handleAction('turnLeft');
+    else if (k === 'd' || k === 'arrowright') handleAction('turnRight');
+    else if (k === 'q') handleAction('strafeLeft');
+    else if (k === 'e') handleAction('strafeRight');
+    else if (k === ' ' || k === 'enter') handleAction('interact');
+  });
+
+  window.addEventListener('resize', resizeViewport);
+  window.onload = () => {
+    resizeViewport();
+    restartGame();
+    requestAnimationFrame(renderFrame);
+  };
+})();
+</script>
+</body>
+</html>

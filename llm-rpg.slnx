@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LlmRpg.Core/LlmRpg.Core.csproj" />
+    <Project Path="src/LlmRpg.Game/LlmRpg.Game.csproj" />
+    <Project Path="src/LlmRpg.Inference/LlmRpg.Inference.csproj" />
+    <Project Path="src/LlmRpg.Poc1/LlmRpg.Poc1.csproj" />
+    <Project Path="src/LlmRpg.Poc2/LlmRpg.Poc2.csproj" />
+    <Project Path="src/LlmRpg.ThemeCli/LlmRpg.ThemeCli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LlmRpg.Core.Tests/LlmRpg.Core.Tests.csproj" />
+    <Project Path="tests/LlmRpg.Inference.Headless/LlmRpg.Inference.Headless.csproj" />
+  </Folder>
+</Solution>

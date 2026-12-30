@@ -1,0 +1,2936 @@
+{
+  "version": 1,
+  "model": "qwen-image",
+  "model_description": "qwen-image",
+  "assets": [
+    {
+      "path": "themes/crystal_vale/ambience.wav",
+      "kind": "ambience",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4434949\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "themes/crystal_vale/music.wav",
+      "kind": "music",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4451193\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "themes/sky_ruins/ambience.wav",
+      "kind": "ambience",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4474549\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "themes/sky_ruins/music.wav",
+      "kind": "music",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4481119\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "themes/clockwork_keep/ambience.wav",
+      "kind": "ambience",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4483504\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "themes/clockwork_keep/music.wav",
+      "kind": "music",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4486484\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "themes/void_rift/ambience.wav",
+      "kind": "ambience",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4489087\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "themes/void_rift/music.wav",
+      "kind": "music",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4496665\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "castles/starhold/ambient.wav",
+      "kind": "castle_ambient",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4499565\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "castles/sky_citadel/ambient.wav",
+      "kind": "castle_ambient",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4506324\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "castles/moonlit_palace/ambient.wav",
+      "kind": "castle_ambient",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4542840\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "castles/crystal_spire/ambient.wav",
+      "kind": "castle_ambient",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "",
+      "requested_size": "0x0",
+      "format": "WAV",
+      "generated_at": "2026-12-27T00:10:28.4544855\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 0,
+      "height": 0,
+      "mode": "SilentMono16",
+      "alpha_channel": false
+    },
+    {
+      "path": "themes/crystal_vale/tilesets/crystal_heart.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Crystal Vale, tileset section \u0027Crystal Heart\u0027: Quartz halls split by overgrown starfall gardens, crystal running through old stone.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:58:56.3100696\u002B00:00",
+      "elapsed_seconds": 251.8,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Crystal Vale, tileset section \u0027Crystal Heart\u0027: Quartz halls split by overgrown starfall gardens, crystal running through old stone.. A flat orthographic front-facing close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Crystal Vale, tileset section \u0027Crystal Heart\u0027: Quartz halls split by overgrown starfall gardens, crystal running through old stone.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Crystal Vale, tileset section \u0027Crystal Heart\u0027: Quartz halls split by overgrown starfall gardens, crystal running through old stone.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Crystal Vale, tileset section \u0027Crystal Heart\u0027: Quartz halls split by overgrown starfall gardens, crystal running through old stone., flat front orthographic elevation view centered in the square and filling the cell, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no floor, no ceiling, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        162,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "bosses/prism_queen.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Prism Queen, A radiant sorceress whose shattered mirror crown bends starfall light into blades, ruling Crystal Vale, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:12:28.7193721\u002B00:00",
+      "elapsed_seconds": 62.5,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4481
+    },
+    {
+      "path": "ui/card_border.png",
+      "kind": "ui_card_border",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an ornate fantasy RPG card border frame, richly decorated edges, completely empty center, frame only with no character or illustration inside, no background scenery, no text, no watermark. The straight middle section of each of the four edges must be a uniform, repeating border strip that tiles seamlessly when repeated along that side \u2014 consistent thickness, periodic ornament and matching pattern at both ends of every non-corner edge segment so tiled edge pieces join without visible seams. Keep unique flourishes in the four corners and the top-center only. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.1946249\u002B00:00",
+      "elapsed_seconds": 63.5,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.7107
+    },
+    {
+      "path": "ui/card_border/top_left.png",
+      "kind": "ui_card_border_piece",
+      "piece_role": "corner_tl",
+      "model": "derived-crop",
+      "model_description": "deterministic crop of ui/card_border.png",
+      "source_asset": "ui/card_border.png",
+      "source_rect": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "requested_size": "128x128",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.2122754\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4001
+    },
+    {
+      "path": "ui/card_border/top_right.png",
+      "kind": "ui_card_border_piece",
+      "piece_role": "corner_tr",
+      "model": "derived-crop",
+      "model_description": "deterministic crop of ui/card_border.png",
+      "source_asset": "ui/card_border.png",
+      "source_rect": [
+        384,
+        0,
+        512,
+        128
+      ],
+      "requested_size": "128x128",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.2243064\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.392
+    },
+    {
+      "path": "ui/card_border/bottom_left.png",
+      "kind": "ui_card_border_piece",
+      "piece_role": "corner_bl",
+      "model": "derived-crop",
+      "model_description": "deterministic crop of ui/card_border.png",
+      "source_asset": "ui/card_border.png",
+      "source_rect": [
+        0,
+        384,
+        128,
+        512
+      ],
+      "requested_size": "128x128",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.2378409\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3964
+    },
+    {
+      "path": "ui/card_border/bottom_right.png",
+      "kind": "ui_card_border_piece",
+      "piece_role": "corner_br",
+      "model": "derived-crop",
+      "model_description": "deterministic crop of ui/card_border.png",
+      "source_asset": "ui/card_border.png",
+      "source_rect": [
+        384,
+        384,
+        512,
+        512
+      ],
+      "requested_size": "128x128",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.2499941\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 128,
+      "height": 128,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3854
+    },
+    {
+      "path": "ui/card_border/edge_top.png",
+      "kind": "ui_card_border_piece",
+      "piece_role": "edge_top",
+      "model": "derived-crop",
+      "model_description": "deterministic crop of ui/card_border.png",
+      "source_asset": "ui/card_border.png",
+      "source_rect": [
+        136,
+        0,
+        216,
+        128
+      ],
+      "requested_size": "80x128",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.2601715\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 80,
+      "height": 128,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.7348
+    },
+    {
+      "path": "ui/card_border/edge_bottom.png",
+      "kind": "ui_card_border_piece",
+      "piece_role": "edge_bottom",
+      "model": "derived-crop",
+      "model_description": "deterministic crop of ui/card_border.png",
+      "source_asset": "ui/card_border.png",
+      "source_rect": [
+        136,
+        384,
+        216,
+        512
+      ],
+      "requested_size": "80x128",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.2712783\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 80,
+      "height": 128,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.7452
+    },
+    {
+      "path": "ui/card_border/edge_left.png",
+      "kind": "ui_card_border_piece",
+      "piece_role": "edge_left",
+      "model": "derived-crop",
+      "model_description": "deterministic crop of ui/card_border.png",
+      "source_asset": "ui/card_border.png",
+      "source_rect": [
+        0,
+        272,
+        128,
+        352
+      ],
+      "requested_size": "128x80",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.2817305\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 128,
+      "height": 80,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.7731
+    },
+    {
+      "path": "ui/card_border/edge_right.png",
+      "kind": "ui_card_border_piece",
+      "piece_role": "edge_right",
+      "model": "derived-crop",
+      "model_description": "deterministic crop of ui/card_border.png",
+      "source_asset": "ui/card_border.png",
+      "source_rect": [
+        384,
+        272,
+        512,
+        352
+      ],
+      "requested_size": "128x80",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.2921233\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 128,
+      "height": 80,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.7578
+    },
+    {
+      "path": "ui/card_border/top_flourish.png",
+      "kind": "ui_card_border_piece",
+      "piece_role": "top_flourish",
+      "model": "derived-crop",
+      "model_description": "deterministic crop of ui/card_border.png",
+      "source_asset": "ui/card_border.png",
+      "source_rect": [
+        176,
+        0,
+        336,
+        96
+      ],
+      "requested_size": "160x96",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:13:05.3030145\u002B00:00",
+      "elapsed_seconds": 0,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 160,
+      "height": 96,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4861
+    },
+    {
+      "path": "ui/class_backdrops/vanguard.png",
+      "kind": "ui_class_backdrop",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an EMPTY environment background plate for a Vanguard-themed region of Lumeria: a deserted fantasy landscape and architecture scene, completely uninhabited, showing ONLY scenery, sky, buildings and terrain. No people, no humans, no characters, no figures, no portraits, no creatures, no silhouettes, no text \u2014 nobody is present anywhere in the frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. no people, no humans, no characters, no figures, no portraits, no creatures, no silhouettes.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:29:30.8709159\u002B00:00",
+      "elapsed_seconds": 63.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        156,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "ui/class_backdrops/arcanist.png",
+      "kind": "ui_class_backdrop",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an EMPTY environment background plate for a Arcanist-themed region of Lumeria: a deserted fantasy landscape and architecture scene, completely uninhabited, showing ONLY scenery, sky, buildings and terrain. No people, no humans, no characters, no figures, no portraits, no creatures, no silhouettes, no text \u2014 nobody is present anywhere in the frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. no people, no humans, no characters, no figures, no portraits, no creatures, no silhouettes.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:30:33.9648954\u002B00:00",
+      "elapsed_seconds": 63.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        163,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "ui/class_backdrops/oracle.png",
+      "kind": "ui_class_backdrop",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an EMPTY environment background plate for a Oracle-themed region of Lumeria: a deserted fantasy landscape and architecture scene, completely uninhabited, showing ONLY scenery, sky, buildings and terrain. No people, no humans, no characters, no figures, no portraits, no creatures, no silhouettes, no text \u2014 nobody is present anywhere in the frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. no people, no humans, no characters, no figures, no portraits, no creatures, no silhouettes.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:31:36.6835106\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        161,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "ui/class_backdrops/phantom.png",
+      "kind": "ui_class_backdrop",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an EMPTY environment background plate for a Phantom-themed region of Lumeria: a deserted fantasy landscape and architecture scene, completely uninhabited, showing ONLY scenery, sky, buildings and terrain. No people, no humans, no characters, no figures, no portraits, no creatures, no silhouettes, no text \u2014 nobody is present anywhere in the frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. no people, no humans, no characters, no figures, no portraits, no creatures, no silhouettes.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:32:39.5597942\u002B00:00",
+      "elapsed_seconds": 62.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        179,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/crystal_vale/tilesets/crystal_hall.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Crystal Vale, tileset section \u0027Crystal Halls\u0027: Luminous quartz halls with glowing crystal veins.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:54:31.0441918\u002B00:00",
+      "elapsed_seconds": 251.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Crystal Vale, tileset section \u0027Crystal Halls\u0027: Luminous quartz halls with glowing crystal veins.. A flat orthographic front-facing close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Crystal Vale, tileset section \u0027Crystal Halls\u0027: Luminous quartz halls with glowing crystal veins.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Crystal Vale, tileset section \u0027Crystal Halls\u0027: Luminous quartz halls with glowing crystal veins.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Crystal Vale, tileset section \u0027Crystal Halls\u0027: Luminous quartz halls with glowing crystal veins., flat front orthographic elevation view centered in the square and filling the cell, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no floor, no ceiling, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        190,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/crystal_vale/tilesets/starfall_garden.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Crystal Vale, tileset section \u0027Starfall Garden\u0027: Overgrown terraces dusted with fallen starlight.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T09:03:09.3924662\u002B00:00",
+      "elapsed_seconds": 252.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Crystal Vale, tileset section \u0027Starfall Garden\u0027: Overgrown terraces dusted with fallen starlight.. A flat orthographic front-facing close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Crystal Vale, tileset section \u0027Starfall Garden\u0027: Overgrown terraces dusted with fallen starlight.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Crystal Vale, tileset section \u0027Starfall Garden\u0027: Overgrown terraces dusted with fallen starlight.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Crystal Vale, tileset section \u0027Starfall Garden\u0027: Overgrown terraces dusted with fallen starlight., flat front orthographic elevation view centered in the square and filling the cell, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no floor, no ceiling, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        191,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/crystal_vale/decor_01.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. A luminous crystal valley of towering quartz spires, glowing veins and starfall-touched gardens. \u2014 a single dungeon decoration prop for Crystal Vale (prop 1 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:36:52.2325322\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.497
+    },
+    {
+      "path": "themes/crystal_vale/decor_02.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. A luminous crystal valley of towering quartz spires, glowing veins and starfall-touched gardens. \u2014 a single dungeon decoration prop for Crystal Vale (prop 2 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:37:54.9766177\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.6163
+    },
+    {
+      "path": "themes/crystal_vale/decor_03.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. A luminous crystal valley of towering quartz spires, glowing veins and starfall-touched gardens. \u2014 a single dungeon decoration prop for Crystal Vale (prop 3 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:38:57.6561269\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5762
+    },
+    {
+      "path": "themes/sky_ruins/tilesets/cloud_terrace.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Sky Ruins, tileset section \u0027Cloud Terraces\u0027: Wind-swept marble terraces open to the open sky.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T09:07:23.0739085\u002B00:00",
+      "elapsed_seconds": 252.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Sky Ruins, tileset section \u0027Cloud Terraces\u0027: Wind-swept marble terraces open to the open sky.. A flat orthographic front-facing close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Sky Ruins, tileset section \u0027Cloud Terraces\u0027: Wind-swept marble terraces open to the open sky.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Sky Ruins, tileset section \u0027Cloud Terraces\u0027: Wind-swept marble terraces open to the open sky.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Sky Ruins, tileset section \u0027Cloud Terraces\u0027: Wind-swept marble terraces open to the open sky., flat front orthographic elevation view centered in the square and filling the cell, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no floor, no ceiling, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        208,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/sky_ruins/tilesets/observatory_ruins.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Sky Ruins, tileset section \u0027Observatory Ruins\u0027: Cracked brass-and-stone observatories pointed at frozen stars.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T09:11:35.0109788\u002B00:00",
+      "elapsed_seconds": 250.8,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Sky Ruins, tileset section \u0027Observatory Ruins\u0027: Cracked brass-and-stone observatories pointed at frozen stars.. A flat orthographic front-facing close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Sky Ruins, tileset section \u0027Observatory Ruins\u0027: Cracked brass-and-stone observatories pointed at frozen stars.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Sky Ruins, tileset section \u0027Observatory Ruins\u0027: Cracked brass-and-stone observatories pointed at frozen stars.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Sky Ruins, tileset section \u0027Observatory Ruins\u0027: Cracked brass-and-stone observatories pointed at frozen stars., flat front orthographic elevation view centered in the square and filling the cell, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no floor, no ceiling, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        45,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/sky_ruins/tilesets/sky_bridge.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Sky Ruins, tileset section \u0027Sky Bridges\u0027: Marble terraces joined by broken observatory bridges hanging over the clouds.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T09:15:48.1701125\u002B00:00",
+      "elapsed_seconds": 252.2,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Sky Ruins, tileset section \u0027Sky Bridges\u0027: Marble terraces joined by broken observatory bridges hanging over the clouds.. A flat orthographic front-facing close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Sky Ruins, tileset section \u0027Sky Bridges\u0027: Marble terraces joined by broken observatory bridges hanging over the clouds.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Sky Ruins, tileset section \u0027Sky Bridges\u0027: Marble terraces joined by broken observatory bridges hanging over the clouds.. A flat orthographic top-down close-up surface texture filling the entire square edge to edge, repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, even lighting, high contrast saturated jewel tones. No perspective, no horizon, no walls, no door, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Sky Ruins, tileset section \u0027Sky Bridges\u0027: Marble terraces joined by broken observatory bridges hanging over the clouds., flat front orthographic elevation view centered in the square and filling the cell, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no floor, no ceiling, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        195,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/sky_ruins/decor_01.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. Floating ruins above the clouds where wind-carved stone and cold starlight still turn ancient observatories. \u2014 a single dungeon decoration prop for Sky Ruins (prop 1 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:43:09.6429168\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5372
+    },
+    {
+      "path": "themes/sky_ruins/decor_02.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. Floating ruins above the clouds where wind-carved stone and cold starlight still turn ancient observatories. \u2014 a single dungeon decoration prop for Sky Ruins (prop 2 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:44:11.8296151\u002B00:00",
+      "elapsed_seconds": 62.2,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.443
+    },
+    {
+      "path": "themes/sky_ruins/decor_03.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. Floating ruins above the clouds where wind-carved stone and cold starlight still turn ancient observatories. \u2014 a single dungeon decoration prop for Sky Ruins (prop 3 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:46:16.4524702\u002B00:00",
+      "elapsed_seconds": 124.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5191
+    },
+    {
+      "path": "themes/clockwork_keep/tilesets/gear_halls.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Clockwork Keep, tileset section \u0027Gear Halls\u0027: Polished brass halls with turning clockwork gears and pipes.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T08:47:43.6245223\u002B00:00",
+      "elapsed_seconds": 87.2,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        228,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/clockwork_keep/tilesets/boiler_works.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Clockwork Keep, tileset section \u0027Boiler Works\u0027: Hot boiler rooms lit by orange furnace glow and venting steam.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:10:47.8338275\u002B00:00",
+      "elapsed_seconds": 255.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Clockwork Keep, tileset section \u0027Boiler Works\u0027: Hot boiler rooms lit by orange furnace glow and venting steam.. A full-bleed flat orthographic front-facing close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Clockwork Keep, tileset section \u0027Boiler Works\u0027: Hot boiler rooms lit by orange furnace glow and venting steam.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Clockwork Keep, tileset section \u0027Boiler Works\u0027: Hot boiler rooms lit by orange furnace glow and venting steam.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Clockwork Keep, tileset section \u0027Boiler Works\u0027: Hot boiler rooms lit by orange furnace glow and venting steam., flat front orthographic elevation view centered in the square and filling most of the cell with the door alone, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no room, no floor, no ceiling, no background, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        96,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/clockwork_keep/tilesets/clockwork_transit.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Clockwork Keep, tileset section \u0027Clockwork Transit\u0027: Brass gear halls threaded with steaming boiler passages and moving walkways.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:15:01.6683352\u002B00:00",
+      "elapsed_seconds": 253.8,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Clockwork Keep, tileset section \u0027Clockwork Transit\u0027: Brass gear halls threaded with steaming boiler passages and moving walkways.. A full-bleed flat orthographic front-facing close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Clockwork Keep, tileset section \u0027Clockwork Transit\u0027: Brass gear halls threaded with steaming boiler passages and moving walkways.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Clockwork Keep, tileset section \u0027Clockwork Transit\u0027: Brass gear halls threaded with steaming boiler passages and moving walkways.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Clockwork Keep, tileset section \u0027Clockwork Transit\u0027: Brass gear halls threaded with steaming boiler passages and moving walkways., flat front orthographic elevation view centered in the square and filling most of the cell with the door alone, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no room, no floor, no ceiling, no background, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        235,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/clockwork_keep/decor_01.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. A brass-and-steam fortress of turning gears, boiler halls and clockwork corridors that never sleep. \u2014 a single dungeon decoration prop for Clockwork Keep (prop 1 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:16:04.1595990\u002B00:00",
+      "elapsed_seconds": 62.5,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5696
+    },
+    {
+      "path": "themes/clockwork_keep/decor_02.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. A brass-and-steam fortress of turning gears, boiler halls and clockwork corridors that never sleep. \u2014 a single dungeon decoration prop for Clockwork Keep (prop 2 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:17:06.3933481\u002B00:00",
+      "elapsed_seconds": 62.2,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.6044
+    },
+    {
+      "path": "themes/clockwork_keep/decor_03.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. A brass-and-steam fortress of turning gears, boiler halls and clockwork corridors that never sleep. \u2014 a single dungeon decoration prop for Clockwork Keep (prop 3 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:18:08.9101267\u002B00:00",
+      "elapsed_seconds": 62.5,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5656
+    },
+    {
+      "path": "themes/void_rift/tilesets/rift_corridor.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Void Rift, tileset section \u0027Rift Corridors\u0027: Floating stone passages wrapped in drifting violet shadow.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:22:21.7636759\u002B00:00",
+      "elapsed_seconds": 252.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Void Rift, tileset section \u0027Rift Corridors\u0027: Floating stone passages wrapped in drifting violet shadow.. A full-bleed flat orthographic front-facing close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Void Rift, tileset section \u0027Rift Corridors\u0027: Floating stone passages wrapped in drifting violet shadow.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Void Rift, tileset section \u0027Rift Corridors\u0027: Floating stone passages wrapped in drifting violet shadow.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Void Rift, tileset section \u0027Rift Corridors\u0027: Floating stone passages wrapped in drifting violet shadow., flat front orthographic elevation view centered in the square and filling most of the cell with the door alone, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no room, no floor, no ceiling, no background, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        208,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/void_rift/tilesets/shattered_sanctum.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Void Rift, tileset section \u0027Shattered Sanctum\u0027: Broken white-gold sanctum chambers adrift in the void.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:26:35.7946201\u002B00:00",
+      "elapsed_seconds": 254,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Void Rift, tileset section \u0027Shattered Sanctum\u0027: Broken white-gold sanctum chambers adrift in the void.. A full-bleed flat orthographic front-facing close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Void Rift, tileset section \u0027Shattered Sanctum\u0027: Broken white-gold sanctum chambers adrift in the void.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Void Rift, tileset section \u0027Shattered Sanctum\u0027: Broken white-gold sanctum chambers adrift in the void.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Void Rift, tileset section \u0027Shattered Sanctum\u0027: Broken white-gold sanctum chambers adrift in the void., flat front orthographic elevation view centered in the square and filling most of the cell with the door alone, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no room, no floor, no ceiling, no background, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        187,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/void_rift/tilesets/void_confluence.png",
+      "kind": "tileset",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable material TEXTURE atlas (flat surface textures, not an illustration or scene) for Void Rift, tileset section \u0027Void Confluence\u0027: Shattered sanctum stone threaded with living shadow corridors.. 2x2 atlas layout, each quadrant a flat orthographic close-up surface texture filling its full cell edge to edge so it repeats seamlessly with no visible seams: top-left wall texture, top-right floor texture, bottom-left ceiling texture, bottom-right door texture. No perspective, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:30:48.9068077\u002B00:00",
+      "elapsed_seconds": 253.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "tileset_parts": [
+        {
+          "role": "wall",
+          "quadrant": 0,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable wall material TEXTURE for Void Rift, tileset section \u0027Void Confluence\u0027: Shattered sanctum stone threaded with living shadow corridors.. A full-bleed flat orthographic front-facing close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "floor",
+          "quadrant": 1,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable floor material TEXTURE for Void Rift, tileset section \u0027Void Confluence\u0027: Shattered sanctum stone threaded with living shadow corridors.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "ceiling",
+          "quadrant": 2,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a seamless tileable ceiling material TEXTURE for Void Rift, tileset section \u0027Void Confluence\u0027: Shattered sanctum stone threaded with living shadow corridors.. A full-bleed flat orthographic top-down close-up material swatch covering the entire square edge to edge with solid surface material everywhere: clearly visible repeating architectural material pattern made of the setting\u0027s primary surface material (stone masonry blocks, marble tiles, brass plates, crystal facets or wooden planks as fits the theme), repeating pattern with no visible seams, flat surface textures not an illustration or scene, crisp cel-shaded painted game texture, evenly lit in clear mid-tone visibility so every surface detail is readable, not dark or empty. No perspective, no horizon, no walls, no door, no empty background, no black void, no floating objects, no lights, no glow, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        },
+        {
+          "role": "door",
+          "quadrant": 3,
+          "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a single closed ornate dungeon door for Void Rift, tileset section \u0027Void Confluence\u0027: Shattered sanctum stone threaded with living shadow corridors., flat front orthographic elevation view centered in the square and filling most of the cell with the door alone, crisp cel-shaded painted game texture, even lighting. No perspective angle, no hallway, no room, no floor, no ceiling, no background, no characters, no creatures, no props or scenery, no text, no frame. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame."
+        }
+      ],
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        67,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "themes/void_rift/decor_01.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. A tear in the world of drifting shadow, shattered sky and starless corridors beyond. \u2014 a single dungeon decoration prop for Void Rift (prop 1 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:31:52.0096243\u002B00:00",
+      "elapsed_seconds": 63.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.6763
+    },
+    {
+      "path": "themes/void_rift/decor_02.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. A tear in the world of drifting shadow, shattered sky and starless corridors beyond. \u2014 a single dungeon decoration prop for Void Rift (prop 2 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:32:54.5628190\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5819
+    },
+    {
+      "path": "themes/void_rift/decor_03.png",
+      "kind": "decor",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. A tear in the world of drifting shadow, shattered sky and starless corridors beyond. \u2014 a single dungeon decoration prop for Void Rift (prop 3 of 3), single object centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:33:57.5754060\u002B00:00",
+      "elapsed_seconds": 63,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.6031
+    },
+    {
+      "path": "monsters/crystal_slime.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Crystal Slime monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:34:59.8208318\u002B00:00",
+      "elapsed_seconds": 62.2,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5863
+    },
+    {
+      "path": "monsters/prism_bat.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Prism Bat monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:36:02.6000882\u002B00:00",
+      "elapsed_seconds": 62.8,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5339
+    },
+    {
+      "path": "monsters/glass_goblin.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Glass Goblin monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:37:05.0350881\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5849
+    },
+    {
+      "path": "monsters/shard_wolf.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Shard Wolf monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:38:07.8998659\u002B00:00",
+      "elapsed_seconds": 62.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5607
+    },
+    {
+      "path": "monsters/quartz_golem.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Quartz Golem monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:39:10.3107244\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5808
+    },
+    {
+      "path": "monsters/lumen_wisp.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Lumen Wisp monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:40:13.3756329\u002B00:00",
+      "elapsed_seconds": 63.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5481
+    },
+    {
+      "path": "monsters/crystal_knight.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Crystal Knight monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:41:15.7115546\u002B00:00",
+      "elapsed_seconds": 62.3,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5794
+    },
+    {
+      "path": "monsters/star_moth.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Star Moth monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:42:18.6020780\u002B00:00",
+      "elapsed_seconds": 62.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.527
+    },
+    {
+      "path": "monsters/prism_drake.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Prism Drake monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:43:20.9852683\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5226
+    },
+    {
+      "path": "monsters/cloud_imp.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Cloud Imp monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:44:23.8773386\u002B00:00",
+      "elapsed_seconds": 62.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5332
+    },
+    {
+      "path": "monsters/sky_harpy.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Sky Harpy monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:45:26.0693931\u002B00:00",
+      "elapsed_seconds": 62.2,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4557
+    },
+    {
+      "path": "monsters/wind_sprite.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Wind Sprite monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:46:28.9168308\u002B00:00",
+      "elapsed_seconds": 62.8,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5392
+    },
+    {
+      "path": "monsters/ruin_gargoyle.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Ruin Gargoyle monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:47:31.1879051\u002B00:00",
+      "elapsed_seconds": 62.3,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4547
+    },
+    {
+      "path": "monsters/storm_hawk.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Storm Hawk monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:48:33.6115849\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5712
+    },
+    {
+      "path": "monsters/sky_sentinel.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Sky Sentinel monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:49:35.6818734\u002B00:00",
+      "elapsed_seconds": 62.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.6026
+    },
+    {
+      "path": "monsters/thunder_roc.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Thunder Roc monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:50:37.9832729\u002B00:00",
+      "elapsed_seconds": 62.3,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4489
+    },
+    {
+      "path": "monsters/aether_mage.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Aether Mage monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:51:40.0398782\u002B00:00",
+      "elapsed_seconds": 62.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5487
+    },
+    {
+      "path": "monsters/sky_leviathan.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Sky Leviathan monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:52:42.3810156\u002B00:00",
+      "elapsed_seconds": 62.3,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5206
+    },
+    {
+      "path": "monsters/gear_rat.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Gear Rat monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:53:44.4399224\u002B00:00",
+      "elapsed_seconds": 62.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5625
+    },
+    {
+      "path": "monsters/spring_bat.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Spring Bat monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:54:46.7153902\u002B00:00",
+      "elapsed_seconds": 62.3,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5243
+    },
+    {
+      "path": "monsters/clockwork_spider.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Clockwork Spider monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:55:48.8258709\u002B00:00",
+      "elapsed_seconds": 62.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.6179
+    },
+    {
+      "path": "monsters/boiler_golem.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Boiler Golem monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:56:51.0967873\u002B00:00",
+      "elapsed_seconds": 62.3,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5352
+    },
+    {
+      "path": "monsters/spark_imp.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Spark Imp monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:57:53.4100038\u002B00:00",
+      "elapsed_seconds": 62.3,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5405
+    },
+    {
+      "path": "monsters/copper_sentry.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Copper Sentry monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:58:55.9874593\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5307
+    },
+    {
+      "path": "monsters/gear_hound.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Gear Hound monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T20:59:58.2298869\u002B00:00",
+      "elapsed_seconds": 62.2,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5498
+    },
+    {
+      "path": "monsters/steam_elemental.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Steam Elemental monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:01:00.5851000\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.532
+    },
+    {
+      "path": "monsters/titan_engine.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Titan Engine monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:02:03.3175842\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4673
+    },
+    {
+      "path": "monsters/rift_ooze.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Rift Ooze monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:03:05.7367956\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4919
+    },
+    {
+      "path": "monsters/shadow_bat.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Shadow Bat monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:04:08.6252676\u002B00:00",
+      "elapsed_seconds": 62.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5573
+    },
+    {
+      "path": "monsters/void_imp.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Void Imp monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:05:10.9853480\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5975
+    },
+    {
+      "path": "monsters/echo_wraith.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Echo Wraith monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:06:13.9175873\u002B00:00",
+      "elapsed_seconds": 62.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.55
+    },
+    {
+      "path": "monsters/null_spider.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Null Spider monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:07:16.2727196\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.606
+    },
+    {
+      "path": "monsters/abyss_knight.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Abyss Knight monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:08:18.9655727\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.552
+    },
+    {
+      "path": "monsters/rift_hydra.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Rift Hydra monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:09:21.3844253\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5181
+    },
+    {
+      "path": "monsters/star_eater.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Star Eater monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:10:23.8604992\u002B00:00",
+      "elapsed_seconds": 62.5,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5383
+    },
+    {
+      "path": "monsters/void_seraph.png",
+      "kind": "monster_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a full-body battle sprite of a Void Seraph monster for an RPG encounter, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:11:26.1741771\u002B00:00",
+      "elapsed_seconds": 62.3,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.5918
+    },
+    {
+      "path": "bosses/crystal_colossus.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Crystal Colossus, A towering quartz giant with a heart of humming starfall crystal, ruling Crystal Vale, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:13:31.3595651\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4405
+    },
+    {
+      "path": "ui/title_backdrop.png",
+      "kind": "ui_title_backdrop",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. a grand wide title-screen key-art backdrop of the realm of Lumeria (The Starfall Academy City) \u2014 monumental fantasy architecture under a dramatic sky, heroic atmosphere, atmospheric environment art, no characters, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame.",
+      "requested_size": "1024x576",
+      "format": "PNG",
+      "generated_at": "2026-12-27T07:46:28.3739863\u002B00:00",
+      "elapsed_seconds": 145.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 1024,
+      "height": 576,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        188,
+        255
+      ],
+      "transparent_fraction": 0
+    },
+    {
+      "path": "bosses/starfall_wyrm.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Starfall Wyrm, An ancient crystalline dragon coiled around the fallen star at the vale core, ruling Crystal Vale, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:14:34.2435077\u002B00:00",
+      "elapsed_seconds": 62.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4026
+    },
+    {
+      "path": "bosses/storm_archon.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Storm Archon, A lightning-wreathed archon commanding a throne of storm clouds, ruling Sky Ruins, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:15:36.8678412\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3777
+    },
+    {
+      "path": "bosses/sky_warden.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Sky Warden, An ancient marble guardian whose spear calls down the high wind, ruling Sky Ruins, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:16:39.3721807\u002B00:00",
+      "elapsed_seconds": 62.5,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4444
+    },
+    {
+      "path": "bosses/tempest_roc.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Tempest Roc, A colossal storm bird whose wings carry a thunderstorm across the ruins, ruling Sky Ruins, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:17:42.0510939\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.2912
+    },
+    {
+      "path": "bosses/gear_titan.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Gear Titan, A walking fortress of interlocked brass gears and furnace fire, ruling Clockwork Keep, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:18:44.4570726\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3716
+    },
+    {
+      "path": "bosses/clockwork_empress.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Clockwork Empress, A clockwork monarch whose crown ticks out the keep\u0027s heartbeat, ruling Clockwork Keep, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:19:47.4458202\u002B00:00",
+      "elapsed_seconds": 63,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4062
+    },
+    {
+      "path": "bosses/boiler_king.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Boiler King, A colossal steam engine crowned with brass and fed by living flame, ruling Clockwork Keep, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:20:49.9484174\u002B00:00",
+      "elapsed_seconds": 62.5,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3982
+    },
+    {
+      "path": "bosses/void_sovereign.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Void Sovereign, A crowned figure of living night ruling the rift\u0027s edge, ruling Void Rift, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:21:52.6495958\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4333
+    },
+    {
+      "path": "bosses/rift_devourer.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Rift Devourer, A shifting maw of void and broken stars that swallows light, ruling Void Rift, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:22:55.2141938\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3893
+    },
+    {
+      "path": "bosses/eclipse_seraph.png",
+      "kind": "boss_art",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. an imposing final boss battle sprite: Eclipse Seraph, A fallen seraph haloed by a black eclipse, guarding the final threshold, ruling Void Rift, full-body, dramatic, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:23:57.8620849\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3797
+    },
+    {
+      "path": "portraits/npc/guildmaster.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Rin, Guildmaster of Lumeria (Adventurers\u0027 Guild). Runs the Adventurers\u0027 Guild in Lumeria and keeps the star-quest board stocked. Believes every rookie with a good heart deserves one impossible quest, and secretly keeps a tally of which teams come back smiling. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:25:00.4915881\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3672
+    },
+    {
+      "path": "portraits/npc/innkeeper.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Mina, Innkeeper of Lumeria (Moonlit Inn). Keeps the Moonlit Inn warm, loud and full of travelers. Believes a full bowl and a soft bed can fix almost any hero, and trades gossip as readily as she trades stew. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:26:03.0828162\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3654
+    },
+    {
+      "path": "portraits/npc/inn_patron.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Taro, Inn Patron of Lumeria (Moonlit Inn). A wandering storyteller who never pays for his own dinner. Believes every rumor is half a map, and loves to trade a strange tale for a better one. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:27:05.4363840\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4762
+    },
+    {
+      "path": "portraits/npc/barkeep.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Gino, Barkeep of Lumeria (Fable Tavern). Works the long counter at Fable Tavern and hears every party\u0027s first draft of its legend. Believes every grand adventure starts with someone complaining about their boots. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:28:08.0622954\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4686
+    },
+    {
+      "path": "portraits/npc/drunkard.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Pip, Drunkard of Lumeria (Fable Tavern). Naps in the corner of Fable Tavern and wakes up with remarkably accurate gossip. Believes the best secrets arrive after the third nap. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:29:10.4174553\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4218
+    },
+    {
+      "path": "portraits/npc/veteran_patron.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Sera, Veteran Patron of Lumeria (Fable Tavern). A retired star-hunter who now judges new parties from a corner booth. Believes talent is common and coming back is rare, and she is happy to explain the difference. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:30:13.2697397\u002B00:00",
+      "elapsed_seconds": 62.9,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4811
+    },
+    {
+      "path": "portraits/npc/priest.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Liora, Priest of Lumeria (Starlight Chapel). Tends the Starlight Chapel and its quiet lanterns. Believes hurt and fear can be named and healed, and never rushes anyone who needs to talk. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:31:15.8434483\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3953
+    },
+    {
+      "path": "portraits/npc/castle_ruler.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Princess Aria, Ruler of Lumeria (Skyhold Citadel). Princess of Lumeria and keeper of the Starhold throne. Believes the realm\u0027s future belongs to the heroes who answer the Star Call, and she would sneak out to join them if the guards let her. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:32:19.0364757\u002B00:00",
+      "elapsed_seconds": 63.2,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4456
+    },
+    {
+      "path": "portraits/npc/castle_warden.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Captain Kael, Warden of Lumeria (Skyhold Citadel). Captain of the Citadel guard and warden of the Rift Gate. Believes preparation is half the adventure and the other half is a reliable retreat. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:33:21.8066349\u002B00:00",
+      "elapsed_seconds": 62.8,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.462
+    },
+    {
+      "path": "portraits/npc/castle_sage.png",
+      "kind": "portrait_npc",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of Professor Mira, Sage of Lumeria (Skyhold Citadel). Keeper of the Citadel archives and the realm\u0027s foremost expert on rifts and ruins. Believes every mystery has a pattern, and every pattern is better with diagrams. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:34:24.3492268\u002B00:00",
+      "elapsed_seconds": 62.5,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4266
+    },
+    {
+      "path": "portraits/characters/human_vanguard.png",
+      "kind": "portrait_character",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of a Human Vanguard \u2014 bright frontline swordfighter who turns courage into combos. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:35:27.0781866\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.3541
+    },
+    {
+      "path": "portraits/characters/human_arcanist.png",
+      "kind": "portrait_character",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of a Human Arcanist \u2014 star academy caster channeling raw aether into dazzling spells. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:36:30.1032311\u002B00:00",
+      "elapsed_seconds": 63,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.439
+    },
+    {
+      "path": "portraits/characters/human_oracle.png",
+      "kind": "portrait_character",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of a Human Oracle \u2014 kind healer whose mending light keeps the party standing. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:37:32.6911517\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4398
+    },
+    {
+      "path": "portraits/characters/human_phantom.png",
+      "kind": "portrait_character",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of a Human Phantom \u2014 swift trickster who strikes first and apologizes never. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:38:35.1057831\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4248
+    },
+    {
+      "path": "portraits/characters/half_spirit_vanguard.png",
+      "kind": "portrait_character",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of a Half-Spirit Vanguard \u2014 bright frontline swordfighter who turns courage into combos. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:39:37.7430368\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.49
+    },
+    {
+      "path": "portraits/characters/half_spirit_arcanist.png",
+      "kind": "portrait_character",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of a Half-Spirit Arcanist \u2014 star academy caster channeling raw aether into dazzling spells. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:40:41.8459866\u002B00:00",
+      "elapsed_seconds": 64.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4548
+    },
+    {
+      "path": "portraits/characters/half_spirit_oracle.png",
+      "kind": "portrait_character",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of a Half-Spirit Oracle \u2014 kind healer whose mending light keeps the party standing. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:41:45.0177680\u002B00:00",
+      "elapsed_seconds": 63.2,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4078
+    },
+    {
+      "path": "portraits/characters/half_spirit_phantom.png",
+      "kind": "portrait_character",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of a Half-Spirit Phantom \u2014 swift trickster who strikes first and apologizes never. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:42:47.7050272\u002B00:00",
+      "elapsed_seconds": 62.7,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4606
+    },
+    {
+      "path": "portraits/characters/beastkin_vanguard.png",
+      "kind": "portrait_character",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Vibrant anime-style JRPG illustration, cel-shaded with painterly highlights, bright saturated colors, crisp clean linework, luminous magic effects, clean composition. character portrait bust of a Beastkin Vanguard \u2014 bright frontline swordfighter who turns courage into combos. Single character centered, no background scenery, no frame, no text. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-27T21:43:50.0749050\u002B00:00",
+      "elapsed_seconds": 62.4,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.4131
+    },
+    {
+      "path": "themes/crystal_vale/poi_marker.png",
+      "kind": "poi_marker",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Isolated game UI marker icon on a fully transparent background, alpha channel, single floating object centered, no background scenery, no environment, no room, no floor, no pedestal, no walls, no torches, no frame, no text, no watermark. A glowing fantasy RPG point-of-interest marker emblem in the Crystal Vale theme: a luminous diamond-shaped sign with a bright exclamation glyph, ornate metalwork, crisp clearly readable silhouette, clean composition. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-28T01:32:40.2610161\u002B00:00",
+      "elapsed_seconds": 172.1,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.7594
+    },
+    {
+      "path": "themes/sky_ruins/poi_marker.png",
+      "kind": "poi_marker",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Isolated game UI marker icon on a fully transparent background, alpha channel, single floating object centered, no background scenery, no environment, no room, no floor, no pedestal, no walls, no torches, no frame, no text, no watermark. A glowing fantasy RPG point-of-interest marker emblem in the Sky Ruins theme: a luminous diamond-shaped sign with a bright exclamation glyph, ornate metalwork, crisp clearly readable silhouette, clean composition. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-28T01:34:05.7826905\u002B00:00",
+      "elapsed_seconds": 85.5,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.7579
+    },
+    {
+      "path": "themes/clockwork_keep/poi_marker.png",
+      "kind": "poi_marker",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Isolated game UI marker icon on a fully transparent background, alpha channel, single floating object centered, no background scenery, no environment, no room, no floor, no pedestal, no walls, no torches, no frame, no text, no watermark. A glowing fantasy RPG point-of-interest marker emblem in the Clockwork Keep theme: a luminous diamond-shaped sign with a bright exclamation glyph, ornate metalwork, crisp clearly readable silhouette, clean composition. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-28T01:35:08.4068447\u002B00:00",
+      "elapsed_seconds": 62.6,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.7789
+    },
+    {
+      "path": "themes/void_rift/poi_marker.png",
+      "kind": "poi_marker",
+      "model": "qwen-image",
+      "model_description": "qwen-image",
+      "prompt": "This is an RGBA image with transparency. Isolated game UI marker icon on a fully transparent background, alpha channel, single floating object centered, no background scenery, no environment, no room, no floor, no pedestal, no walls, no torches, no frame, no text, no watermark. A glowing fantasy RPG point-of-interest marker emblem in the Void Rift theme: a luminous diamond-shaped sign with a bright exclamation glyph, ornate metalwork, crisp clearly readable silhouette, clean composition. Art style: Vibrant cel-shaded anime JRPG key art: luminous magic, saturated jewel tones, crisp linework and bright academy-adventure energy. no text, no watermark, no UI, no frame. The image has alpha channel and the background is transparent.",
+      "requested_size": "512x512",
+      "format": "PNG",
+      "generated_at": "2026-12-28T01:36:11.2380124\u002B00:00",
+      "elapsed_seconds": 62.8,
+      "source_command": "llm-rpg-themes generate",
+      "result": "ok",
+      "width": 512,
+      "height": 512,
+      "mode": "RGBA",
+      "alpha_channel": true,
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "transparent_fraction": 0.7621
+    }
+  ]
+}

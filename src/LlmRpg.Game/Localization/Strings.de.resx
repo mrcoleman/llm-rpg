@@ -1,0 +1,1485 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Language_english" xml:space="preserve">
+    <value>Englisch</value>
+  </data>
+  <data name="Language_japanese" xml:space="preserve">
+    <value>Japanisch</value>
+  </data>
+  <data name="Language_chinese_simplified" xml:space="preserve">
+    <value>Vereinfachtes Chinesisch</value>
+  </data>
+  <data name="Language_spanish" xml:space="preserve">
+    <value>Spanisch</value>
+  </data>
+  <data name="Language_french" xml:space="preserve">
+    <value>Französisch</value>
+  </data>
+  <data name="Language_german" xml:space="preserve">
+    <value>Deutsch</value>
+  </data>
+  <data name="Battle_HintMenu" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: bestätigen · Esc: kein Ausgang (nutze Fliehen)</value>
+  </data>
+  <data name="Battle_HintPicker" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: bestätigen · Esc: zurück</value>
+  </data>
+  <data name="Battle_HintTarget" xml:space="preserve">
+    <value>Hoch/Runter: Ziel · Enter: bestätigen · Esc: zurück</value>
+  </data>
+  <data name="Battle_HintPacing" xml:space="preserve">
+    <value>…</value>
+  </data>
+  <data name="Battle_EmptyAbility" xml:space="preserve">
+    <value>(keine Fähigkeiten)</value>
+  </data>
+  <data name="Battle_EmptyItem" xml:space="preserve">
+    <value>(keine Gegenstände)</value>
+  </data>
+  <data name="Battle_EmptyTarget" xml:space="preserve">
+    <value>(keine Ziele)</value>
+  </data>
+  <data name="Battle_NoAffordableAbility" xml:space="preserve">
+    <value>nicht genug TP — Blocken zum Erholen</value>
+  </data>
+  <data name="Battle_LogEmpty" xml:space="preserve">
+    <value>Der Kampf beginnt…</value>
+  </data>
+  <data name="Battle_Brand" xml:space="preserve">
+    <value>Krypten von Valoria</value>
+  </data>
+  <data name="Battle_PartyTitle" xml:space="preserve">
+    <value>Gildentrupp</value>
+  </data>
+  <data name="Battle_CombatTitle" xml:space="preserve">
+    <value>Kampf</value>
+  </data>
+  <data name="Battle_LogTitle" xml:space="preserve">
+    <value>Chronik-Protokoll</value>
+  </data>
+  <data name="Battle_ActionAttack" xml:space="preserve">
+    <value>Angriff</value>
+  </data>
+  <data name="Battle_ActionSkill" xml:space="preserve">
+    <value>Fähigkeit</value>
+  </data>
+  <data name="Battle_ActionSpell" xml:space="preserve">
+    <value>Zauber</value>
+  </data>
+  <data name="Battle_ActionGuard" xml:space="preserve">
+    <value>Blocken</value>
+  </data>
+  <data name="Battle_ActionItem" xml:space="preserve">
+    <value>Gegenstand</value>
+  </data>
+  <data name="Battle_ActionFlee" xml:space="preserve">
+    <value>Fliehen</value>
+  </data>
+  <data name="Battle_TopBarSubtitle" xml:space="preserve">
+    <value>Kampf — Runde {0}</value>
+  </data>
+  <data name="Battle_EmDash" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Battle_PillTurn" xml:space="preserve">
+    <value>ZUG</value>
+  </data>
+  <data name="Battle_PillParty" xml:space="preserve">
+    <value>GRUPPE</value>
+  </data>
+  <data name="Battle_PillFoes" xml:space="preserve">
+    <value>GEGNER</value>
+  </data>
+  <data name="Battle_PillResult" xml:space="preserve">
+    <value>ERGEBNIS</value>
+  </data>
+  <data name="Battle_Fraction" xml:space="preserve">
+    <value>{0}/{1}</value>
+  </data>
+  <data name="Battle_OutcomeVictory" xml:space="preserve">
+    <value>SIEG</value>
+  </data>
+  <data name="Battle_OutcomeDefeat" xml:space="preserve">
+    <value>NIEDERLAGE</value>
+  </data>
+  <data name="Battle_OutcomeFled" xml:space="preserve">
+    <value>GEFLOHEN</value>
+  </data>
+  <data name="Battle_BossTag" xml:space="preserve">
+    <value> [BOSS]</value>
+  </data>
+  <data name="Battle_StatusBadge" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Battle_KoBadge" xml:space="preserve">
+    <value>KO</value>
+  </data>
+  <data name="Battle_HpLabel" xml:space="preserve">
+    <value>HP</value>
+  </data>
+  <data name="Battle_InitialFallback" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="Battle_Resolving" xml:space="preserve">
+    <value>Wird aufgelöst…</value>
+  </data>
+  <data name="Battle_BattleOver" xml:space="preserve">
+    <value>Kampf beendet</value>
+  </data>
+  <data name="Battle_ActionButton" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Battle_ResolvingTurn" xml:space="preserve">
+    <value>Zug wird aufgelöst…</value>
+  </data>
+  <data name="Battle_TitleSkill" xml:space="preserve">
+    <value>Fähigkeit</value>
+  </data>
+  <data name="Battle_TitleSpell" xml:space="preserve">
+    <value>Zauber</value>
+  </data>
+  <data name="Battle_PickerTpBadge" xml:space="preserve">
+    <value>{0} · TP {1}/{2}</value>
+  </data>
+  <data name="Battle_AbilityDetail" xml:space="preserve">
+    <value>TP {0} · {1}</value>
+  </data>
+  <data name="Battle_TitleItems" xml:space="preserve">
+    <value>Gegenstände</value>
+  </data>
+  <data name="Battle_ItemRow" xml:space="preserve">
+    <value>{0} x{1}</value>
+  </data>
+  <data name="Battle_TitleItemTarget" xml:space="preserve">
+    <value>Gegenstandsziel</value>
+  </data>
+  <data name="Battle_TitleEnemyTarget" xml:space="preserve">
+    <value>Gegnerziel</value>
+  </data>
+  <data name="Battle_TitleAllyTarget" xml:space="preserve">
+    <value>Verbündetenziel</value>
+  </data>
+  <data name="Battle_TargetHpDetail" xml:space="preserve">
+    <value>HP {0}/{1}</value>
+  </data>
+  <data name="Battle_EffectHealFlatPercent" xml:space="preserve">
+    <value>Heilung {0}+{1}%</value>
+  </data>
+  <data name="Battle_EffectHealPercent" xml:space="preserve">
+    <value>Heilung {0}%</value>
+  </data>
+  <data name="Battle_EffectHealFlat" xml:space="preserve">
+    <value>Heilung {0}</value>
+  </data>
+  <data name="Battle_EffectTp" xml:space="preserve">
+    <value>TP+{0}</value>
+  </data>
+  <data name="Battle_EffectCure" xml:space="preserve">
+    <value>heilt {0}</value>
+  </data>
+  <data name="Battle_EffectGuard" xml:space="preserve">
+    <value>Blocken</value>
+  </data>
+  <data name="Battle_EffectNoEffect" xml:space="preserve">
+    <value>keine Wirkung</value>
+  </data>
+  <data name="Battle_EffectSeparator" xml:space="preserve">
+    <value> · </value>
+  </data>
+  <data name="Battle_FloaterCritical" xml:space="preserve">
+    <value>{0} KRITISCH!</value>
+  </data>
+  <data name="Battle_FloaterHeal" xml:space="preserve">
+    <value>+{0} HP</value>
+  </data>
+  <data name="Battle_FloaterTp" xml:space="preserve">
+    <value>+{0} TP</value>
+  </data>
+  <data name="Battle_FloaterMiss" xml:space="preserve">
+    <value>VERFEHLT</value>
+  </data>
+  <data name="Battle_LogLine" xml:space="preserve">
+    <value>R{0} {1}</value>
+  </data>
+  <data name="Battle_TurnOrder" xml:space="preserve">
+    <value>Zugreihenfolge</value>
+  </data>
+  <data name="Battle_ClassBoss" xml:space="preserve">
+    <value>Boss</value>
+  </data>
+  <data name="Battle_LevelFormat" xml:space="preserve">
+    <value>Lv {0}</value>
+  </data>
+  <data name="Battle_ClassFoe" xml:space="preserve">
+    <value>Gegner</value>
+  </data>
+  <data name="Battle_TargetEnemy" xml:space="preserve">
+    <value>Gegner</value>
+  </data>
+  <data name="Battle_TargetAlly" xml:space="preserve">
+    <value>Verbündeter</value>
+  </data>
+  <data name="Battle_TargetSelf" xml:space="preserve">
+    <value>selbst</value>
+  </data>
+  <data name="Battle_TargetAllEnemies" xml:space="preserve">
+    <value>alle Gegner</value>
+  </data>
+  <data name="Battle_TargetAllAllies" xml:space="preserve">
+    <value>alle Verbündeten</value>
+  </data>
+  <data name="Battle_TargetUnknown" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="Battle_StatusStun" xml:space="preserve">
+    <value>Betäubt</value>
+  </data>
+  <data name="Battle_StatusFreeze" xml:space="preserve">
+    <value>Eingefroren</value>
+  </data>
+  <data name="Battle_StatusBurn" xml:space="preserve">
+    <value>Brennend</value>
+  </data>
+  <data name="Battle_StatusPoison" xml:space="preserve">
+    <value>Vergiftet</value>
+  </data>
+  <data name="Battle_StatusCurse" xml:space="preserve">
+    <value>Verflucht</value>
+  </data>
+  <data name="Loading_ChronicleLoadingLine" xml:space="preserve">
+    <value>Die Chronik wird geschrieben… die Burg nimmt Gestalt an</value>
+  </data>
+  <data name="Loading_NoModel" xml:space="preserve">
+    <value>kein Modell — Stub-Bogen geschrieben</value>
+  </data>
+  <data name="Loading_CpuNote" xml:space="preserve">
+    <value>auf CPU kann dies Minuten dauern</value>
+  </data>
+  <data name="Loading_FallbackError" xml:space="preserve">
+    <value>Kampagnenerstellung fehlgeschlagen</value>
+  </data>
+  <data name="Loading_FallbackLoadError" xml:space="preserve">
+    <value>Laden fehlgeschlagen</value>
+  </data>
+  <data name="Loading_ErrorHeader" xml:space="preserve">
+    <value>Die Chronik konnte nicht geschrieben werden</value>
+  </data>
+  <data name="Loading_ErrorHint" xml:space="preserve">
+    <value>Enter / Esc: beenden · Protokoll: logs/campaign-generation.log</value>
+  </data>
+  <data name="Loading_ModelLoadFailedRetrying" xml:space="preserve">
+    <value>Modellladen fehlgeschlagen — erneuter Versuch…</value>
+  </data>
+  <data name="Castle_RulerRow" xml:space="preserve">
+    <value>Mit dem Herrscher sprechen</value>
+  </data>
+  <data name="Castle_WardenRow" xml:space="preserve">
+    <value>Wächter — Dungeon-Hinweise</value>
+  </data>
+  <data name="Castle_SageRow" xml:space="preserve">
+    <value>Weiser — Wissen</value>
+  </data>
+  <data name="Castle_TalkToRulerRow" xml:space="preserve">
+    <value>Mit dem Herrscher sprechen</value>
+  </data>
+  <data name="Castle_StoryQuestsTitle" xml:space="preserve">
+    <value>Story-Quests</value>
+  </data>
+  <data name="Castle_NoStoryQuests" xml:space="preserve">
+    <value>Noch keine Story-Quests.</value>
+  </data>
+  <data name="Castle_TurnInDetail" xml:space="preserve">
+    <value>Quest abgeben</value>
+  </data>
+  <data name="Castle_CompletedDetail" xml:space="preserve">
+    <value>Abgeschlossen</value>
+  </data>
+  <data name="Castle_QuestComplete" xml:space="preserve">
+    <value>Quest abgeschlossen</value>
+  </data>
+  <data name="Castle_QuestCompleteReward" xml:space="preserve">
+    <value>Quest abgeschlossen — {0}</value>
+  </data>
+  <data name="Castle_NewWorkToast" xml:space="preserve">
+    <value>Der Herrscher hat neue Arbeit.</value>
+  </data>
+  <data name="Castle_Hint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="Castle_FallbackTone" xml:space="preserve">
+    <value>schlichter Stein und geduldige Hallen</value>
+  </data>
+  <data name="Castle_Title" xml:space="preserve">
+    <value>Burg — {0}</value>
+  </data>
+  <data name="Castle_QuestFlagsProgress" xml:space="preserve">
+    <value>{0}/{1} Schalter</value>
+  </data>
+  <data name="Castle_RewardGold" xml:space="preserve">
+    <value>{0} Gold</value>
+  </data>
+  <data name="Castle_RewardItem" xml:space="preserve">
+    <value>{0} ×{1}</value>
+  </data>
+  <data name="Castle_RewardSeparator" xml:space="preserve">
+    <value> · </value>
+  </data>
+  <data name="Cathedral_StatusLabel" xml:space="preserve">
+    <value>Aktive Gruppe</value>
+  </data>
+  <data name="Cathedral_FallenFlag" xml:space="preserve">
+    <value> — GEFALLEN</value>
+  </data>
+  <data name="Cathedral_NoFallenRow" xml:space="preserve">
+    <value>keine gefallenen Mitglieder</value>
+  </data>
+  <data name="Cathedral_PriestRow" xml:space="preserve">
+    <value>Priester</value>
+  </data>
+  <data name="Cathedral_CursesRow" xml:space="preserve">
+    <value>Flüche entfernen — kommt mit dem Statuseffekt-System</value>
+  </data>
+  <data name="Cathedral_BlessingsRow" xml:space="preserve">
+    <value>Segnungen — kommt mit dem Stärkungssystem</value>
+  </data>
+  <data name="Cathedral_Hint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="Cathedral_StatusRow" xml:space="preserve">
+    <value>{0}  HP {1}/{2}  TP {3}/{4}</value>
+  </data>
+  <data name="Cathedral_StatusRowNoMax" xml:space="preserve">
+    <value>{0}  HP {1}/—  TP {2}/—</value>
+  </data>
+  <data name="Cathedral_ReviveRow" xml:space="preserve">
+    <value>Wiederbeleben — {0} Splitter</value>
+  </data>
+  <data name="Cathedral_RevivedToast" xml:space="preserve">
+    <value>{0} wiederbelebt.</value>
+  </data>
+  <data name="CharacterCreation_Title" xml:space="preserve">
+    <value>CHARAKTER ERSTELLEN</value>
+  </data>
+  <data name="CharacterCreation_StatStr" xml:space="preserve">
+    <value>STR</value>
+  </data>
+  <data name="CharacterCreation_StatVit" xml:space="preserve">
+    <value>VIT</value>
+  </data>
+  <data name="CharacterCreation_StatInt" xml:space="preserve">
+    <value>INT</value>
+  </data>
+  <data name="CharacterCreation_StatWis" xml:space="preserve">
+    <value>WIS</value>
+  </data>
+  <data name="CharacterCreation_StatAgi" xml:space="preserve">
+    <value>AGI</value>
+  </data>
+  <data name="CharacterCreation_StatLuc" xml:space="preserve">
+    <value>LUC</value>
+  </data>
+  <data name="CharacterCreation_HintName" xml:space="preserve">
+    <value>Tippen: Name · Enter: bestätigen · Esc: abbrechen</value>
+  </data>
+  <data name="CharacterCreation_HintRace" xml:space="preserve">
+    <value>Hoch/Runter: Rasse · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="CharacterCreation_HintClass" xml:space="preserve">
+    <value>Hoch/Runter: Klasse · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="CharacterCreation_HintGender" xml:space="preserve">
+    <value>Hoch/Runter: Geschlecht · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="CharacterCreation_HintStats" xml:space="preserve">
+    <value>Hoch/Runter: Attribut · Links/Rechts: anpassen · Enter: bestätigen · Esc: zurück</value>
+  </data>
+  <data name="CharacterCreation_HintPortrait" xml:space="preserve">
+    <value>Hoch/Runter: Porträt · Enter: erstellen · Esc: zurück</value>
+  </data>
+  <data name="CharacterCreation_ToastBlankName" xml:space="preserve">
+    <value>der Name darf nicht leer sein</value>
+  </data>
+  <data name="CharacterCreation_ToastSpendAll" xml:space="preserve">
+    <value>Alle {0} Punkte verteilen ({1} übrig)</value>
+  </data>
+  <data name="CharacterCreation_PortraitOption" xml:space="preserve">
+    <value>Porträt {0}</value>
+  </data>
+  <data name="CharacterCreation_NoPortraitAvailable" xml:space="preserve">
+    <value>(kein Porträt verfügbar)</value>
+  </data>
+  <data name="CharacterCreation_ToastNoCampaign" xml:space="preserve">
+    <value>keine Kampagne geladen</value>
+  </data>
+  <data name="CharacterCreation_Created" xml:space="preserve">
+    <value>{0} erstellt</value>
+  </data>
+  <data name="CharacterCreation_ClassStats" xml:space="preserve">
+    <value>{0} HP · {1} TP</value>
+  </data>
+  <data name="CharacterCreation_Balanced" xml:space="preserve">
+    <value>ausgewogen</value>
+  </data>
+  <data name="CharacterCreation_ModifierPositive" xml:space="preserve">
+    <value>{0}+{1}</value>
+  </data>
+  <data name="CharacterCreation_ModifierNegative" xml:space="preserve">
+    <value>{0}-{1}</value>
+  </data>
+  <data name="CharacterCreation_StepName" xml:space="preserve">
+    <value>Schritt 1 von 6 — Name</value>
+  </data>
+  <data name="CharacterCreation_StepRace" xml:space="preserve">
+    <value>Schritt 2 von 6 — Rasse</value>
+  </data>
+  <data name="CharacterCreation_StepClass" xml:space="preserve">
+    <value>Schritt 3 von 6 — Klasse</value>
+  </data>
+  <data name="CharacterCreation_StepGender" xml:space="preserve">
+    <value>Schritt 4 von 6 — Geschlecht</value>
+  </data>
+  <data name="CharacterCreation_StepStats" xml:space="preserve">
+    <value>Schritt 5 von 6 — Attributpunkte</value>
+  </data>
+  <data name="CharacterCreation_StepPortrait" xml:space="preserve">
+    <value>Schritt 6 von 6 — Porträt</value>
+  </data>
+  <data name="CharacterCreation_ChooseName" xml:space="preserve">
+    <value>Namen wählen</value>
+  </data>
+  <data name="CharacterCreation_ChooseRace" xml:space="preserve">
+    <value>Rasse wählen</value>
+  </data>
+  <data name="CharacterCreation_ChooseClass" xml:space="preserve">
+    <value>Klasse wählen</value>
+  </data>
+  <data name="CharacterCreation_ChooseGender" xml:space="preserve">
+    <value>Geschlecht wählen</value>
+  </data>
+  <data name="CharacterCreation_DistributeStats" xml:space="preserve">
+    <value>Attributpunkte verteilen</value>
+  </data>
+  <data name="CharacterCreation_ChoosePortrait" xml:space="preserve">
+    <value>Porträt wählen</value>
+  </data>
+  <data name="CharacterCreation_SubtitleName" xml:space="preserve">
+    <value>Gib den Namen ein, den dieser Held in die Chronik trägt.</value>
+  </data>
+  <data name="CharacterCreation_SubtitleRace" xml:space="preserve">
+    <value>Rassen gewähren angeborene Attributmodifikatoren.</value>
+  </data>
+  <data name="CharacterCreation_SubtitleClass" xml:space="preserve">
+    <value>Jeder Held beginnt mit einer Basisklasse der Stufe 1.</value>
+  </data>
+  <data name="CharacterCreation_SubtitleGender" xml:space="preserve">
+    <value>Wähle, wie dieser Charakter dargestellt wird.</value>
+  </data>
+  <data name="CharacterCreation_SubtitleStats" xml:space="preserve">
+    <value>{0} Punkte zu verteilen · max. {1} pro Attribut · {2} übrig</value>
+  </data>
+  <data name="CharacterCreation_SubtitlePortrait" xml:space="preserve">
+    <value>Wähle aus den Porträts dieses Themenpakets für deine Rasse, dein Geschlecht und deine Klasse.</value>
+  </data>
+  <data name="CharacterCreation_NameLabel" xml:space="preserve">
+    <value>Charaktername:</value>
+  </data>
+  <data name="CharacterCreation_StatBreakdown" xml:space="preserve">
+    <value>Basis {0:00}  +{1}  = {2:00}</value>
+  </data>
+  <data name="CharacterCreation_PointsRemaining" xml:space="preserve">
+    <value>{0} / {1} Punkte übrig</value>
+  </data>
+  <data name="CharacterCreation_NameInitialPlaceholder" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="CharacterCreation_NoPortraitCaption" xml:space="preserve">
+    <value>kein Porträt</value>
+  </data>
+  <data name="Chronicle_HeaderFormat" xml:space="preserve">
+    <value>{0} — Tag {1} · die Chronik endet</value>
+  </data>
+  <data name="Chronicle_RulerLabelFormat" xml:space="preserve">
+    <value>{0} — der Herrscher</value>
+  </data>
+  <data name="Chronicle_HintText" xml:space="preserve">
+    <value>Enter/Esc: weiter</value>
+  </data>
+  <data name="Dialog_Hint" xml:space="preserve">
+    <value>Enter / Space: weiter · Esc: schließen</value>
+  </data>
+  <data name="Dialog_HintPage" xml:space="preserve">
+    <value>{0} · Seite {1}/{2}</value>
+  </data>
+  <data name="Dialog_Ellipsis" xml:space="preserve">
+    <value>...</value>
+  </data>
+  <data name="Dialog_UnknownInitial" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="DiveChart_ChartTitle" xml:space="preserve">
+    <value>Labyrinthkarte</value>
+  </data>
+  <data name="DiveChart_ExpandLabel" xml:space="preserve">
+    <value>Ausklappen (M)</value>
+  </data>
+  <data name="DiveChart_CloseLabel" xml:space="preserve">
+    <value>Schließen (M)</value>
+  </data>
+  <data name="DiveChart_LegendYou" xml:space="preserve">
+    <value>du</value>
+  </data>
+  <data name="DiveChart_LegendMonster" xml:space="preserve">
+    <value>Monster</value>
+  </data>
+  <data name="DiveChart_LegendChest" xml:space="preserve">
+    <value>Truhe</value>
+  </data>
+  <data name="DiveChart_LegendStairs" xml:space="preserve">
+    <value>Treppe</value>
+  </data>
+  <data name="DiveChart_ExpandedTitle" xml:space="preserve">
+    <value>B{0}F — Vollständige Labyrinthkartografie</value>
+  </data>
+  <data name="DiveChart_CompassNorth" xml:space="preserve">
+    <value>N</value>
+  </data>
+  <data name="DiveChart_CompassEast" xml:space="preserve">
+    <value>O</value>
+  </data>
+  <data name="DiveChart_CompassSouth" xml:space="preserve">
+    <value>S</value>
+  </data>
+  <data name="DiveChart_CompassWest" xml:space="preserve">
+    <value>W</value>
+  </data>
+  <data name="Dive_HintText" xml:space="preserve">
+    <value>W/S gehen · A/D drehen · Q/E seitwärts · Space interagieren · M Karte · X: Ausrüstung · Y: Status · Esc verlassen</value>
+  </data>
+  <data name="Dive_EntrancePrompt" xml:space="preserve">
+    <value>Du stehst am Dungeoneingang — Space/Enter: Dungeon verlassen</value>
+  </data>
+  <data name="Dive_ChestLootTitle" xml:space="preserve">
+    <value>Truhe geöffnet</value>
+  </data>
+  <data name="Dive_ChestLootEquipHint" xml:space="preserve">
+    <value>X: anlegen</value>
+  </data>
+  <data name="Dive_ChestLootFound" xml:space="preserve">
+    <value>Gefunden {0}</value>
+  </data>
+  <data name="Dive_LevelUpTitle" xml:space="preserve">
+    <value>STUFENAUFSTIEG</value>
+  </data>
+  <data name="Dive_LevelUpLine" xml:space="preserve">
+    <value>{0} — Lv {1} auf Lv {2}</value>
+  </data>
+  <data name="Dive_TopBarTitle" xml:space="preserve">
+    <value>{0} · B{1}F</value>
+  </data>
+  <data name="Dive_BlockedWall" xml:space="preserve">
+    <value>blockiert — Wand</value>
+  </data>
+  <data name="Dive_BlockedLockedDoor" xml:space="preserve">
+    <value>blockiert — verschlossene Tür</value>
+  </data>
+  <data name="Dive_BlockedImpassableFloor" xml:space="preserve">
+    <value>blockiert — unpassierbarer Boden</value>
+  </data>
+  <data name="Dive_TileWall" xml:space="preserve">
+    <value>Wand</value>
+  </data>
+  <data name="Dive_TileFloor" xml:space="preserve">
+    <value>Boden</value>
+  </data>
+  <data name="Dive_TileDoor" xml:space="preserve">
+    <value>Tür</value>
+  </data>
+  <data name="Dive_TileLocked" xml:space="preserve">
+    <value>verschlossen</value>
+  </data>
+  <data name="Dive_TileChest" xml:space="preserve">
+    <value>Truhe</value>
+  </data>
+  <data name="Dive_TileUp" xml:space="preserve">
+    <value>hoch</value>
+  </data>
+  <data name="Dive_TileDown" xml:space="preserve">
+    <value>runter</value>
+  </data>
+  <data name="Dive_TileTeleport" xml:space="preserve">
+    <value>Teleport</value>
+  </data>
+  <data name="Dive_TileMonster" xml:space="preserve">
+    <value>Monster</value>
+  </data>
+  <data name="Dive_TileQuest" xml:space="preserve">
+    <value>Quest</value>
+  </data>
+  <data name="Dive_TilePoi" xml:space="preserve">
+    <value>Ort</value>
+  </data>
+  <data name="Dive_TileEntrance" xml:space="preserve">
+    <value>Eingang</value>
+  </data>
+  <data name="Dive_TileExit" xml:space="preserve">
+    <value>Ausgang</value>
+  </data>
+  <data name="Dive_TileDecor" xml:space="preserve">
+    <value>Dekor</value>
+  </data>
+  <data name="Dive_TileWater" xml:space="preserve">
+    <value>Wasser</value>
+  </data>
+  <data name="Dive_TileSewage" xml:space="preserve">
+    <value>Abwasser</value>
+  </data>
+  <data name="Dive_TilePit" xml:space="preserve">
+    <value>Grube</value>
+  </data>
+  <data name="Dive_TileLava" xml:space="preserve">
+    <value>Lava</value>
+  </data>
+  <data name="Dive_TileMire" xml:space="preserve">
+    <value>Sumpf</value>
+  </data>
+  <data name="Dive_TileVoid" xml:space="preserve">
+    <value>Leere</value>
+  </data>
+  <data name="Dive_FacingNorth" xml:space="preserve">
+    <value>N</value>
+  </data>
+  <data name="Dive_FacingEast" xml:space="preserve">
+    <value>O</value>
+  </data>
+  <data name="Dive_FacingSouth" xml:space="preserve">
+    <value>S</value>
+  </data>
+  <data name="Dive_FacingWest" xml:space="preserve">
+    <value>W</value>
+  </data>
+  <data name="Dive_FacingUnknown" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="Equip_Title" xml:space="preserve">
+    <value>AUSRÜSTUNG</value>
+  </data>
+  <data name="Equip_HintSlot" xml:space="preserve">
+    <value>Links/Rechts: Mitglied · Hoch/Runter: auswählen · Enter: Slot · Esc: zurück</value>
+  </data>
+  <data name="Equip_HintItem" xml:space="preserve">
+    <value>Links/Rechts: Mitglied · Hoch/Runter: auswählen · Enter: bestätigen · Esc: zurück</value>
+  </data>
+  <data name="Equip_EmptyItems" xml:space="preserve">
+    <value>(keine Gegenstände — nichts passend)</value>
+  </data>
+  <data name="Equip_PanelSlots" xml:space="preserve">
+    <value>AUSRÜSTUNGSSLOTS</value>
+  </data>
+  <data name="Equip_NoActiveMembers" xml:space="preserve">
+    <value>(keine aktiven Gruppenmitglieder)</value>
+  </data>
+  <data name="Equip_SlotRow" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Equip_PanelChooseItem" xml:space="preserve">
+    <value>GEGENSTAND WÄHLEN — {0}</value>
+  </data>
+  <data name="Equip_UnequipRow" xml:space="preserve">
+    <value>{0} ablegen</value>
+  </data>
+  <data name="Equip_ToastUnequipped" xml:space="preserve">
+    <value>{0} von {1} abgelegt</value>
+  </data>
+  <data name="Equip_ToastEquipped" xml:space="preserve">
+    <value>{0} an {1} angelegt</value>
+  </data>
+  <data name="Equip_HeaderLeft" xml:space="preserve">
+    <value>LV. {0} {1} | {2}</value>
+  </data>
+  <data name="Equip_HeaderPools" xml:space="preserve">
+    <value>HP {0}/{1} · TP {2}/{3}</value>
+  </data>
+  <data name="Equip_HeaderPoolsUnknown" xml:space="preserve">
+    <value>HP {0}/— · TP {1}/—</value>
+  </data>
+  <data name="Equip_LevelLabel" xml:space="preserve">
+    <value>STUFE</value>
+  </data>
+  <data name="Equip_RaceGender" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Equip_DutyFaith" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Equip_StatHp" xml:space="preserve">
+    <value>HP</value>
+  </data>
+  <data name="Equip_StatTp" xml:space="preserve">
+    <value>TP</value>
+  </data>
+  <data name="Equip_MeterValue" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Equip_MeterValueUnknown" xml:space="preserve">
+    <value>{0} / —</value>
+  </data>
+  <data name="Equip_StatusFallen" xml:space="preserve">
+    <value>GEFALLEN</value>
+  </data>
+  <data name="Equip_StatusNormal" xml:space="preserve">
+    <value>NORMAL</value>
+  </data>
+  <data name="Equip_StatusLine" xml:space="preserve">
+    <value>STATUS: {0}</value>
+  </data>
+  <data name="Equip_EmptySlot" xml:space="preserve">
+    <value>(leer)</value>
+  </data>
+  <data name="Equip_SlotItemWithBonus" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Equip_ItemRow" xml:space="preserve">
+    <value>{0} ({1}) — {2} ×{3}</value>
+  </data>
+  <data name="Equip_BonusAtk" xml:space="preserve">
+    <value>ATK</value>
+  </data>
+  <data name="Equip_BonusDef" xml:space="preserve">
+    <value>DEF</value>
+  </data>
+  <data name="Equip_BonusStr" xml:space="preserve">
+    <value>STR</value>
+  </data>
+  <data name="Equip_BonusVit" xml:space="preserve">
+    <value>VIT</value>
+  </data>
+  <data name="Equip_BonusInt" xml:space="preserve">
+    <value>INT</value>
+  </data>
+  <data name="Equip_BonusWis" xml:space="preserve">
+    <value>WIS</value>
+  </data>
+  <data name="Equip_BonusAgi" xml:space="preserve">
+    <value>AGI</value>
+  </data>
+  <data name="Equip_BonusLuc" xml:space="preserve">
+    <value>LUC</value>
+  </data>
+  <data name="Equip_BonusPositive" xml:space="preserve">
+    <value>{0}+{1}</value>
+  </data>
+  <data name="Equip_BonusNegative" xml:space="preserve">
+    <value>{0}-{1}</value>
+  </data>
+  <data name="Guild_ReservesLabel" xml:space="preserve">
+    <value>Gildenreserve</value>
+  </data>
+  <data name="Guild_ActiveLabel" xml:space="preserve">
+    <value>Aktive Gruppe</value>
+  </data>
+  <data name="Guild_HireRow" xml:space="preserve">
+    <value>Neuen Charakter der Stufe 1 anheuern…</value>
+  </data>
+  <data name="Guild_JournalRow" xml:space="preserve">
+    <value>Quest-Tagebuch</value>
+  </data>
+  <data name="Guild_GuildmasterRow" xml:space="preserve">
+    <value>Gildenmeister</value>
+  </data>
+  <data name="Guild_NoReserves" xml:space="preserve">
+    <value>Keine Gildenreserve</value>
+  </data>
+  <data name="Guild_NoEligibleClass" xml:space="preserve">
+    <value>keine passende Klasse</value>
+  </data>
+  <data name="Guild_RecruitRow" xml:space="preserve">
+    <value>In aktive Gruppe aufnehmen</value>
+  </data>
+  <data name="Guild_DismissRow" xml:space="preserve">
+    <value>In Reserve versetzen</value>
+  </data>
+  <data name="Guild_RenameRow" xml:space="preserve">
+    <value>Umbenennen</value>
+  </data>
+  <data name="Guild_ClassChangeRow" xml:space="preserve">
+    <value>Klassenwechsel…</value>
+  </data>
+  <data name="Guild_HintList" xml:space="preserve">
+    <value>Links/Rechts: Bereich · Hoch/Runter: auswählen · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="Guild_HintActions" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="Guild_HintRename" xml:space="preserve">
+    <value>Tippen: Name · Enter: bestätigen · Esc: zurück</value>
+  </data>
+  <data name="Guild_HintClassChange" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: wechseln · Esc: zurück</value>
+  </data>
+  <data name="Guild_MemberHeader" xml:space="preserve">
+    <value>{0} — Lv {1} {2}</value>
+  </data>
+  <data name="Guild_RenameLabel" xml:space="preserve">
+    <value>{0} umbenennen:</value>
+  </data>
+  <data name="Guild_MemberRowDetail" xml:space="preserve">
+    <value>Lv {0} · {1}</value>
+  </data>
+  <data name="Guild_ClassRowDetail" xml:space="preserve">
+    <value>{0} · Lv {1}</value>
+  </data>
+  <data name="Guild_ToastNameBlank" xml:space="preserve">
+    <value>der Name darf nicht leer sein</value>
+  </data>
+  <data name="Guild_ToastRenamed" xml:space="preserve">
+    <value>Umbenannt in {0}</value>
+  </data>
+  <data name="Guild_ToastRecruited" xml:space="preserve">
+    <value>{0} ist der aktiven Gruppe beigetreten</value>
+  </data>
+  <data name="Guild_ToastDismissed" xml:space="preserve">
+    <value>{0} ist in die Reserve zurückgekehrt</value>
+  </data>
+  <data name="Guild_ToastClassChanged" xml:space="preserve">
+    <value>{0} ist jetzt {1}</value>
+  </data>
+  <data name="Inn_InnkeeperRow" xml:space="preserve">
+    <value>Wirt</value>
+  </data>
+  <data name="Inn_InnPatronRow" xml:space="preserve">
+    <value>Gast</value>
+  </data>
+  <data name="Inn_LeaveRow" xml:space="preserve">
+    <value>Gehen</value>
+  </data>
+  <data name="Inn_Hint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="Inn_RestToast" xml:space="preserve">
+    <value>Du ruhst bis zum Morgen.</value>
+  </data>
+  <data name="Inn_EatToast" xml:space="preserve">
+    <value>Eine warme Mahlzeit.</value>
+  </data>
+  <data name="Inn_RestRow" xml:space="preserve">
+    <value>Rasten — volle HP/TP, nächster Morgen (Tag {0} =&gt; {1})</value>
+  </data>
+  <data name="Inn_EatRow" xml:space="preserve">
+    <value>Essen — kleine Erfrischung, {0} Gold</value>
+  </data>
+  <data name="Labyrinth_Hint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: hinabsteigen · Esc: zurück</value>
+  </data>
+  <data name="Labyrinth_EmptyList" xml:space="preserve">
+    <value>Noch keine bereisbaren Dungeons</value>
+  </data>
+  <data name="Labyrinth_RowFormat" xml:space="preserve">
+    <value>{0} — {1} · {2} Ebenen · Lv {3}</value>
+  </data>
+  <data name="Journal_Title" xml:space="preserve">
+    <value>Quest-Tagebuch</value>
+  </data>
+  <data name="Journal_Empty" xml:space="preserve">
+    <value>Noch keine Quests — der Herrscher der Burg und das Gesuchsbrett der Taverne haben Arbeit.</value>
+  </data>
+  <data name="Journal_ListHint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: Details · Esc: zurück</value>
+  </data>
+  <data name="Journal_DetailHint" xml:space="preserve">
+    <value>Esc: zurück</value>
+  </data>
+  <data name="Journal_QuestRow" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Journal_QuestKindDetail" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Journal_SideKindDetail" xml:space="preserve">
+    <value>Nebenquest · {0}</value>
+  </data>
+  <data name="Journal_NoContent" xml:space="preserve">
+    <value>(kein Inhalt für Quest '{0}')</value>
+  </data>
+  <data name="Journal_Giver" xml:space="preserve">
+    <value>Geber — {0}</value>
+  </data>
+  <data name="Journal_Dungeon" xml:space="preserve">
+    <value>Dungeon — {0}</value>
+  </data>
+  <data name="Journal_Reward" xml:space="preserve">
+    <value>Belohnung — {0}</value>
+  </data>
+  <data name="Journal_Stage" xml:space="preserve">
+    <value>Etappe — {0}: {1}</value>
+  </data>
+  <data name="Journal_Flags" xml:space="preserve">
+    <value>Schalter</value>
+  </data>
+  <data name="Journal_FlagRow" xml:space="preserve">
+    <value>{0} {1} — {2} · {3}</value>
+  </data>
+  <data name="Journal_FlagChecked" xml:space="preserve">
+    <value>[x]</value>
+  </data>
+  <data name="Journal_FlagUnchecked" xml:space="preserve">
+    <value>[ ]</value>
+  </data>
+  <data name="Journal_Gold" xml:space="preserve">
+    <value>{0} Gold</value>
+  </data>
+  <data name="Journal_ItemReward" xml:space="preserve">
+    <value>{0} ×{1}</value>
+  </data>
+  <data name="Journal_RewardSeparator" xml:space="preserve">
+    <value> · </value>
+  </data>
+  <data name="Journal_NoReward" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Journal_StatusInProgress" xml:space="preserve">
+    <value>In Arbeit</value>
+  </data>
+  <data name="Journal_StatusReadyToTurnIn" xml:space="preserve">
+    <value>Bereit zur Abgabe — kehre zu {0} zurück</value>
+  </data>
+  <data name="Journal_StatusCompleted" xml:space="preserve">
+    <value>Abgeschlossen</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>EINSTELLUNGEN</value>
+  </data>
+  <data name="Settings_SaveButton" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="Settings_CancelButton" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="Settings_Hint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Links/Rechts: ändern · Enter: bestätigen · Esc: abbrechen</value>
+  </data>
+  <data name="Settings_DisplaySection" xml:space="preserve">
+    <value>ANZEIGE &amp; SPRACHE</value>
+  </data>
+  <data name="Settings_InferenceSection" xml:space="preserve">
+    <value>INFERENZ</value>
+  </data>
+  <data name="Settings_ResolutionLabel" xml:space="preserve">
+    <value>Bildschirmauflösung</value>
+  </data>
+  <data name="Settings_LanguageLabel" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="Settings_BackendLabel" xml:space="preserve">
+    <value>Inferenz-Backend</value>
+  </data>
+  <data name="Settings_GpuLabel" xml:space="preserve">
+    <value>GPU-Ebenen</value>
+  </data>
+  <data name="Settings_ConfigTitle" xml:space="preserve">
+    <value>AUFGELÖSTE KONFIGURATION (SCHREIBGESCHÜTZT)</value>
+  </data>
+  <data name="Settings_ModelLabel" xml:space="preserve">
+    <value>Modell:</value>
+  </data>
+  <data name="Settings_NativeLabel" xml:space="preserve">
+    <value>nativ:</value>
+  </data>
+  <data name="Settings_SidecarLabel" xml:space="preserve">
+    <value>Sidecar:</value>
+  </data>
+  <data name="Settings_VulkanLabel" xml:space="preserve">
+    <value>Vulkan:</value>
+  </data>
+  <data name="Settings_ThreadsLabel" xml:space="preserve">
+    <value>Threads:</value>
+  </data>
+  <data name="Settings_NotFound" xml:space="preserve">
+    <value>(nicht gefunden)</value>
+  </data>
+  <data name="Settings_VulkanDefault" xml:space="preserve">
+    <value>(Standard)</value>
+  </data>
+  <data name="Settings_GpuCpuOnly" xml:space="preserve">
+    <value>0 — nur CPU</value>
+  </data>
+  <data name="Settings_GpuAllLayers" xml:space="preserve">
+    <value>99 — alle Ebenen</value>
+  </data>
+  <data name="Settings_SaveFailed" xml:space="preserve">
+    <value>Speichern der Einstellungen fehlgeschlagen</value>
+  </data>
+  <data name="Settings_SaveFailedWithError" xml:space="preserve">
+    <value>Speichern der Einstellungen fehlgeschlagen: {0}</value>
+  </data>
+  <data name="Shared_DayTime" xml:space="preserve">
+    <value>Tag {0} – {1}</value>
+  </data>
+  <data name="Shared_GoldAmberShards" xml:space="preserve">
+    <value>Gold {0} · Bernstein-Splitter {1}</value>
+  </data>
+  <data name="Shared_PartyBarRow" xml:space="preserve">
+    <value>{0}  HP {1}/{2}  TP {3}/{4}</value>
+  </data>
+  <data name="Shared_PartyBarRowUnknown" xml:space="preserve">
+    <value>{0}  HP {1}/—  TP {2}/—</value>
+  </data>
+  <data name="Shared_StatHp" xml:space="preserve">
+    <value>HP</value>
+  </data>
+  <data name="Shared_StatTp" xml:space="preserve">
+    <value>TP</value>
+  </data>
+  <data name="Shared_KoBadge" xml:space="preserve">
+    <value>KO</value>
+  </data>
+  <data name="Shop_NothingToSell" xml:space="preserve">
+    <value>nichts zu verkaufen</value>
+  </data>
+  <data name="Shop_Hint_BuySell" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: kaufen/verkaufen · Links/Rechts: Reiter wechseln · Esc: zurück</value>
+  </data>
+  <data name="Shop_Hint_Blacksmith" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: kaufen/verkaufen/herstellen/verbessern · Links/Rechts: Reiter wechseln · Esc: zurück</value>
+  </data>
+  <data name="Shop_PriceShards" xml:space="preserve">
+    <value>{0} Splitter</value>
+  </data>
+  <data name="Shop_PriceGold" xml:space="preserve">
+    <value>{0} Gold</value>
+  </data>
+  <data name="Shop_BuyRow" xml:space="preserve">
+    <value>{0} ({1}) — {2}</value>
+  </data>
+  <data name="Shop_PriceEach" xml:space="preserve">
+    <value>{0} pro Stück</value>
+  </data>
+  <data name="Shop_PriceEachUnknown" xml:space="preserve">
+    <value>— pro Stück</value>
+  </data>
+  <data name="Shop_SellRow" xml:space="preserve">
+    <value>{0} ×{1} — {2}</value>
+  </data>
+  <data name="Shop_RecipeInputSeparator" xml:space="preserve">
+    <value> + </value>
+  </data>
+  <data name="Shop_RecipeInput" xml:space="preserve">
+    <value>{0} ×{1}</value>
+  </data>
+  <data name="Shop_CostGoldShards" xml:space="preserve">
+    <value>{0} Gold + {1} Splitter</value>
+  </data>
+  <data name="Shop_CostGold" xml:space="preserve">
+    <value>{0} Gold</value>
+  </data>
+  <data name="Shop_RecipeRow" xml:space="preserve">
+    <value>{0} — {1} =&gt; {2} ({3})</value>
+  </data>
+  <data name="Shop_ToastBought" xml:space="preserve">
+    <value>{0} gekauft</value>
+  </data>
+  <data name="Shop_ToastSold" xml:space="preserve">
+    <value>{0} verkauft</value>
+  </data>
+  <data name="Shop_ToastCrafted" xml:space="preserve">
+    <value>{0} hergestellt</value>
+  </data>
+  <data name="Shop_ToastUpgraded" xml:space="preserve">
+    <value>Zu {0} verbessert</value>
+  </data>
+  <data name="Shop_TabBuy" xml:space="preserve">
+    <value>Kaufen</value>
+  </data>
+  <data name="Shop_TabSell" xml:space="preserve">
+    <value>Verkaufen</value>
+  </data>
+  <data name="Shop_TabCraft" xml:space="preserve">
+    <value>Herstellen</value>
+  </data>
+  <data name="Shop_TabUpgrade" xml:space="preserve">
+    <value>Verbessern</value>
+  </data>
+  <data name="Status_Title" xml:space="preserve">
+    <value>CHARAKTERSTATUS</value>
+  </data>
+  <data name="Status_Hint" xml:space="preserve">
+    <value>Links/Rechts: Mitglied · X: Ausrüstung · Y: Tagebuch · Esc: zurück</value>
+  </data>
+  <data name="Status_PanelAttributes" xml:space="preserve">
+    <value>BASISATTRIBUTE</value>
+  </data>
+  <data name="Status_PanelDerived" xml:space="preserve">
+    <value>KAMPFWERTE</value>
+  </data>
+  <data name="Status_PanelEquipment" xml:space="preserve">
+    <value>AUSRÜSTUNG</value>
+  </data>
+  <data name="Status_PanelSkills" xml:space="preserve">
+    <value>AKTIVE &amp; PASSIVE FÄHIGKEITEN</value>
+  </data>
+  <data name="Status_PanelResistances" xml:space="preserve">
+    <value>ELEMENTARWIDERSTÄNDE</value>
+  </data>
+  <data name="Status_HeaderLine" xml:space="preserve">
+    <value>LV. {0} {1} | {2}</value>
+  </data>
+  <data name="Status_ExpMax" xml:space="preserve">
+    <value>EXP: MAX</value>
+  </data>
+  <data name="Status_ExpProgress" xml:space="preserve">
+    <value>EXP: {0} / {1} (NÄCHSTE: {2})</value>
+  </data>
+  <data name="Status_LevelLabel" xml:space="preserve">
+    <value>STUFE</value>
+  </data>
+  <data name="Status_DutyFaith" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Status_HpLabel" xml:space="preserve">
+    <value>HP</value>
+  </data>
+  <data name="Status_HpValue" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Status_HpValueUnknown" xml:space="preserve">
+    <value>{0} / —</value>
+  </data>
+  <data name="Status_TpLabel" xml:space="preserve">
+    <value>TP</value>
+  </data>
+  <data name="Status_TpValue" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Status_TpValueUnknown" xml:space="preserve">
+    <value>{0} / —</value>
+  </data>
+  <data name="Status_ConditionFallen" xml:space="preserve">
+    <value>GEFALLEN</value>
+  </data>
+  <data name="Status_ConditionNormal" xml:space="preserve">
+    <value>NORMAL</value>
+  </data>
+  <data name="Status_ConditionLine" xml:space="preserve">
+    <value>STATUS: {0}</value>
+  </data>
+  <data name="Status_AttrStr" xml:space="preserve">
+    <value>STR (Stärke)</value>
+  </data>
+  <data name="Status_AttrVit" xml:space="preserve">
+    <value>VIT (Vitalität)</value>
+  </data>
+  <data name="Status_AttrInt" xml:space="preserve">
+    <value>INT (Intelligenz)</value>
+  </data>
+  <data name="Status_AttrWis" xml:space="preserve">
+    <value>WIS (Weisheit)</value>
+  </data>
+  <data name="Status_AttrAgi" xml:space="preserve">
+    <value>AGI (Geschicklichkeit)</value>
+  </data>
+  <data name="Status_AttrLuc" xml:space="preserve">
+    <value>LUC (Glück)</value>
+  </data>
+  <data name="Status_DerAtk" xml:space="preserve">
+    <value>ATK (Angriff)</value>
+  </data>
+  <data name="Status_DerDef" xml:space="preserve">
+    <value>DEF (Verteidigung)</value>
+  </data>
+  <data name="Status_DerMDef" xml:space="preserve">
+    <value>M.DEF (Magieverteidigung)</value>
+  </data>
+  <data name="Status_DerHit" xml:space="preserve">
+    <value>HIT (Treffsicherheit)</value>
+  </data>
+  <data name="Status_DerEva" xml:space="preserve">
+    <value>EVA (Ausweichen)</value>
+  </data>
+  <data name="Status_DerCrt" xml:space="preserve">
+    <value>CRT (Kritisch)</value>
+  </data>
+  <data name="Status_EmDash" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Status_SlotWeapon" xml:space="preserve">
+    <value>Waffe</value>
+  </data>
+  <data name="Status_SlotShield" xml:space="preserve">
+    <value>Schild</value>
+  </data>
+  <data name="Status_SlotHead" xml:space="preserve">
+    <value>Kopf</value>
+  </data>
+  <data name="Status_SlotArmor" xml:space="preserve">
+    <value>Rüstung</value>
+  </data>
+  <data name="Status_SlotAccessory" xml:space="preserve">
+    <value>Accessoire</value>
+  </data>
+  <data name="Status_EquipmentEmpty" xml:space="preserve">
+    <value>{0} —</value>
+  </data>
+  <data name="Status_NoSkills" xml:space="preserve">
+    <value>(keine Fähigkeiten — unbekannte Klasse)</value>
+  </data>
+  <data name="Status_SkillMeta" xml:space="preserve">
+    <value>Lv {0} · TP {1}</value>
+  </data>
+  <data name="Status_ResSlash" xml:space="preserve">
+    <value>SCHNITT</value>
+  </data>
+  <data name="Status_ResBlunt" xml:space="preserve">
+    <value>STUMPF</value>
+  </data>
+  <data name="Status_ResPierce" xml:space="preserve">
+    <value>STICH</value>
+  </data>
+  <data name="Status_ResFire" xml:space="preserve">
+    <value>FEUER</value>
+  </data>
+  <data name="Status_ResIce" xml:space="preserve">
+    <value>EIS</value>
+  </data>
+  <data name="Status_ResVolt" xml:space="preserve">
+    <value>BLITZ</value>
+  </data>
+  <data name="Status_ResHoly" xml:space="preserve">
+    <value>HEILIG</value>
+  </data>
+  <data name="Status_ResDark" xml:space="preserve">
+    <value>DUNKEL</value>
+  </data>
+  <data name="Status_ResistanceValue" xml:space="preserve">
+    <value>{0} {1}%</value>
+  </data>
+  <data name="Status_StatValue" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Status_StatValueUnknown" xml:space="preserve">
+    <value>{0} —</value>
+  </data>
+  <data name="Status_BonusAtk" xml:space="preserve">
+    <value>ATK</value>
+  </data>
+  <data name="Status_BonusDef" xml:space="preserve">
+    <value>DEF</value>
+  </data>
+  <data name="Status_BonusStr" xml:space="preserve">
+    <value>STR</value>
+  </data>
+  <data name="Status_BonusVit" xml:space="preserve">
+    <value>VIT</value>
+  </data>
+  <data name="Status_BonusInt" xml:space="preserve">
+    <value>INT</value>
+  </data>
+  <data name="Status_BonusWis" xml:space="preserve">
+    <value>WIS</value>
+  </data>
+  <data name="Status_BonusAgi" xml:space="preserve">
+    <value>AGI</value>
+  </data>
+  <data name="Status_BonusLuc" xml:space="preserve">
+    <value>LUC</value>
+  </data>
+  <data name="Status_BonusPositive" xml:space="preserve">
+    <value>{0}+{1}</value>
+  </data>
+  <data name="Status_BonusNegative" xml:space="preserve">
+    <value>{0}-{1}</value>
+  </data>
+  <data name="Status_TabSeparator" xml:space="preserve">
+    <value>|</value>
+  </data>
+  <data name="Tavern_BarkeepRow" xml:space="preserve">
+    <value>Wirt</value>
+  </data>
+  <data name="Tavern_DrunkardRow" xml:space="preserve">
+    <value>Trunkenbold</value>
+  </data>
+  <data name="Tavern_VeteranPatronRow" xml:space="preserve">
+    <value>Erfahrener Gast</value>
+  </data>
+  <data name="Tavern_RequestBoardTitle" xml:space="preserve">
+    <value>Gesuchsbrett</value>
+  </data>
+  <data name="Tavern_NoRequests" xml:space="preserve">
+    <value>Keine Gesuche am Brett.</value>
+  </data>
+  <data name="Tavern_AcceptToast" xml:space="preserve">
+    <value>Quest angenommen — sieh in deinem Tagebuch nach</value>
+  </data>
+  <data name="Tavern_RejectToast" xml:space="preserve">
+    <value>Gesuch am Brett gelassen.</value>
+  </data>
+  <data name="Tavern_AcceptChoice" xml:space="preserve">
+    <value>Annehmen</value>
+  </data>
+  <data name="Tavern_RejectChoice" xml:space="preserve">
+    <value>Ablehnen</value>
+  </data>
+  <data name="Tavern_Hint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="Tavern_BoardHint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: Details · Esc: zurück</value>
+  </data>
+  <data name="Tavern_DetailHint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: wählen · Esc: zurück</value>
+  </data>
+  <data name="Tavern_DrinkToast" xml:space="preserve">
+    <value>Du nimmst einen Schluck.</value>
+  </data>
+  <data name="Tavern_DrinkRow" xml:space="preserve">
+    <value>Trinken — kleine Erfrischung, {0} Gold</value>
+  </data>
+  <data name="Tavern_RequestBoardRow" xml:space="preserve">
+    <value>Gesuchsbrett — {0} ausgeschrieben</value>
+  </data>
+  <data name="Tavern_DetailNoArc" xml:space="preserve">
+    <value>(kein Bogeninhalt für dieses Gesuch — world.json und story/arc.json widersprechen sich)</value>
+  </data>
+  <data name="Title_GameTitle" xml:space="preserve">
+    <value>LLM-RPG</value>
+  </data>
+  <data name="Title_Subtitle" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Title_ContinueNoCampaign" xml:space="preserve">
+    <value>Fortsetzen — keine Kampagne</value>
+  </data>
+  <data name="Title_ChronicleBeat" xml:space="preserve">
+    <value>Die Chronik wird geschrieben… die Burg nimmt Gestalt an</value>
+  </data>
+  <data name="Title_ContinueCompletedSuffix" xml:space="preserve">
+    <value> · abgeschlossen</value>
+  </data>
+  <data name="Title_ReadOnlySuffix" xml:space="preserve">
+    <value> · schreibgeschützt</value>
+  </data>
+  <data name="Title_ReadOnlyToast" xml:space="preserve">
+    <value>abgeschlossene Kampagne — schreibgeschütztes Archiv (Änderungen werden nicht gespeichert)</value>
+  </data>
+  <data name="Title_SaveRoot" xml:space="preserve">
+    <value>Speicherort: {0}</value>
+  </data>
+  <data name="Title_ContinueRow" xml:space="preserve">
+    <value>Fortsetzen — {0} (Tag {1})</value>
+  </data>
+  <data name="Title_LoadOldCampaign" xml:space="preserve">
+    <value>Alte Kampagne laden…</value>
+  </data>
+  <data name="Title_NewCampaign" xml:space="preserve">
+    <value>Neue Kampagne…</value>
+  </data>
+  <data name="Title_Settings" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="Title_Quit" xml:space="preserve">
+    <value>Beenden</value>
+  </data>
+  <data name="Title_StepName" xml:space="preserve">
+    <value>Schritt 1 von 4 — Name</value>
+  </data>
+  <data name="Title_FieldCampaignName" xml:space="preserve">
+    <value>Kampagnenname:</value>
+  </data>
+  <data name="Title_StepSeed" xml:space="preserve">
+    <value>Schritt 2 von 4 — Startwert</value>
+  </data>
+  <data name="Title_FieldSeed" xml:space="preserve">
+    <value>Zufallsstartwert (Enter behält den Wurf):</value>
+  </data>
+  <data name="Title_StepTheme" xml:space="preserve">
+    <value>Schritt 3 von 4 — Thema</value>
+  </data>
+  <data name="Title_FieldThemePack" xml:space="preserve">
+    <value>Themenpaket:</value>
+  </data>
+  <data name="Title_StepLanguage" xml:space="preserve">
+    <value>Schritt 4 von 4 — Sprache</value>
+  </data>
+  <data name="Title_FieldLanguage" xml:space="preserve">
+    <value>Sprache:</value>
+  </data>
+  <data name="Title_HintTopMenu" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: wählen · Esc: beenden</value>
+  </data>
+  <data name="Title_HintLoadOld" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: laden · Esc: zurück</value>
+  </data>
+  <data name="Title_HintName" xml:space="preserve">
+    <value>Tippen: Name · Enter: bestätigen · Esc: zurück</value>
+  </data>
+  <data name="Title_HintSeed" xml:space="preserve">
+    <value>Tippen: Startwert · Enter: bestätigen · Esc: zurück</value>
+  </data>
+  <data name="Title_HintPack" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: Thema wählen · Esc: zurück</value>
+  </data>
+  <data name="Title_HintLanguage" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: Sprache wählen · Esc: zurück</value>
+  </data>
+  <data name="Title_HintBeat" xml:space="preserve">
+    <value>Enter: Chronik schreiben · Esc: zurück</value>
+  </data>
+  <data name="Title_LoadFailed" xml:space="preserve">
+    <value>Laden fehlgeschlagen: {0}</value>
+  </data>
+  <data name="Title_LoadOldRow" xml:space="preserve">
+    <value>{0} — Tag {1} · {2}{3} · Lv ~{4}</value>
+  </data>
+  <data name="Title_NameRequired" xml:space="preserve">
+    <value>die Chronik braucht einen Namen</value>
+  </data>
+  <data name="Title_SeedInvalid" xml:space="preserve">
+    <value>Startwert muss eine ganze Zahl sein (0 oder größer)</value>
+  </data>
+  <data name="Title_NoThemePacks" xml:space="preserve">
+    <value>keine Themenpakete installiert</value>
+  </data>
+  <data name="Title_ThemePackFailed" xml:space="preserve">
+    <value>Themenpaket fehlgeschlagen: {0}</value>
+  </data>
+  <data name="Title_LoadOldHeader" xml:space="preserve">
+    <value>Alte Kampagne laden</value>
+  </data>
+  <data name="Title_NoCampaigns" xml:space="preserve">
+    <value>noch keine Kampagnen — starte eine neue</value>
+  </data>
+  <data name="Title_ThemeMeta" xml:space="preserve">
+    <value>Thema: {0}</value>
+  </data>
+  <data name="Title_LanguageMeta" xml:space="preserve">
+    <value>Sprache: {0}</value>
+  </data>
+  <data name="Title_CampaignCount" xml:space="preserve">
+    <value>Kampagnen: {0}</value>
+  </data>
+  <data name="Town_Flavor" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Town_Hint" xml:space="preserve">
+    <value>Hoch/Runter: auswählen · Enter: betreten · X: Ausrüstung · Y: Status · Esc: beenden</value>
+  </data>
+  <data name="Town_StatusButtonLabel" xml:space="preserve">
+    <value>Charakterstatus [Y]</value>
+  </data>
+  <data name="Town_CastleRow" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Town_Identity" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+</root>

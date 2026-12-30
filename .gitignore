@@ -1,0 +1,50 @@
+## .NET / MonoGame build output
+bin/
+obj/
+out/
+publish/
+TestResults/
+*.user
+*.suo
+*.userprefs
+*.userosscsc
+*.useroscsc
+*.pidb
+*.resources
+*.visualfiles
+*.dotsettings
+*.dotCover
+*.dotlinter
+
+## IDEs
+.vs/
+.vscode/
+.idea/
+*.sln.iml
+*.DotSettings.user
+
+## NuGet
+*.nupkg
+*.snupkg
+.nuget/
+
+## Logs & temp files
+*.log
+*.tmp
+*.temp
+*.bak
+
+## OS junk
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Content pipeline intermediates (built assets are regenerated)
+src/LlmRpg.Game/Content/bin/
+src/LlmRpg.Game/Content/obj/
+src/LlmRpg.Game/Content/.mgcb
+

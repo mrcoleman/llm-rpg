@@ -1,0 +1,1485 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Language_english" xml:space="preserve">
+    <value>英语</value>
+  </data>
+  <data name="Language_japanese" xml:space="preserve">
+    <value>日语</value>
+  </data>
+  <data name="Language_chinese_simplified" xml:space="preserve">
+    <value>简体中文</value>
+  </data>
+  <data name="Language_spanish" xml:space="preserve">
+    <value>西班牙语</value>
+  </data>
+  <data name="Language_french" xml:space="preserve">
+    <value>法语</value>
+  </data>
+  <data name="Language_german" xml:space="preserve">
+    <value>德语</value>
+  </data>
+  <data name="Battle_HintMenu" xml:space="preserve">
+    <value>上下: 选择 · Enter: 确认 · Esc: 无法退出（请用逃跑）</value>
+  </data>
+  <data name="Battle_HintPicker" xml:space="preserve">
+    <value>上下: 选择 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Battle_HintTarget" xml:space="preserve">
+    <value>上下: 选择目标 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Battle_HintPacing" xml:space="preserve">
+    <value>…</value>
+  </data>
+  <data name="Battle_EmptyAbility" xml:space="preserve">
+    <value>（无技能）</value>
+  </data>
+  <data name="Battle_EmptyItem" xml:space="preserve">
+    <value>（无物品）</value>
+  </data>
+  <data name="Battle_EmptyTarget" xml:space="preserve">
+    <value>（无目标）</value>
+  </data>
+  <data name="Battle_NoAffordableAbility" xml:space="preserve">
+    <value>TP 不足 — 防御可恢复</value>
+  </data>
+  <data name="Battle_LogEmpty" xml:space="preserve">
+    <value>战斗开始…</value>
+  </data>
+  <data name="Battle_Brand" xml:space="preserve">
+    <value>瓦洛里亚墓穴</value>
+  </data>
+  <data name="Battle_PartyTitle" xml:space="preserve">
+    <value>公会队伍</value>
+  </data>
+  <data name="Battle_CombatTitle" xml:space="preserve">
+    <value>战斗</value>
+  </data>
+  <data name="Battle_LogTitle" xml:space="preserve">
+    <value>编年史日志</value>
+  </data>
+  <data name="Battle_ActionAttack" xml:space="preserve">
+    <value>攻击</value>
+  </data>
+  <data name="Battle_ActionSkill" xml:space="preserve">
+    <value>技能</value>
+  </data>
+  <data name="Battle_ActionSpell" xml:space="preserve">
+    <value>法术</value>
+  </data>
+  <data name="Battle_ActionGuard" xml:space="preserve">
+    <value>防御</value>
+  </data>
+  <data name="Battle_ActionItem" xml:space="preserve">
+    <value>道具</value>
+  </data>
+  <data name="Battle_ActionFlee" xml:space="preserve">
+    <value>逃跑</value>
+  </data>
+  <data name="Battle_TopBarSubtitle" xml:space="preserve">
+    <value>战斗 — 第 {0} 回合</value>
+  </data>
+  <data name="Battle_EmDash" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Battle_PillTurn" xml:space="preserve">
+    <value>回合</value>
+  </data>
+  <data name="Battle_PillParty" xml:space="preserve">
+    <value>队伍</value>
+  </data>
+  <data name="Battle_PillFoes" xml:space="preserve">
+    <value>敌人</value>
+  </data>
+  <data name="Battle_PillResult" xml:space="preserve">
+    <value>结果</value>
+  </data>
+  <data name="Battle_Fraction" xml:space="preserve">
+    <value>{0}/{1}</value>
+  </data>
+  <data name="Battle_OutcomeVictory" xml:space="preserve">
+    <value>胜利</value>
+  </data>
+  <data name="Battle_OutcomeDefeat" xml:space="preserve">
+    <value>战败</value>
+  </data>
+  <data name="Battle_OutcomeFled" xml:space="preserve">
+    <value>已逃跑</value>
+  </data>
+  <data name="Battle_BossTag" xml:space="preserve">
+    <value> [首领]</value>
+  </data>
+  <data name="Battle_StatusBadge" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Battle_KoBadge" xml:space="preserve">
+    <value>KO</value>
+  </data>
+  <data name="Battle_HpLabel" xml:space="preserve">
+    <value>HP</value>
+  </data>
+  <data name="Battle_InitialFallback" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="Battle_Resolving" xml:space="preserve">
+    <value>结算中…</value>
+  </data>
+  <data name="Battle_BattleOver" xml:space="preserve">
+    <value>战斗结束</value>
+  </data>
+  <data name="Battle_ActionButton" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Battle_ResolvingTurn" xml:space="preserve">
+    <value>正在结算回合…</value>
+  </data>
+  <data name="Battle_TitleSkill" xml:space="preserve">
+    <value>技能</value>
+  </data>
+  <data name="Battle_TitleSpell" xml:space="preserve">
+    <value>法术</value>
+  </data>
+  <data name="Battle_PickerTpBadge" xml:space="preserve">
+    <value>{0} · TP {1}/{2}</value>
+  </data>
+  <data name="Battle_AbilityDetail" xml:space="preserve">
+    <value>TP {0} · {1}</value>
+  </data>
+  <data name="Battle_TitleItems" xml:space="preserve">
+    <value>道具</value>
+  </data>
+  <data name="Battle_ItemRow" xml:space="preserve">
+    <value>{0} x{1}</value>
+  </data>
+  <data name="Battle_TitleItemTarget" xml:space="preserve">
+    <value>道具目标</value>
+  </data>
+  <data name="Battle_TitleEnemyTarget" xml:space="preserve">
+    <value>敌方目标</value>
+  </data>
+  <data name="Battle_TitleAllyTarget" xml:space="preserve">
+    <value>友方目标</value>
+  </data>
+  <data name="Battle_TargetHpDetail" xml:space="preserve">
+    <value>HP {0}/{1}</value>
+  </data>
+  <data name="Battle_EffectHealFlatPercent" xml:space="preserve">
+    <value>治疗 {0}+{1}%</value>
+  </data>
+  <data name="Battle_EffectHealPercent" xml:space="preserve">
+    <value>治疗 {0}%</value>
+  </data>
+  <data name="Battle_EffectHealFlat" xml:space="preserve">
+    <value>治疗 {0}</value>
+  </data>
+  <data name="Battle_EffectTp" xml:space="preserve">
+    <value>TP+{0}</value>
+  </data>
+  <data name="Battle_EffectCure" xml:space="preserve">
+    <value>解除 {0}</value>
+  </data>
+  <data name="Battle_EffectGuard" xml:space="preserve">
+    <value>防御</value>
+  </data>
+  <data name="Battle_EffectNoEffect" xml:space="preserve">
+    <value>无效果</value>
+  </data>
+  <data name="Battle_EffectSeparator" xml:space="preserve">
+    <value> · </value>
+  </data>
+  <data name="Battle_FloaterCritical" xml:space="preserve">
+    <value>{0} 暴击！</value>
+  </data>
+  <data name="Battle_FloaterHeal" xml:space="preserve">
+    <value>+{0} HP</value>
+  </data>
+  <data name="Battle_FloaterTp" xml:space="preserve">
+    <value>+{0} TP</value>
+  </data>
+  <data name="Battle_FloaterMiss" xml:space="preserve">
+    <value>未命中</value>
+  </data>
+  <data name="Battle_LogLine" xml:space="preserve">
+    <value>第{0}回合 {1}</value>
+  </data>
+  <data name="Battle_TurnOrder" xml:space="preserve">
+    <value>行动顺序</value>
+  </data>
+  <data name="Battle_ClassBoss" xml:space="preserve">
+    <value>首领</value>
+  </data>
+  <data name="Battle_LevelFormat" xml:space="preserve">
+    <value>Lv {0}</value>
+  </data>
+  <data name="Battle_ClassFoe" xml:space="preserve">
+    <value>敌人</value>
+  </data>
+  <data name="Battle_TargetEnemy" xml:space="preserve">
+    <value>敌方</value>
+  </data>
+  <data name="Battle_TargetAlly" xml:space="preserve">
+    <value>友方</value>
+  </data>
+  <data name="Battle_TargetSelf" xml:space="preserve">
+    <value>自身</value>
+  </data>
+  <data name="Battle_TargetAllEnemies" xml:space="preserve">
+    <value>全体敌人</value>
+  </data>
+  <data name="Battle_TargetAllAllies" xml:space="preserve">
+    <value>全体友方</value>
+  </data>
+  <data name="Battle_TargetUnknown" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="Battle_StatusStun" xml:space="preserve">
+    <value>眩晕</value>
+  </data>
+  <data name="Battle_StatusFreeze" xml:space="preserve">
+    <value>冻结</value>
+  </data>
+  <data name="Battle_StatusBurn" xml:space="preserve">
+    <value>灼烧</value>
+  </data>
+  <data name="Battle_StatusPoison" xml:space="preserve">
+    <value>中毒</value>
+  </data>
+  <data name="Battle_StatusCurse" xml:space="preserve">
+    <value>诅咒</value>
+  </data>
+  <data name="Loading_ChronicleLoadingLine" xml:space="preserve">
+    <value>编年史正在书写…城堡逐渐成形</value>
+  </data>
+  <data name="Loading_NoModel" xml:space="preserve">
+    <value>无模型 — 已写入临时剧情</value>
+  </data>
+  <data name="Loading_CpuNote" xml:space="preserve">
+    <value>在 CPU 上可能需要数分钟</value>
+  </data>
+  <data name="Loading_FallbackError" xml:space="preserve">
+    <value>战役创建失败</value>
+  </data>
+  <data name="Loading_FallbackLoadError" xml:space="preserve">
+    <value>加载失败</value>
+  </data>
+  <data name="Loading_ErrorHeader" xml:space="preserve">
+    <value>无法书写编年史</value>
+  </data>
+  <data name="Loading_ErrorHint" xml:space="preserve">
+    <value>Enter / Esc: 退出 · 日志: logs/campaign-generation.log</value>
+  </data>
+  <data name="Loading_ModelLoadFailedRetrying" xml:space="preserve">
+    <value>模型加载失败 — 正在重试…</value>
+  </data>
+  <data name="Castle_RulerRow" xml:space="preserve">
+    <value>与统治者交谈</value>
+  </data>
+  <data name="Castle_WardenRow" xml:space="preserve">
+    <value>守望者 — 地牢提示</value>
+  </data>
+  <data name="Castle_SageRow" xml:space="preserve">
+    <value>贤者 — 传说</value>
+  </data>
+  <data name="Castle_TalkToRulerRow" xml:space="preserve">
+    <value>与统治者交谈</value>
+  </data>
+  <data name="Castle_StoryQuestsTitle" xml:space="preserve">
+    <value>主线任务</value>
+  </data>
+  <data name="Castle_NoStoryQuests" xml:space="preserve">
+    <value>暂无主线任务。</value>
+  </data>
+  <data name="Castle_TurnInDetail" xml:space="preserve">
+    <value>交付任务</value>
+  </data>
+  <data name="Castle_CompletedDetail" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="Castle_QuestComplete" xml:space="preserve">
+    <value>任务完成</value>
+  </data>
+  <data name="Castle_QuestCompleteReward" xml:space="preserve">
+    <value>任务完成 — {0}</value>
+  </data>
+  <data name="Castle_NewWorkToast" xml:space="preserve">
+    <value>统治者有新的差事。</value>
+  </data>
+  <data name="Castle_Hint" xml:space="preserve">
+    <value>上下: 选择 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Castle_FallbackTone" xml:space="preserve">
+    <value>朴素石墙与静谧厅堂</value>
+  </data>
+  <data name="Castle_Title" xml:space="preserve">
+    <value>城堡 — {0}</value>
+  </data>
+  <data name="Castle_QuestFlagsProgress" xml:space="preserve">
+    <value>{0}/{1} 个标记</value>
+  </data>
+  <data name="Castle_RewardGold" xml:space="preserve">
+    <value>{0} 金币</value>
+  </data>
+  <data name="Castle_RewardItem" xml:space="preserve">
+    <value>{0} ×{1}</value>
+  </data>
+  <data name="Castle_RewardSeparator" xml:space="preserve">
+    <value> · </value>
+  </data>
+  <data name="Cathedral_StatusLabel" xml:space="preserve">
+    <value>当前队伍</value>
+  </data>
+  <data name="Cathedral_FallenFlag" xml:space="preserve">
+    <value> — 已倒下</value>
+  </data>
+  <data name="Cathedral_NoFallenRow" xml:space="preserve">
+    <value>没有倒下的成员</value>
+  </data>
+  <data name="Cathedral_PriestRow" xml:space="preserve">
+    <value>牧师</value>
+  </data>
+  <data name="Cathedral_CursesRow" xml:space="preserve">
+    <value>解除诅咒 — 随状态效果系统推出</value>
+  </data>
+  <data name="Cathedral_BlessingsRow" xml:space="preserve">
+    <value>祝福 — 随增益系统推出</value>
+  </data>
+  <data name="Cathedral_Hint" xml:space="preserve">
+    <value>上下: 选择 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Cathedral_StatusRow" xml:space="preserve">
+    <value>{0}  HP {1}/{2}  TP {3}/{4}</value>
+  </data>
+  <data name="Cathedral_StatusRowNoMax" xml:space="preserve">
+    <value>{0}  HP {1}/—  TP {2}/—</value>
+  </data>
+  <data name="Cathedral_ReviveRow" xml:space="preserve">
+    <value>复活 — {0} 碎片</value>
+  </data>
+  <data name="Cathedral_RevivedToast" xml:space="preserve">
+    <value>已复活 {0}。</value>
+  </data>
+  <data name="CharacterCreation_Title" xml:space="preserve">
+    <value>创建角色</value>
+  </data>
+  <data name="CharacterCreation_StatStr" xml:space="preserve">
+    <value>STR</value>
+  </data>
+  <data name="CharacterCreation_StatVit" xml:space="preserve">
+    <value>VIT</value>
+  </data>
+  <data name="CharacterCreation_StatInt" xml:space="preserve">
+    <value>INT</value>
+  </data>
+  <data name="CharacterCreation_StatWis" xml:space="preserve">
+    <value>WIS</value>
+  </data>
+  <data name="CharacterCreation_StatAgi" xml:space="preserve">
+    <value>AGI</value>
+  </data>
+  <data name="CharacterCreation_StatLuc" xml:space="preserve">
+    <value>LUC</value>
+  </data>
+  <data name="CharacterCreation_HintName" xml:space="preserve">
+    <value>输入: 姓名 · Enter: 确认 · Esc: 取消</value>
+  </data>
+  <data name="CharacterCreation_HintRace" xml:space="preserve">
+    <value>上下: 种族 · Enter: 选择 · Esc: 返回</value>
+  </data>
+  <data name="CharacterCreation_HintClass" xml:space="preserve">
+    <value>上下: 职业 · Enter: 选择 · Esc: 返回</value>
+  </data>
+  <data name="CharacterCreation_HintGender" xml:space="preserve">
+    <value>上下: 性别 · Enter: 选择 · Esc: 返回</value>
+  </data>
+  <data name="CharacterCreation_HintStats" xml:space="preserve">
+    <value>上下: 属性 · 左右: 调整 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="CharacterCreation_HintPortrait" xml:space="preserve">
+    <value>上下: 头像 · Enter: 创建 · Esc: 返回</value>
+  </data>
+  <data name="CharacterCreation_ToastBlankName" xml:space="preserve">
+    <value>姓名不能为空</value>
+  </data>
+  <data name="CharacterCreation_ToastSpendAll" xml:space="preserve">
+    <value>分配完所有 {0} 点属性（剩余 {1}）</value>
+  </data>
+  <data name="CharacterCreation_PortraitOption" xml:space="preserve">
+    <value>头像 {0}</value>
+  </data>
+  <data name="CharacterCreation_NoPortraitAvailable" xml:space="preserve">
+    <value>（无可用头像）</value>
+  </data>
+  <data name="CharacterCreation_ToastNoCampaign" xml:space="preserve">
+    <value>未加载战役</value>
+  </data>
+  <data name="CharacterCreation_Created" xml:space="preserve">
+    <value>已创建 {0}</value>
+  </data>
+  <data name="CharacterCreation_ClassStats" xml:space="preserve">
+    <value>{0} HP · {1} TP</value>
+  </data>
+  <data name="CharacterCreation_Balanced" xml:space="preserve">
+    <value>均衡</value>
+  </data>
+  <data name="CharacterCreation_ModifierPositive" xml:space="preserve">
+    <value>{0}+{1}</value>
+  </data>
+  <data name="CharacterCreation_ModifierNegative" xml:space="preserve">
+    <value>{0}-{1}</value>
+  </data>
+  <data name="CharacterCreation_StepName" xml:space="preserve">
+    <value>第 1/6 步 — 姓名</value>
+  </data>
+  <data name="CharacterCreation_StepRace" xml:space="preserve">
+    <value>第 2/6 步 — 种族</value>
+  </data>
+  <data name="CharacterCreation_StepClass" xml:space="preserve">
+    <value>第 3/6 步 — 职业</value>
+  </data>
+  <data name="CharacterCreation_StepGender" xml:space="preserve">
+    <value>第 4/6 步 — 性别</value>
+  </data>
+  <data name="CharacterCreation_StepStats" xml:space="preserve">
+    <value>第 5/6 步 — 属性点</value>
+  </data>
+  <data name="CharacterCreation_StepPortrait" xml:space="preserve">
+    <value>第 6/6 步 — 头像</value>
+  </data>
+  <data name="CharacterCreation_ChooseName" xml:space="preserve">
+    <value>选择姓名</value>
+  </data>
+  <data name="CharacterCreation_ChooseRace" xml:space="preserve">
+    <value>选择种族</value>
+  </data>
+  <data name="CharacterCreation_ChooseClass" xml:space="preserve">
+    <value>选择职业</value>
+  </data>
+  <data name="CharacterCreation_ChooseGender" xml:space="preserve">
+    <value>选择性别</value>
+  </data>
+  <data name="CharacterCreation_DistributeStats" xml:space="preserve">
+    <value>分配属性点</value>
+  </data>
+  <data name="CharacterCreation_ChoosePortrait" xml:space="preserve">
+    <value>选择头像</value>
+  </data>
+  <data name="CharacterCreation_SubtitleName" xml:space="preserve">
+    <value>输入这位英雄将在编年史中留下的名字。</value>
+  </data>
+  <data name="CharacterCreation_SubtitleRace" xml:space="preserve">
+    <value>种族提供天生的属性修正。</value>
+  </data>
+  <data name="CharacterCreation_SubtitleClass" xml:space="preserve">
+    <value>每位英雄都从 1 级基础职业开始。</value>
+  </data>
+  <data name="CharacterCreation_SubtitleGender" xml:space="preserve">
+    <value>选择该角色的呈现方式。</value>
+  </data>
+  <data name="CharacterCreation_SubtitleStats" xml:space="preserve">
+    <value>可分配 {0} 点 · 每项属性上限 {1} · 剩余 {2}</value>
+  </data>
+  <data name="CharacterCreation_SubtitlePortrait" xml:space="preserve">
+    <value>从本主题中适合你的种族、性别和职业的头像里挑选。</value>
+  </data>
+  <data name="CharacterCreation_NameLabel" xml:space="preserve">
+    <value>角色姓名：</value>
+  </data>
+  <data name="CharacterCreation_StatBreakdown" xml:space="preserve">
+    <value>基础 {0:00}  +{1}  = {2:00}</value>
+  </data>
+  <data name="CharacterCreation_PointsRemaining" xml:space="preserve">
+    <value>剩余 {0} / {1} 点</value>
+  </data>
+  <data name="CharacterCreation_NameInitialPlaceholder" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="CharacterCreation_NoPortraitCaption" xml:space="preserve">
+    <value>无头像</value>
+  </data>
+  <data name="Chronicle_HeaderFormat" xml:space="preserve">
+    <value>{0} — 第 {1} 天 · 编年史终章</value>
+  </data>
+  <data name="Chronicle_RulerLabelFormat" xml:space="preserve">
+    <value>{0} — 统治者</value>
+  </data>
+  <data name="Chronicle_HintText" xml:space="preserve">
+    <value>Enter/Esc: 继续</value>
+  </data>
+  <data name="Dialog_Hint" xml:space="preserve">
+    <value>Enter / Space: 下一页 · Esc: 关闭</value>
+  </data>
+  <data name="Dialog_HintPage" xml:space="preserve">
+    <value>{0} · 第 {1}/{2} 页</value>
+  </data>
+  <data name="Dialog_Ellipsis" xml:space="preserve">
+    <value>...</value>
+  </data>
+  <data name="Dialog_UnknownInitial" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="DiveChart_ChartTitle" xml:space="preserve">
+    <value>迷宫地图</value>
+  </data>
+  <data name="DiveChart_ExpandLabel" xml:space="preserve">
+    <value>展开 (M)</value>
+  </data>
+  <data name="DiveChart_CloseLabel" xml:space="preserve">
+    <value>关闭 (M)</value>
+  </data>
+  <data name="DiveChart_LegendYou" xml:space="preserve">
+    <value>你</value>
+  </data>
+  <data name="DiveChart_LegendMonster" xml:space="preserve">
+    <value>怪物</value>
+  </data>
+  <data name="DiveChart_LegendChest" xml:space="preserve">
+    <value>宝箱</value>
+  </data>
+  <data name="DiveChart_LegendStairs" xml:space="preserve">
+    <value>楼梯</value>
+  </data>
+  <data name="DiveChart_ExpandedTitle" xml:space="preserve">
+    <value>B{0}F — 完整迷宫地图</value>
+  </data>
+  <data name="DiveChart_CompassNorth" xml:space="preserve">
+    <value>北</value>
+  </data>
+  <data name="DiveChart_CompassEast" xml:space="preserve">
+    <value>东</value>
+  </data>
+  <data name="DiveChart_CompassSouth" xml:space="preserve">
+    <value>南</value>
+  </data>
+  <data name="DiveChart_CompassWest" xml:space="preserve">
+    <value>西</value>
+  </data>
+  <data name="Dive_HintText" xml:space="preserve">
+    <value>W/S 移动 · A/D 转向 · Q/E 横移 · Space 交互 · M 地图 · X: 装备 · Y: 状态 · Esc 离开</value>
+  </data>
+  <data name="Dive_EntrancePrompt" xml:space="preserve">
+    <value>你站在地牢入口 — Space/Enter: 离开地牢</value>
+  </data>
+  <data name="Dive_ChestLootTitle" xml:space="preserve">
+    <value>宝箱已开启</value>
+  </data>
+  <data name="Dive_ChestLootEquipHint" xml:space="preserve">
+    <value>X: 装备</value>
+  </data>
+  <data name="Dive_ChestLootFound" xml:space="preserve">
+    <value>获得 {0}</value>
+  </data>
+  <data name="Dive_LevelUpTitle" xml:space="preserve">
+    <value>升级</value>
+  </data>
+  <data name="Dive_LevelUpLine" xml:space="preserve">
+    <value>{0} — Lv {1} 升至 Lv {2}</value>
+  </data>
+  <data name="Dive_TopBarTitle" xml:space="preserve">
+    <value>{0} · B{1}F</value>
+  </data>
+  <data name="Dive_BlockedWall" xml:space="preserve">
+    <value>受阻 — 墙壁</value>
+  </data>
+  <data name="Dive_BlockedLockedDoor" xml:space="preserve">
+    <value>受阻 — 上锁的门</value>
+  </data>
+  <data name="Dive_BlockedImpassableFloor" xml:space="preserve">
+    <value>受阻 — 无法通行的地面</value>
+  </data>
+  <data name="Dive_TileWall" xml:space="preserve">
+    <value>墙壁</value>
+  </data>
+  <data name="Dive_TileFloor" xml:space="preserve">
+    <value>地板</value>
+  </data>
+  <data name="Dive_TileDoor" xml:space="preserve">
+    <value>门</value>
+  </data>
+  <data name="Dive_TileLocked" xml:space="preserve">
+    <value>上锁</value>
+  </data>
+  <data name="Dive_TileChest" xml:space="preserve">
+    <value>宝箱</value>
+  </data>
+  <data name="Dive_TileUp" xml:space="preserve">
+    <value>上行</value>
+  </data>
+  <data name="Dive_TileDown" xml:space="preserve">
+    <value>下行</value>
+  </data>
+  <data name="Dive_TileTeleport" xml:space="preserve">
+    <value>传送</value>
+  </data>
+  <data name="Dive_TileMonster" xml:space="preserve">
+    <value>怪物</value>
+  </data>
+  <data name="Dive_TileQuest" xml:space="preserve">
+    <value>任务</value>
+  </data>
+  <data name="Dive_TilePoi" xml:space="preserve">
+    <value>地点</value>
+  </data>
+  <data name="Dive_TileEntrance" xml:space="preserve">
+    <value>入口</value>
+  </data>
+  <data name="Dive_TileExit" xml:space="preserve">
+    <value>出口</value>
+  </data>
+  <data name="Dive_TileDecor" xml:space="preserve">
+    <value>装饰</value>
+  </data>
+  <data name="Dive_TileWater" xml:space="preserve">
+    <value>水</value>
+  </data>
+  <data name="Dive_TileSewage" xml:space="preserve">
+    <value>污水</value>
+  </data>
+  <data name="Dive_TilePit" xml:space="preserve">
+    <value>深坑</value>
+  </data>
+  <data name="Dive_TileLava" xml:space="preserve">
+    <value>岩浆</value>
+  </data>
+  <data name="Dive_TileMire" xml:space="preserve">
+    <value>泥沼</value>
+  </data>
+  <data name="Dive_TileVoid" xml:space="preserve">
+    <value>虚空</value>
+  </data>
+  <data name="Dive_FacingNorth" xml:space="preserve">
+    <value>北</value>
+  </data>
+  <data name="Dive_FacingEast" xml:space="preserve">
+    <value>东</value>
+  </data>
+  <data name="Dive_FacingSouth" xml:space="preserve">
+    <value>南</value>
+  </data>
+  <data name="Dive_FacingWest" xml:space="preserve">
+    <value>西</value>
+  </data>
+  <data name="Dive_FacingUnknown" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="Equip_Title" xml:space="preserve">
+    <value>装备</value>
+  </data>
+  <data name="Equip_HintSlot" xml:space="preserve">
+    <value>左右: 成员 · 上下: 选择 · Enter: 槽位 · Esc: 返回</value>
+  </data>
+  <data name="Equip_HintItem" xml:space="preserve">
+    <value>左右: 成员 · 上下: 选择 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Equip_EmptyItems" xml:space="preserve">
+    <value>（无物品 — 没有兼容装备）</value>
+  </data>
+  <data name="Equip_PanelSlots" xml:space="preserve">
+    <value>装备槽位</value>
+  </data>
+  <data name="Equip_NoActiveMembers" xml:space="preserve">
+    <value>（无当前队伍成员）</value>
+  </data>
+  <data name="Equip_SlotRow" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Equip_PanelChooseItem" xml:space="preserve">
+    <value>选择物品 — {0}</value>
+  </data>
+  <data name="Equip_UnequipRow" xml:space="preserve">
+    <value>卸下 {0}</value>
+  </data>
+  <data name="Equip_ToastUnequipped" xml:space="preserve">
+    <value>已从 {1} 卸下 {0}</value>
+  </data>
+  <data name="Equip_ToastEquipped" xml:space="preserve">
+    <value>已为 {1} 装备 {0}</value>
+  </data>
+  <data name="Equip_HeaderLeft" xml:space="preserve">
+    <value>LV. {0} {1} | {2}</value>
+  </data>
+  <data name="Equip_HeaderPools" xml:space="preserve">
+    <value>HP {0}/{1} · TP {2}/{3}</value>
+  </data>
+  <data name="Equip_HeaderPoolsUnknown" xml:space="preserve">
+    <value>HP {0}/— · TP {1}/—</value>
+  </data>
+  <data name="Equip_LevelLabel" xml:space="preserve">
+    <value>等级</value>
+  </data>
+  <data name="Equip_RaceGender" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Equip_DutyFaith" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Equip_StatHp" xml:space="preserve">
+    <value>HP</value>
+  </data>
+  <data name="Equip_StatTp" xml:space="preserve">
+    <value>TP</value>
+  </data>
+  <data name="Equip_MeterValue" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Equip_MeterValueUnknown" xml:space="preserve">
+    <value>{0} / —</value>
+  </data>
+  <data name="Equip_StatusFallen" xml:space="preserve">
+    <value>已倒下</value>
+  </data>
+  <data name="Equip_StatusNormal" xml:space="preserve">
+    <value>正常</value>
+  </data>
+  <data name="Equip_StatusLine" xml:space="preserve">
+    <value>状态: {0}</value>
+  </data>
+  <data name="Equip_EmptySlot" xml:space="preserve">
+    <value>（空）</value>
+  </data>
+  <data name="Equip_SlotItemWithBonus" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Equip_ItemRow" xml:space="preserve">
+    <value>{0} ({1}) — {2} ×{3}</value>
+  </data>
+  <data name="Equip_BonusAtk" xml:space="preserve">
+    <value>ATK</value>
+  </data>
+  <data name="Equip_BonusDef" xml:space="preserve">
+    <value>DEF</value>
+  </data>
+  <data name="Equip_BonusStr" xml:space="preserve">
+    <value>STR</value>
+  </data>
+  <data name="Equip_BonusVit" xml:space="preserve">
+    <value>VIT</value>
+  </data>
+  <data name="Equip_BonusInt" xml:space="preserve">
+    <value>INT</value>
+  </data>
+  <data name="Equip_BonusWis" xml:space="preserve">
+    <value>WIS</value>
+  </data>
+  <data name="Equip_BonusAgi" xml:space="preserve">
+    <value>AGI</value>
+  </data>
+  <data name="Equip_BonusLuc" xml:space="preserve">
+    <value>LUC</value>
+  </data>
+  <data name="Equip_BonusPositive" xml:space="preserve">
+    <value>{0}+{1}</value>
+  </data>
+  <data name="Equip_BonusNegative" xml:space="preserve">
+    <value>{0}-{1}</value>
+  </data>
+  <data name="Guild_ReservesLabel" xml:space="preserve">
+    <value>公会预备队</value>
+  </data>
+  <data name="Guild_ActiveLabel" xml:space="preserve">
+    <value>当前队伍</value>
+  </data>
+  <data name="Guild_HireRow" xml:space="preserve">
+    <value>招募新的 1 级角色…</value>
+  </data>
+  <data name="Guild_JournalRow" xml:space="preserve">
+    <value>任务日志</value>
+  </data>
+  <data name="Guild_GuildmasterRow" xml:space="preserve">
+    <value>公会会长</value>
+  </data>
+  <data name="Guild_NoReserves" xml:space="preserve">
+    <value>无公会预备队</value>
+  </data>
+  <data name="Guild_NoEligibleClass" xml:space="preserve">
+    <value>无可用职业</value>
+  </data>
+  <data name="Guild_RecruitRow" xml:space="preserve">
+    <value>编入当前队伍</value>
+  </data>
+  <data name="Guild_DismissRow" xml:space="preserve">
+    <value>退回预备队</value>
+  </data>
+  <data name="Guild_RenameRow" xml:space="preserve">
+    <value>改名</value>
+  </data>
+  <data name="Guild_ClassChangeRow" xml:space="preserve">
+    <value>转职…</value>
+  </data>
+  <data name="Guild_HintList" xml:space="preserve">
+    <value>左右: 面板 · 上下: 选择 · Enter: 选择 · Esc: 返回</value>
+  </data>
+  <data name="Guild_HintActions" xml:space="preserve">
+    <value>上下: 选择 · Enter: 选择 · Esc: 返回</value>
+  </data>
+  <data name="Guild_HintRename" xml:space="preserve">
+    <value>输入: 姓名 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Guild_HintClassChange" xml:space="preserve">
+    <value>上下: 选择 · Enter: 转职 · Esc: 返回</value>
+  </data>
+  <data name="Guild_MemberHeader" xml:space="preserve">
+    <value>{0} — Lv {1} {2}</value>
+  </data>
+  <data name="Guild_RenameLabel" xml:space="preserve">
+    <value>为 {0} 改名：</value>
+  </data>
+  <data name="Guild_MemberRowDetail" xml:space="preserve">
+    <value>Lv {0} · {1}</value>
+  </data>
+  <data name="Guild_ClassRowDetail" xml:space="preserve">
+    <value>{0} · Lv {1}</value>
+  </data>
+  <data name="Guild_ToastNameBlank" xml:space="preserve">
+    <value>姓名不能为空</value>
+  </data>
+  <data name="Guild_ToastRenamed" xml:space="preserve">
+    <value>已改名为 {0}</value>
+  </data>
+  <data name="Guild_ToastRecruited" xml:space="preserve">
+    <value>{0} 加入了当前队伍</value>
+  </data>
+  <data name="Guild_ToastDismissed" xml:space="preserve">
+    <value>{0} 已退回预备队</value>
+  </data>
+  <data name="Guild_ToastClassChanged" xml:space="preserve">
+    <value>{0} 现已转职为 {1}</value>
+  </data>
+  <data name="Inn_InnkeeperRow" xml:space="preserve">
+    <value>旅店老板</value>
+  </data>
+  <data name="Inn_InnPatronRow" xml:space="preserve">
+    <value>旅店客人</value>
+  </data>
+  <data name="Inn_LeaveRow" xml:space="preserve">
+    <value>离开</value>
+  </data>
+  <data name="Inn_Hint" xml:space="preserve">
+    <value>上下: 选择 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Inn_RestToast" xml:space="preserve">
+    <value>你休息到天明。</value>
+  </data>
+  <data name="Inn_EatToast" xml:space="preserve">
+    <value>一顿热饭。</value>
+  </data>
+  <data name="Inn_RestRow" xml:space="preserve">
+    <value>休息 — 恢复 HP/TP，次日清晨（第 {0} 天 =&gt; {1}）</value>
+  </data>
+  <data name="Inn_EatRow" xml:space="preserve">
+    <value>用餐 — 少量恢复，{0} 金币</value>
+  </data>
+  <data name="Labyrinth_Hint" xml:space="preserve">
+    <value>上下: 选择 · Enter: 进入 · Esc: 返回</value>
+  </data>
+  <data name="Labyrinth_EmptyList" xml:space="preserve">
+    <value>暂无可前往的地牢</value>
+  </data>
+  <data name="Labyrinth_RowFormat" xml:space="preserve">
+    <value>{0} — {1} · {2} 层 · Lv {3}</value>
+  </data>
+  <data name="Journal_Title" xml:space="preserve">
+    <value>任务日志</value>
+  </data>
+  <data name="Journal_Empty" xml:space="preserve">
+    <value>暂无任务 — 城堡的统治者和酒馆的委托板都有差事。</value>
+  </data>
+  <data name="Journal_ListHint" xml:space="preserve">
+    <value>上下: 选择 · Enter: 详情 · Esc: 返回</value>
+  </data>
+  <data name="Journal_DetailHint" xml:space="preserve">
+    <value>Esc: 返回</value>
+  </data>
+  <data name="Journal_QuestRow" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Journal_QuestKindDetail" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="Journal_SideKindDetail" xml:space="preserve">
+    <value>支线 · {0}</value>
+  </data>
+  <data name="Journal_NoContent" xml:space="preserve">
+    <value>（任务“{0}”暂无内容）</value>
+  </data>
+  <data name="Journal_Giver" xml:space="preserve">
+    <value>委托人 — {0}</value>
+  </data>
+  <data name="Journal_Dungeon" xml:space="preserve">
+    <value>地牢 — {0}</value>
+  </data>
+  <data name="Journal_Reward" xml:space="preserve">
+    <value>奖励 — {0}</value>
+  </data>
+  <data name="Journal_Stage" xml:space="preserve">
+    <value>阶段 — {0}: {1}</value>
+  </data>
+  <data name="Journal_Flags" xml:space="preserve">
+    <value>标记</value>
+  </data>
+  <data name="Journal_FlagRow" xml:space="preserve">
+    <value>{0} {1} — {2} · {3}</value>
+  </data>
+  <data name="Journal_FlagChecked" xml:space="preserve">
+    <value>[x]</value>
+  </data>
+  <data name="Journal_FlagUnchecked" xml:space="preserve">
+    <value>[ ]</value>
+  </data>
+  <data name="Journal_Gold" xml:space="preserve">
+    <value>{0} 金币</value>
+  </data>
+  <data name="Journal_ItemReward" xml:space="preserve">
+    <value>{0} ×{1}</value>
+  </data>
+  <data name="Journal_RewardSeparator" xml:space="preserve">
+    <value> · </value>
+  </data>
+  <data name="Journal_NoReward" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Journal_StatusInProgress" xml:space="preserve">
+    <value>进行中</value>
+  </data>
+  <data name="Journal_StatusReadyToTurnIn" xml:space="preserve">
+    <value>可交付 — 返回 {0}</value>
+  </data>
+  <data name="Journal_StatusCompleted" xml:space="preserve">
+    <value>已完成</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Settings_SaveButton" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Settings_CancelButton" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Settings_Hint" xml:space="preserve">
+    <value>上下: 选择 · 左右: 调整 · Enter: 确认 · Esc: 取消</value>
+  </data>
+  <data name="Settings_DisplaySection" xml:space="preserve">
+    <value>显示 &amp; 语言</value>
+  </data>
+  <data name="Settings_InferenceSection" xml:space="preserve">
+    <value>推理</value>
+  </data>
+  <data name="Settings_ResolutionLabel" xml:space="preserve">
+    <value>屏幕分辨率</value>
+  </data>
+  <data name="Settings_LanguageLabel" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Settings_BackendLabel" xml:space="preserve">
+    <value>推理后端</value>
+  </data>
+  <data name="Settings_GpuLabel" xml:space="preserve">
+    <value>GPU 层数</value>
+  </data>
+  <data name="Settings_ConfigTitle" xml:space="preserve">
+    <value>已解析配置（只读）</value>
+  </data>
+  <data name="Settings_ModelLabel" xml:space="preserve">
+    <value>模型:</value>
+  </data>
+  <data name="Settings_NativeLabel" xml:space="preserve">
+    <value>原生:</value>
+  </data>
+  <data name="Settings_SidecarLabel" xml:space="preserve">
+    <value>sidecar:</value>
+  </data>
+  <data name="Settings_VulkanLabel" xml:space="preserve">
+    <value>vulkan:</value>
+  </data>
+  <data name="Settings_ThreadsLabel" xml:space="preserve">
+    <value>线程:</value>
+  </data>
+  <data name="Settings_NotFound" xml:space="preserve">
+    <value>（未找到）</value>
+  </data>
+  <data name="Settings_VulkanDefault" xml:space="preserve">
+    <value>（默认）</value>
+  </data>
+  <data name="Settings_GpuCpuOnly" xml:space="preserve">
+    <value>0 — 仅 CPU</value>
+  </data>
+  <data name="Settings_GpuAllLayers" xml:space="preserve">
+    <value>99 — 全部层</value>
+  </data>
+  <data name="Settings_SaveFailed" xml:space="preserve">
+    <value>设置保存失败</value>
+  </data>
+  <data name="Settings_SaveFailedWithError" xml:space="preserve">
+    <value>设置保存失败: {0}</value>
+  </data>
+  <data name="Shared_DayTime" xml:space="preserve">
+    <value>第 {0} 天 – {1}</value>
+  </data>
+  <data name="Shared_GoldAmberShards" xml:space="preserve">
+    <value>金币 {0} · 琥珀碎片 {1}</value>
+  </data>
+  <data name="Shared_PartyBarRow" xml:space="preserve">
+    <value>{0}  HP {1}/{2}  TP {3}/{4}</value>
+  </data>
+  <data name="Shared_PartyBarRowUnknown" xml:space="preserve">
+    <value>{0}  HP {1}/—  TP {2}/—</value>
+  </data>
+  <data name="Shared_StatHp" xml:space="preserve">
+    <value>HP</value>
+  </data>
+  <data name="Shared_StatTp" xml:space="preserve">
+    <value>TP</value>
+  </data>
+  <data name="Shared_KoBadge" xml:space="preserve">
+    <value>KO</value>
+  </data>
+  <data name="Shop_NothingToSell" xml:space="preserve">
+    <value>无可出售物品</value>
+  </data>
+  <data name="Shop_Hint_BuySell" xml:space="preserve">
+    <value>上下: 选择 · Enter: 购买/出售 · 左右: 切换标签 · Esc: 返回</value>
+  </data>
+  <data name="Shop_Hint_Blacksmith" xml:space="preserve">
+    <value>上下: 选择 · Enter: 购买/出售/制作/强化 · 左右: 切换标签 · Esc: 返回</value>
+  </data>
+  <data name="Shop_PriceShards" xml:space="preserve">
+    <value>{0} 碎片</value>
+  </data>
+  <data name="Shop_PriceGold" xml:space="preserve">
+    <value>{0} 金币</value>
+  </data>
+  <data name="Shop_BuyRow" xml:space="preserve">
+    <value>{0} ({1}) — {2}</value>
+  </data>
+  <data name="Shop_PriceEach" xml:space="preserve">
+    <value>{0} 每个</value>
+  </data>
+  <data name="Shop_PriceEachUnknown" xml:space="preserve">
+    <value>— 每个</value>
+  </data>
+  <data name="Shop_SellRow" xml:space="preserve">
+    <value>{0} ×{1} — {2}</value>
+  </data>
+  <data name="Shop_RecipeInputSeparator" xml:space="preserve">
+    <value> + </value>
+  </data>
+  <data name="Shop_RecipeInput" xml:space="preserve">
+    <value>{0} ×{1}</value>
+  </data>
+  <data name="Shop_CostGoldShards" xml:space="preserve">
+    <value>{0} 金币 + {1} 碎片</value>
+  </data>
+  <data name="Shop_CostGold" xml:space="preserve">
+    <value>{0} 金币</value>
+  </data>
+  <data name="Shop_RecipeRow" xml:space="preserve">
+    <value>{0} — {1} =&gt; {2} ({3})</value>
+  </data>
+  <data name="Shop_ToastBought" xml:space="preserve">
+    <value>已购买 {0}</value>
+  </data>
+  <data name="Shop_ToastSold" xml:space="preserve">
+    <value>已出售 {0}</value>
+  </data>
+  <data name="Shop_ToastCrafted" xml:space="preserve">
+    <value>已制作 {0}</value>
+  </data>
+  <data name="Shop_ToastUpgraded" xml:space="preserve">
+    <value>已强化至 {0}</value>
+  </data>
+  <data name="Shop_TabBuy" xml:space="preserve">
+    <value>购买</value>
+  </data>
+  <data name="Shop_TabSell" xml:space="preserve">
+    <value>出售</value>
+  </data>
+  <data name="Shop_TabCraft" xml:space="preserve">
+    <value>制作</value>
+  </data>
+  <data name="Shop_TabUpgrade" xml:space="preserve">
+    <value>强化</value>
+  </data>
+  <data name="Status_Title" xml:space="preserve">
+    <value>角色状态</value>
+  </data>
+  <data name="Status_Hint" xml:space="preserve">
+    <value>左右: 成员 · X: 装备 · Y: 日志 · Esc: 返回</value>
+  </data>
+  <data name="Status_PanelAttributes" xml:space="preserve">
+    <value>基础属性</value>
+  </data>
+  <data name="Status_PanelDerived" xml:space="preserve">
+    <value>战斗参数</value>
+  </data>
+  <data name="Status_PanelEquipment" xml:space="preserve">
+    <value>装备</value>
+  </data>
+  <data name="Status_PanelSkills" xml:space="preserve">
+    <value>主动 &amp; 被动技能</value>
+  </data>
+  <data name="Status_PanelResistances" xml:space="preserve">
+    <value>元素抗性</value>
+  </data>
+  <data name="Status_HeaderLine" xml:space="preserve">
+    <value>LV. {0} {1} | {2}</value>
+  </data>
+  <data name="Status_ExpMax" xml:space="preserve">
+    <value>EXP: 已满级</value>
+  </data>
+  <data name="Status_ExpProgress" xml:space="preserve">
+    <value>EXP: {0} / {1}（下一级: {2}）</value>
+  </data>
+  <data name="Status_LevelLabel" xml:space="preserve">
+    <value>等级</value>
+  </data>
+  <data name="Status_DutyFaith" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Status_HpLabel" xml:space="preserve">
+    <value>HP</value>
+  </data>
+  <data name="Status_HpValue" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Status_HpValueUnknown" xml:space="preserve">
+    <value>{0} / —</value>
+  </data>
+  <data name="Status_TpLabel" xml:space="preserve">
+    <value>TP</value>
+  </data>
+  <data name="Status_TpValue" xml:space="preserve">
+    <value>{0} / {1}</value>
+  </data>
+  <data name="Status_TpValueUnknown" xml:space="preserve">
+    <value>{0} / —</value>
+  </data>
+  <data name="Status_ConditionFallen" xml:space="preserve">
+    <value>已倒下</value>
+  </data>
+  <data name="Status_ConditionNormal" xml:space="preserve">
+    <value>正常</value>
+  </data>
+  <data name="Status_ConditionLine" xml:space="preserve">
+    <value>状态: {0}</value>
+  </data>
+  <data name="Status_AttrStr" xml:space="preserve">
+    <value>STR（力量）</value>
+  </data>
+  <data name="Status_AttrVit" xml:space="preserve">
+    <value>VIT（体质）</value>
+  </data>
+  <data name="Status_AttrInt" xml:space="preserve">
+    <value>INT（智力）</value>
+  </data>
+  <data name="Status_AttrWis" xml:space="preserve">
+    <value>WIS（感知）</value>
+  </data>
+  <data name="Status_AttrAgi" xml:space="preserve">
+    <value>AGI（敏捷）</value>
+  </data>
+  <data name="Status_AttrLuc" xml:space="preserve">
+    <value>LUC（幸运）</value>
+  </data>
+  <data name="Status_DerAtk" xml:space="preserve">
+    <value>ATK（攻击）</value>
+  </data>
+  <data name="Status_DerDef" xml:space="preserve">
+    <value>DEF（防御）</value>
+  </data>
+  <data name="Status_DerMDef" xml:space="preserve">
+    <value>M.DEF（魔防）</value>
+  </data>
+  <data name="Status_DerHit" xml:space="preserve">
+    <value>HIT（命中）</value>
+  </data>
+  <data name="Status_DerEva" xml:space="preserve">
+    <value>EVA（闪避）</value>
+  </data>
+  <data name="Status_DerCrt" xml:space="preserve">
+    <value>CRT（暴击）</value>
+  </data>
+  <data name="Status_EmDash" xml:space="preserve">
+    <value>—</value>
+  </data>
+  <data name="Status_SlotWeapon" xml:space="preserve">
+    <value>武器</value>
+  </data>
+  <data name="Status_SlotShield" xml:space="preserve">
+    <value>盾牌</value>
+  </data>
+  <data name="Status_SlotHead" xml:space="preserve">
+    <value>头部</value>
+  </data>
+  <data name="Status_SlotArmor" xml:space="preserve">
+    <value>护甲</value>
+  </data>
+  <data name="Status_SlotAccessory" xml:space="preserve">
+    <value>饰品</value>
+  </data>
+  <data name="Status_EquipmentEmpty" xml:space="preserve">
+    <value>{0} —</value>
+  </data>
+  <data name="Status_NoSkills" xml:space="preserve">
+    <value>（无技能 — 未知职业）</value>
+  </data>
+  <data name="Status_SkillMeta" xml:space="preserve">
+    <value>Lv {0} · TP {1}</value>
+  </data>
+  <data name="Status_ResSlash" xml:space="preserve">
+    <value>斩击</value>
+  </data>
+  <data name="Status_ResBlunt" xml:space="preserve">
+    <value>钝击</value>
+  </data>
+  <data name="Status_ResPierce" xml:space="preserve">
+    <value>穿刺</value>
+  </data>
+  <data name="Status_ResFire" xml:space="preserve">
+    <value>火焰</value>
+  </data>
+  <data name="Status_ResIce" xml:space="preserve">
+    <value>冰霜</value>
+  </data>
+  <data name="Status_ResVolt" xml:space="preserve">
+    <value>雷电</value>
+  </data>
+  <data name="Status_ResHoly" xml:space="preserve">
+    <value>神圣</value>
+  </data>
+  <data name="Status_ResDark" xml:space="preserve">
+    <value>暗影</value>
+  </data>
+  <data name="Status_ResistanceValue" xml:space="preserve">
+    <value>{0} {1}%</value>
+  </data>
+  <data name="Status_StatValue" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="Status_StatValueUnknown" xml:space="preserve">
+    <value>{0} —</value>
+  </data>
+  <data name="Status_BonusAtk" xml:space="preserve">
+    <value>ATK</value>
+  </data>
+  <data name="Status_BonusDef" xml:space="preserve">
+    <value>DEF</value>
+  </data>
+  <data name="Status_BonusStr" xml:space="preserve">
+    <value>STR</value>
+  </data>
+  <data name="Status_BonusVit" xml:space="preserve">
+    <value>VIT</value>
+  </data>
+  <data name="Status_BonusInt" xml:space="preserve">
+    <value>INT</value>
+  </data>
+  <data name="Status_BonusWis" xml:space="preserve">
+    <value>WIS</value>
+  </data>
+  <data name="Status_BonusAgi" xml:space="preserve">
+    <value>AGI</value>
+  </data>
+  <data name="Status_BonusLuc" xml:space="preserve">
+    <value>LUC</value>
+  </data>
+  <data name="Status_BonusPositive" xml:space="preserve">
+    <value>{0}+{1}</value>
+  </data>
+  <data name="Status_BonusNegative" xml:space="preserve">
+    <value>{0}-{1}</value>
+  </data>
+  <data name="Status_TabSeparator" xml:space="preserve">
+    <value>|</value>
+  </data>
+  <data name="Tavern_BarkeepRow" xml:space="preserve">
+    <value>酒保</value>
+  </data>
+  <data name="Tavern_DrunkardRow" xml:space="preserve">
+    <value>醉汉</value>
+  </data>
+  <data name="Tavern_VeteranPatronRow" xml:space="preserve">
+    <value>老主顾</value>
+  </data>
+  <data name="Tavern_RequestBoardTitle" xml:space="preserve">
+    <value>委托板</value>
+  </data>
+  <data name="Tavern_NoRequests" xml:space="preserve">
+    <value>委托板上暂无委托。</value>
+  </data>
+  <data name="Tavern_AcceptToast" xml:space="preserve">
+    <value>已接受任务 — 请查看任务日志</value>
+  </data>
+  <data name="Tavern_RejectToast" xml:space="preserve">
+    <value>委托已留在委托板上。</value>
+  </data>
+  <data name="Tavern_AcceptChoice" xml:space="preserve">
+    <value>接受</value>
+  </data>
+  <data name="Tavern_RejectChoice" xml:space="preserve">
+    <value>拒绝</value>
+  </data>
+  <data name="Tavern_Hint" xml:space="preserve">
+    <value>上下: 选择 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Tavern_BoardHint" xml:space="preserve">
+    <value>上下: 选择 · Enter: 详情 · Esc: 返回</value>
+  </data>
+  <data name="Tavern_DetailHint" xml:space="preserve">
+    <value>上下: 选择 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Tavern_DrinkToast" xml:space="preserve">
+    <value>你喝了一杯。</value>
+  </data>
+  <data name="Tavern_DrinkRow" xml:space="preserve">
+    <value>喝酒 — 少量恢复，{0} 金币</value>
+  </data>
+  <data name="Tavern_RequestBoardRow" xml:space="preserve">
+    <value>委托板 — {0} 项委托</value>
+  </data>
+  <data name="Tavern_DetailNoArc" xml:space="preserve">
+    <value>（此委托暂无剧情内容 — world.json 与 story/arc.json 不一致）</value>
+  </data>
+  <data name="Title_GameTitle" xml:space="preserve">
+    <value>LLM-RPG</value>
+  </data>
+  <data name="Title_Subtitle" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Title_ContinueNoCampaign" xml:space="preserve">
+    <value>继续 — 无战役</value>
+  </data>
+  <data name="Title_ChronicleBeat" xml:space="preserve">
+    <value>编年史正在书写…城堡逐渐成形</value>
+  </data>
+  <data name="Title_ContinueCompletedSuffix" xml:space="preserve">
+    <value> · 已完成</value>
+  </data>
+  <data name="Title_ReadOnlySuffix" xml:space="preserve">
+    <value> · 只读</value>
+  </data>
+  <data name="Title_ReadOnlyToast" xml:space="preserve">
+    <value>已完成的战役 — 只读存档（更改不会被保存）</value>
+  </data>
+  <data name="Title_SaveRoot" xml:space="preserve">
+    <value>存档根目录: {0}</value>
+  </data>
+  <data name="Title_ContinueRow" xml:space="preserve">
+    <value>继续 — {0}（第 {1} 天）</value>
+  </data>
+  <data name="Title_LoadOldCampaign" xml:space="preserve">
+    <value>加载旧战役…</value>
+  </data>
+  <data name="Title_NewCampaign" xml:space="preserve">
+    <value>新战役…</value>
+  </data>
+  <data name="Title_Settings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Title_Quit" xml:space="preserve">
+    <value>退出</value>
+  </data>
+  <data name="Title_StepName" xml:space="preserve">
+    <value>第 1/4 步 — 姓名</value>
+  </data>
+  <data name="Title_FieldCampaignName" xml:space="preserve">
+    <value>战役名称：</value>
+  </data>
+  <data name="Title_StepSeed" xml:space="preserve">
+    <value>第 2/4 步 — 种子</value>
+  </data>
+  <data name="Title_FieldSeed" xml:space="preserve">
+    <value>随机种子（按 Enter 保留当前结果）：</value>
+  </data>
+  <data name="Title_StepTheme" xml:space="preserve">
+    <value>第 3/4 步 — 主题</value>
+  </data>
+  <data name="Title_FieldThemePack" xml:space="preserve">
+    <value>主题包：</value>
+  </data>
+  <data name="Title_StepLanguage" xml:space="preserve">
+    <value>第 4/4 步 — 语言</value>
+  </data>
+  <data name="Title_FieldLanguage" xml:space="preserve">
+    <value>语言：</value>
+  </data>
+  <data name="Title_HintTopMenu" xml:space="preserve">
+    <value>上下: 选择 · Enter: 选择 · Esc: 退出</value>
+  </data>
+  <data name="Title_HintLoadOld" xml:space="preserve">
+    <value>上下: 选择 · Enter: 加载 · Esc: 返回</value>
+  </data>
+  <data name="Title_HintName" xml:space="preserve">
+    <value>输入: 名称 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Title_HintSeed" xml:space="preserve">
+    <value>输入: 种子 · Enter: 确认 · Esc: 返回</value>
+  </data>
+  <data name="Title_HintPack" xml:space="preserve">
+    <value>上下: 选择 · Enter: 选择主题 · Esc: 返回</value>
+  </data>
+  <data name="Title_HintLanguage" xml:space="preserve">
+    <value>上下: 选择 · Enter: 选择语言 · Esc: 返回</value>
+  </data>
+  <data name="Title_HintBeat" xml:space="preserve">
+    <value>Enter: 书写编年史 · Esc: 返回</value>
+  </data>
+  <data name="Title_LoadFailed" xml:space="preserve">
+    <value>加载失败: {0}</value>
+  </data>
+  <data name="Title_LoadOldRow" xml:space="preserve">
+    <value>{0} — 第 {1} 天 · {2}{3} · Lv ~{4}</value>
+  </data>
+  <data name="Title_NameRequired" xml:space="preserve">
+    <value>编年史需要一个名字</value>
+  </data>
+  <data name="Title_SeedInvalid" xml:space="preserve">
+    <value>种子必须是非负整数（0 或更大）</value>
+  </data>
+  <data name="Title_NoThemePacks" xml:space="preserve">
+    <value>未安装主题包</value>
+  </data>
+  <data name="Title_ThemePackFailed" xml:space="preserve">
+    <value>主题包加载失败: {0}</value>
+  </data>
+  <data name="Title_LoadOldHeader" xml:space="preserve">
+    <value>加载旧战役</value>
+  </data>
+  <data name="Title_NoCampaigns" xml:space="preserve">
+    <value>暂无战役 — 请开始新战役</value>
+  </data>
+  <data name="Title_ThemeMeta" xml:space="preserve">
+    <value>主题: {0}</value>
+  </data>
+  <data name="Title_LanguageMeta" xml:space="preserve">
+    <value>语言: {0}</value>
+  </data>
+  <data name="Title_CampaignCount" xml:space="preserve">
+    <value>战役数: {0}</value>
+  </data>
+  <data name="Town_Flavor" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Town_Hint" xml:space="preserve">
+    <value>上下: 选择 · Enter: 进入 · X: 装备 · Y: 状态 · Esc: 退出</value>
+  </data>
+  <data name="Town_StatusButtonLabel" xml:space="preserve">
+    <value>角色状态 [Y]</value>
+  </data>
+  <data name="Town_CastleRow" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="Town_Identity" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+</root>

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LlmRpg.Inference</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Mainline LLamaSharp 1.1.2 + the prebuilt Vulkan backend (mainline
+         llama.cpp, Linux + Windows). Replaces the vendored patched copy that
+         existed only for the KRAFTON raon1nano fork. -->
+    <PackageReference Include="LLamaSharp" Version="1.1.2" />
+    <PackageReference Include="LLamaSharp.Backend.Vulkan" Version="1.1.2" />
+    <!-- §17 dependency direction (Game → Inference → Core): the M3 action
+         stack reads the pure domain models (CampaignFactory / SaveRepository
+         / the catalogs / the enums) — wired by T2.2 for ContextBuilder. -->
+    <ProjectReference Include="..\LlmRpg.Core\LlmRpg.Core.csproj" />
+  </ItemGroup>
+
+</Project>

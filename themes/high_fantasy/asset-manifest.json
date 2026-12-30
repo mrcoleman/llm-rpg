@@ -1,0 +1,1273 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "id": "crypt",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/crypt/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/crypt/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/crypt/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/crypt/door_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/crypt/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/crypt/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/crypt/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/crypt/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/crypt/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/crypt/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "ember",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/ember/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/ember/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/ember/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/ember/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/ember/pit_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/ember/lava_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/ember/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/ember/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/ember/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/ember/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/ember/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/ember/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "frost",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/frost/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/frost/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/frost/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/frost/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/frost/water_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/frost/pit_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/frost/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/frost/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/frost/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/frost/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/frost/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/frost/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "sunken_keep",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/sunken_keep/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/sunken_keep/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/sunken_keep/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/sunken_keep/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/sunken_keep/water_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/sunken_keep/pit_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/sunken_keep/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/sunken_keep/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/sunken_keep/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/sunken_keep/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/sunken_keep/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/sunken_keep/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "verdant_ruins",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/verdant_ruins/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/verdant_ruins/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/verdant_ruins/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/verdant_ruins/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/verdant_ruins/water_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/verdant_ruins/pit_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/verdant_ruins/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/verdant_ruins/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/verdant_ruins/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/verdant_ruins/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/verdant_ruins/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/verdant_ruins/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "storm_spire",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/storm_spire/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/storm_spire/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/storm_spire/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/storm_spire/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/storm_spire/pit_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/storm_spire/void_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/storm_spire/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/storm_spire/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/storm_spire/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/storm_spire/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/storm_spire/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/storm_spire/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "goblin_warrens",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/goblin_warrens/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/goblin_warrens/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/goblin_warrens/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/goblin_warrens/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/goblin_warrens/pit_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/goblin_warrens/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/goblin_warrens/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/goblin_warrens/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/goblin_warrens/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/goblin_warrens/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/goblin_warrens/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "spider_hollow",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/spider_hollow/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/spider_hollow/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/spider_hollow/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/spider_hollow/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/spider_hollow/pit_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/spider_hollow/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/spider_hollow/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/spider_hollow/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/spider_hollow/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/spider_hollow/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/spider_hollow/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "barrow_deeps",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/barrow_deeps/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/barrow_deeps/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/barrow_deeps/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/barrow_deeps/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/barrow_deeps/pit_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/barrow_deeps/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/barrow_deeps/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/barrow_deeps/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/barrow_deeps/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/barrow_deeps/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/barrow_deeps/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "dragonspire_lair",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/dragonspire_lair/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/dragonspire_lair/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/dragonspire_lair/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/dragonspire_lair/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/dragonspire_lair/pit_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/dragonspire_lair/lava_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/dragonspire_lair/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/dragonspire_lair/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/dragonspire_lair/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/dragonspire_lair/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/dragonspire_lair/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/dragonspire_lair/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "tidebound_grotto",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/tidebound_grotto/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/tidebound_grotto/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/tidebound_grotto/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/tidebound_grotto/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/tidebound_grotto/water_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/tidebound_grotto/pit_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/tidebound_grotto/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/tidebound_grotto/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/tidebound_grotto/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/tidebound_grotto/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/tidebound_grotto/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/tidebound_grotto/music.wav"
+        }
+      ]
+    },
+    {
+      "id": "gilded_sanctum",
+      "entries": [
+        {
+          "kind": "tileset",
+          "path": "themes/gilded_sanctum/wall_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/gilded_sanctum/floor_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/gilded_sanctum/ceiling_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/gilded_sanctum/door_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/gilded_sanctum/pit_01.png"
+        },
+        {
+          "kind": "tileset",
+          "path": "themes/gilded_sanctum/void_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/gilded_sanctum/decor_01.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/gilded_sanctum/decor_02.png"
+        },
+        {
+          "kind": "decor",
+          "path": "themes/gilded_sanctum/decor_03.png"
+        },
+        {
+          "kind": "poi_marker",
+          "path": "themes/gilded_sanctum/poi_marker.png"
+        },
+        {
+          "kind": "ambience",
+          "path": "themes/gilded_sanctum/ambience.wav"
+        },
+        {
+          "kind": "music",
+          "path": "themes/gilded_sanctum/music.wav"
+        }
+      ]
+    }
+  ],
+  "monsters": [
+    {
+      "kind": "monster_art",
+      "path": "monsters/rat.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/bat.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/undead_skeleton.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/goblin.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/spider.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/zombie.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/ooze.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/ghoul.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/wraith.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/ghost.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/mummy.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/crypt_shade.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/fire_imp.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/lava_crab.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/salamander.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/magma_worm.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/elemental.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/low_demon.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/phoenix.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/ember_ash_hound.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/wolf.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/frost_troll.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/yeti.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/frost_giant_kin.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/frost_rime_stalker.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/barnacle_crawler.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/drowned_marine.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/kraken_spawn.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/briar_sprite.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/moss_stalker.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/ancient_treant.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/spark_wisp.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/thunder_gargoyle.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/tempest_elemental.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/cave_skulker.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/goblin_sapper.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/ogre_brute.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/silk_spinner.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/brood_husk.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/web_colossus.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/grave_beetle.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/barrow_revenant.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/tomb_colossus.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/cinder_hatchling.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/magma_drake.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/elder_wyrm.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/grotto_crab.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/smuggler_wraith.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/abyssal_crawler.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/gilt_cherub.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/sanctum_gargoyle.png"
+    },
+    {
+      "kind": "monster_art",
+      "path": "monsters/radiant_colossus.png"
+    }
+  ],
+  "bosses": [
+    {
+      "kind": "boss_art",
+      "path": "bosses/skeleton_warlord.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/bone_sovereign.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/plague_king.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/ember_titan.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/magma_lord.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/cinder_matron.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/frost_mother.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/glacier_monarch.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/hoar_wraith.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/tidal_gaoler.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/drowned_castellan.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/abyssal_keep_lord.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/briar_warden.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/verdant_matron.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/blighted_archdruid.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/gale_sentinel.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/spire_archmage.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/tempest_overlord.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/warren_chieftain.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/pitmaster_grok.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/ember_goblin_king.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/web_warden.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/spider_matriarch.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/hollow_queen.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/mound_guardian.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/barrow_king.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/barrow_lord.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/drake_warden.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/magma_wyrm.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/dragonspire_overlord.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/grotto_lurker.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/tidebound_queen.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/drowned_leviathan.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/gilded_sentinel.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/choir_matriarch.png"
+    },
+    {
+      "kind": "boss_art",
+      "path": "bosses/aureate_seraph.png"
+    }
+  ],
+  "npc_portraits": [
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/guildmaster.png"
+    },
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/innkeeper.png"
+    },
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/inn_patron.png"
+    },
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/barkeep.png"
+    },
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/drunkard.png"
+    },
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/veteran_patron.png"
+    },
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/priest.png"
+    },
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/castle_ruler.png"
+    },
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/castle_warden.png"
+    },
+    {
+      "kind": "portrait_npc",
+      "path": "portraits/npc/castle_sage.png"
+    }
+  ],
+  "character_portraits": [
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/human_fighter.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/human_mage.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/human_acolyte.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/human_rogue.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/elf_fighter.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/elf_mage.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/elf_acolyte.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/elf_rogue.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/dwarf_fighter.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/dwarf_mage.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/dwarf_acolyte.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/dwarf_rogue.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/halfling_fighter.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/halfling_mage.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/halfling_acolyte.png"
+    },
+    {
+      "kind": "portrait_character",
+      "path": "portraits/characters/halfling_rogue.png"
+    }
+  ],
+  "castles": [
+    {
+      "id": "royal",
+      "entries": [
+        {
+          "kind": "town_backdrop",
+          "path": "castles/royal/town_backdrop.png"
+        },
+        {
+          "kind": "castle_entry",
+          "path": "castles/royal/exterior.png"
+        },
+        {
+          "kind": "castle_entry",
+          "path": "castles/royal/interior.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/royal/occupants/ruler.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/royal/occupants/warden.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/royal/occupants/sage.png"
+        },
+        {
+          "kind": "castle_ambient",
+          "path": "castles/royal/ambient.wav"
+        },
+        {
+          "kind": "castle_sigil",
+          "path": "castles/royal/sigil.png"
+        }
+      ]
+    },
+    {
+      "id": "fairy",
+      "entries": [
+        {
+          "kind": "town_backdrop",
+          "path": "castles/fairy/town_backdrop.png"
+        },
+        {
+          "kind": "castle_entry",
+          "path": "castles/fairy/exterior.png"
+        },
+        {
+          "kind": "castle_entry",
+          "path": "castles/fairy/interior.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/fairy/occupants/ruler.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/fairy/occupants/warden.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/fairy/occupants/sage.png"
+        },
+        {
+          "kind": "castle_ambient",
+          "path": "castles/fairy/ambient.wav"
+        },
+        {
+          "kind": "castle_sigil",
+          "path": "castles/fairy/sigil.png"
+        }
+      ]
+    },
+    {
+      "id": "witch",
+      "entries": [
+        {
+          "kind": "town_backdrop",
+          "path": "castles/witch/town_backdrop.png"
+        },
+        {
+          "kind": "castle_entry",
+          "path": "castles/witch/exterior.png"
+        },
+        {
+          "kind": "castle_entry",
+          "path": "castles/witch/interior.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/witch/occupants/ruler.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/witch/occupants/warden.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/witch/occupants/sage.png"
+        },
+        {
+          "kind": "castle_ambient",
+          "path": "castles/witch/ambient.wav"
+        },
+        {
+          "kind": "castle_sigil",
+          "path": "castles/witch/sigil.png"
+        }
+      ]
+    },
+    {
+      "id": "obsidian",
+      "entries": [
+        {
+          "kind": "town_backdrop",
+          "path": "castles/obsidian/town_backdrop.png"
+        },
+        {
+          "kind": "castle_entry",
+          "path": "castles/obsidian/exterior.png"
+        },
+        {
+          "kind": "castle_entry",
+          "path": "castles/obsidian/interior.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/obsidian/occupants/ruler.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/obsidian/occupants/warden.png"
+        },
+        {
+          "kind": "portrait_occupant",
+          "path": "castles/obsidian/occupants/sage.png"
+        },
+        {
+          "kind": "castle_ambient",
+          "path": "castles/obsidian/ambient.wav"
+        },
+        {
+          "kind": "castle_sigil",
+          "path": "castles/obsidian/sigil.png"
+        }
+      ]
+    }
+  ],
+  "town": [
+    {
+      "kind": "town_backdrop",
+      "path": "town/town_backdrop.png"
+    },
+    {
+      "kind": "town_location",
+      "path": "town/locations/guild_hall.png"
+    },
+    {
+      "kind": "town_location",
+      "path": "town/locations/blacksmiths_forge.png"
+    },
+    {
+      "kind": "town_location",
+      "path": "town/locations/apothecary_shop.png"
+    },
+    {
+      "kind": "town_location",
+      "path": "town/locations/sunlit_inn.png"
+    },
+    {
+      "kind": "town_location",
+      "path": "town/locations/holy_cathedral.png"
+    },
+    {
+      "kind": "town_location",
+      "path": "town/locations/castle.png"
+    },
+    {
+      "kind": "town_location",
+      "path": "town/locations/labyrinth_entrance.png"
+    },
+    {
+      "kind": "town_location",
+      "path": "town/locations/bar_tavern.png"
+    }
+  ]
+}

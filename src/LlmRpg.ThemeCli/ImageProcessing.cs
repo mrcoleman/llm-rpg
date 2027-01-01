@@ -4,7 +4,6 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.ThemeCli;
 
-/// <summary>Pixel-level alpha statistics of a generated PNG.</summary>
 internal sealed record PngAssetStats(
     int Width,
     int Height,
@@ -14,10 +13,8 @@ internal sealed record PngAssetStats(
     int AlphaMax,
     double TransparentFraction);
 
-/// <summary>Raised when a generated asset violates its required alpha contract.</summary>
 internal sealed class AlphaValidationException(string message) : Exception(message);
 
-/// <summary>A decoded 8-bit RGBA image buffer.</summary>
 internal sealed class RgbaImage(int width, int height)
 {
     public int Width { get; } = width;
@@ -28,10 +25,9 @@ internal sealed class RgbaImage(int width, int height)
 }
 
 /// <summary>
-/// Self-contained PNG decode/encode + alpha validation/normalization and
-/// deterministic border-piece slicing for the theme CLI. Supports the 8-bit
-/// non-interlaced PNGs produced by the image endpoint (gray, RGB, indexed,
-/// gray+alpha, RGBA) and always writes 8-bit RGBA PNGs.
+/// PNG decode/encode, alpha validation/normalization and border-piece
+/// slicing for the theme CLI. Supports 8-bit non-interlaced PNGs (gray, RGB,
+/// indexed, gray+alpha, RGBA) and always writes 8-bit RGBA PNGs.
 /// </summary>
 internal static class PngAssetProcessor
 {
@@ -43,11 +39,7 @@ internal static class PngAssetProcessor
 
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    /// <summary>
-    /// Validates a generated image against its spec's alpha requirements and
-    /// re-encodes alpha-required assets as 8-bit RGBA PNGs (color type 6).
-    /// Returns the bytes to save plus their alpha statistics.
-    /// </summary>
+    /// <summary>Validates alpha requirements and re-encodes alpha-required assets as 8-bit RGBA (color type 6).</summary>
     public static (byte[] Bytes, PngAssetStats Stats) PrepareForSave(byte[] pngBytes, ThemeAssetSpec spec)
     {
         RgbaImage image = Decode(pngBytes);
@@ -76,7 +68,6 @@ internal static class PngAssetProcessor
         return (pngBytes, stats);
     }
 
-    /// <summary>Validates that an existing border source has alpha + a transparent center before slicing it.</summary>
     public static void ValidateBorderSource(byte[] sourcePngBytes)
     {
         RgbaImage image = Decode(sourcePngBytes);
@@ -100,10 +91,8 @@ internal static class PngAssetProcessor
         }
     }
 
-    /// <summary>Decodes and inspects PNG bytes without modifying them.</summary>
     public static PngAssetStats Inspect(byte[] pngBytes) => ComputeStats(Decode(pngBytes));
 
-    /// <summary>Decodes a generated PNG and box-resamples it to the target cell size.</summary>
     public static RgbaImage DecodeAndResize(byte[] pngBytes, int width, int height)
     {
         RgbaImage source = Decode(pngBytes);
@@ -115,11 +104,9 @@ internal static class PngAssetProcessor
     }
 
     /// <summary>
-    /// Prepares one individual tileset surface texture for saving: resamples
-    /// the generated image to the spec dimensions. Seamlessness comes from the
-    /// image model's circular generation mode (sd-server --circular); do not
-    /// apply ramp-based edge correction here because it distorts interior detail
-    /// and stacks horizontal/vertical corrections into corner artifacts.
+    /// Resamples a tileset surface texture to the spec dimensions. No edge
+    /// correction: seamlessness comes from circular generation, and ramp
+    /// correction distorts interior detail and stacks into corner artifacts.
     /// </summary>
     public static (byte[] Bytes, PngAssetStats Stats) PrepareSurfaceTexture(byte[] pngBytes, ThemeAssetSpec spec)
     {
@@ -167,11 +154,7 @@ internal static class PngAssetProcessor
     private static byte ClampByte(double value) =>
         (byte)Math.Clamp((int)Math.Round(value), 0, 255);
 
-    /// <summary>
-    /// Slices one border piece from the generated card-border source image,
-    /// scaling the 512×512 crop definition to the source's actual dimensions
-    /// and writing an RGBA PNG.
-    /// </summary>
+    /// <summary>Slices one border piece, scaling the 512×512 crop definition to the source's actual dimensions.</summary>
     public static byte[] SliceBorderPiece(byte[] sourcePngBytes, CardBorderPiece piece)
     {
         RgbaImage source = Decode(sourcePngBytes);
@@ -193,8 +176,6 @@ internal static class PngAssetProcessor
 
         return EncodeRgba(crop);
     }
-
-    // ── PNG codec (8-bit, non-interlaced) ───────────────────────────────
 
     private static RgbaImage Decode(byte[] png)
     {
@@ -422,7 +403,7 @@ internal static class PngAssetProcessor
         for (int y = 0; y < image.Height; y++)
         {
             int rowStart = y * (stride + 1);
-            raw[rowStart] = 0; // filter: None
+            raw[rowStart] = 0;
             Buffer.BlockCopy(image.Pixels, y * stride, raw, rowStart + 1, stride);
         }
 
@@ -443,8 +424,8 @@ internal static class PngAssetProcessor
         byte[] ihdr = new byte[13];
         BinaryPrimitives.WriteUInt32BigEndian(ihdr.AsSpan(0, 4), (uint)image.Width);
         BinaryPrimitives.WriteUInt32BigEndian(ihdr.AsSpan(4, 4), (uint)image.Height);
-        ihdr[8] = 8; // bit depth
-        ihdr[9] = 6; // RGBA
+        ihdr[8] = 8;
+        ihdr[9] = 6;
         ihdr[10] = 0;
         ihdr[11] = 0;
         ihdr[12] = 0;
@@ -500,8 +481,6 @@ internal static class PngAssetProcessor
 
         return crc;
     }
-
-    // ── Alpha statistics ────────────────────────────────────────────────
 
     private static PngAssetStats ComputeStats(RgbaImage image)
     {

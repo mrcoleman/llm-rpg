@@ -4,44 +4,27 @@ using Microsoft.Xna.Framework.Graphics;
 namespace LlmRpg.Game.Ui;
 
 /// <summary>
-/// The single UI coordinate system for the game (M-window/HD pass): every
-/// scene lays out in fixed VIRTUAL units — a 1024×576 (16:9) canvas — and
-/// this class maps that canvas onto whatever backbuffer the window actually
-/// has. The window opens at standard HD (<see cref="WindowWidth"/> ×
-/// <see cref="WindowHeight"/>, 1920×1080), but the mapping is recomputed
-/// from the live backbuffer every frame so a different resolution or a
-/// non-16:9 window (including user-resized windows) scales uniformly and
-/// letterboxes/pillarboxes instead of stretching or clipping.
-///
-/// RENDER CONTRACT: scenes call <see cref="Begin"/> instead of
-/// <c>SpriteBatch.Begin</c> — it supplies the virtual→backbuffer transform
-/// matrix (uniform scale + centered offset) and a scissor rect so draws are
-/// clipped to the virtual canvas (letterbox bars stay clean). All existing
-/// 1024×576 coordinates, rectangles, and font measurements are virtual
-/// units; no scene should read <c>GraphicsDevice.Viewport</c> directly for
-/// layout — use <see cref="GetViewport"/> (virtual 1024×576 bounds) or the
-/// <see cref="Width"/>/<see cref="Height"/> constants.
-///
-/// The window opens at 16:9, so at the default size the virtual canvas
-/// fills the backbuffer exactly (scale 1.875, no bars). At a non-16:9
-/// aspect ratio the unused area is cleared to the scene's background color.
+/// The single UI coordinate system: scenes lay out in fixed 1024×576
+/// virtual units, mapped each frame onto the live backbuffer with a uniform
+/// scale + centered offset, letterboxing/pillarboxing instead of stretching.
+/// Scenes call <see cref="Begin"/> instead of <c>SpriteBatch.Begin</c> (it
+/// supplies the transform and a scissor clip). Use <see cref="GetViewport"/>
+/// or <see cref="Width"/>/<see cref="Height"/> for layout, never
+/// <c>GraphicsDevice.Viewport</c>. At the default 1920×1080 the canvas fills
+/// the backbuffer exactly (scale 1.875).
 /// </summary>
 public static class VirtualScreen
 {
-    // ═══ Window / video settings (actual backbuffer) ═════════════════════
-
     /// <summary>The window's default backbuffer width — standard HD (16:9).</summary>
     public const int WindowWidth = 1920;
 
     /// <summary>The window's default backbuffer height — standard HD (16:9).</summary>
     public const int WindowHeight = 1080;
 
-    // ═══ Virtual canvas (UI design units) ═══════════════════════════════
-
     /// <summary>The virtual canvas width in UI units.</summary>
     public const int Width = 1024;
 
-    /// <summary>The virtual canvas height in UI units (1024×576 = 16:9).</summary>
+    /// <summary>The virtual canvas height in UI units.</summary>
     public const int Height = 576;
 
     /// <summary>The full virtual canvas rectangle.</summary>
@@ -56,15 +39,9 @@ public static class VirtualScreen
     };
 
     /// <summary>
-    /// The live virtual→backbuffer mapping: uniform scale plus centered
-    /// offset. Recomputed from the GraphicsDevice's current backbuffer
-    /// dimensions (window resize, different display resolution, etc.).
+    /// Live virtual→backbuffer mapping (uniform scale + centered offset),
+    /// recomputed from the current backbuffer dimensions.
     /// </summary>
-    /// <param name="graphicsDevice">The active graphics device.</param>
-    /// <returns>
-    /// The transform matrix, scale factor, and the clipped backbuffer
-    /// rectangle the virtual canvas occupies.
-    /// </returns>
     public static VirtualScreenLayout Measure(GraphicsDevice graphicsDevice)
     {
         ArgumentNullException.ThrowIfNull(graphicsDevice);
@@ -88,8 +65,7 @@ public static class VirtualScreen
         Matrix transform = Matrix.CreateScale(scale, scale, 1f)
             * Matrix.CreateTranslation(offsetX, offsetY, 0f);
 
-        // The scissor rect is the integer pixel bounds enclosing the drawn
-        // virtual canvas (clamped to the backbuffer).
+        // Scissor rect: integer pixel bounds enclosing the drawn canvas, clamped to the backbuffer.
         int left = Math.Max(0, (int)MathF.Floor(offsetX));
         int top = Math.Max(0, (int)MathF.Floor(offsetY));
         int right = Math.Min(backW, (int)MathF.Ceiling(offsetX + drawnW));
@@ -100,14 +76,7 @@ public static class VirtualScreen
         return new VirtualScreenLayout(transform, scale, offsetX, offsetY, clip);
     }
 
-    /// <summary>
-    /// Begins the frame's single SpriteBatch pass in virtual coordinates:
-    /// applies the current virtual→backbuffer transform and scissors all
-    /// drawing to the virtual canvas. Replaces <c>batch.Begin()</c> in
-    /// every scene's Draw.
-    /// </summary>
-    /// <param name="batch">The scene's shared SpriteBatch.</param>
-    /// <param name="graphicsDevice">The active graphics device.</param>
+    /// <summary>Begins the frame's SpriteBatch pass in virtual coordinates, applying the transform and scissoring to the virtual canvas.</summary>
     public static void Begin(SpriteBatch batch, GraphicsDevice graphicsDevice)
     {
         ArgumentNullException.ThrowIfNull(batch);
@@ -121,11 +90,7 @@ public static class VirtualScreen
             transformMatrix: layout.Transform);
     }
 
-    /// <summary>
-    /// A virtual-coordinate <see cref="Viewport"/> (0,0,1024,576) for
-    /// scenes that want the standard Viewport shape; it is NOT the raw
-    /// GraphicsDevice.Viewport (which is the actual window backbuffer).
-    /// </summary>
+    /// <summary>Virtual-coordinate <see cref="Viewport"/> (0,0,1024,576) — NOT the raw backbuffer <c>GraphicsDevice.Viewport</c>.</summary>
     public static Viewport GetViewport() => new(0, 0, Width, Height);
 
     /// <summary>

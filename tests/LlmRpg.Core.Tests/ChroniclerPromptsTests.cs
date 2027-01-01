@@ -149,6 +149,12 @@ public static class ChroniclerPromptsTests
             "EpilogueSystemPrompt references the party names");
         Checks.True(ChroniclerPrompts.EpilogueSystemPrompt.Contains("day", StringComparison.OrdinalIgnoreCase),
             "EpilogueSystemPrompt references the day count");
+        Checks.True(!ChroniclerPrompts.EpilogueSystemPrompt.Contains("few sentences", StringComparison.Ordinal)
+                && !ChroniclerPrompts.EpilogueSystemPrompt.Contains("bounded", StringComparison.OrdinalIgnoreCase),
+            "EpilogueSystemPrompt has no sentence-count bound");
+        Checks.True(ChroniclerPrompts.EpilogueSystemPrompt.Contains("Ruler's voice decide", StringComparison.Ordinal)
+                && ChroniclerPrompts.EpilogueSystemPrompt.Contains("do not pad or truncate to hit a length target", StringComparison.Ordinal),
+            "EpilogueSystemPrompt lets the Ruler's voice decide length");
 
         Checks.True(ChroniclerPrompts.ChroniclerSystemPrompt.Length <= MaxSystemPromptChars,
             $"ChroniclerSystemPrompt stays lean (<= {MaxSystemPromptChars} chars)");

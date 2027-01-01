@@ -20,6 +20,7 @@ public static class CampaignScriptTests
     public static void Run()
     {
         GeneratedCampaignGeneratesAndPersists();
+        DefaultSideQuestCountExceedsStoryQuestCount();
         StoryStateMachineAdvancesAndRewards();
         SideQuestStateMachineAndDialogueFlow();
         PointOfInterestIsPlacedInDungeon();
@@ -43,8 +44,236 @@ public static class CampaignScriptTests
         MultiDungeonSideQuestUnlocksStageByStage();
         StubScriptExistingDungeonDefStaysTravelable();
         LanguageCatalogExposesRequestedChoices();
+        JsonPhasesConstrainOutputAndDialoguePhasesDoNot();
         GenerationLanguageIsInjectedIntoEveryPrompt();
         CampaignLanguageIsPersistedInMeta();
+        OutlineSystemDescribesRpgStoryQuestAndOutputFormat();
+        OutlineContextIncludesPackNpcThemeAndCastleMetadata();
+        DialogueSystemPromptsUseVoiceDrivenLengthNotCounts();
+    }
+
+    private static void DialogueSystemPromptsUseVoiceDrivenLengthNotCounts()
+    {
+        // Character dialogue (main state + side-quest state) must let the
+        // persona/voice decide length and style — no paragraph, sentence or
+        // word counts and no short-speech bias. Both prompts keep the
+        // plain-prose / no-JSON-object / no-code-fences rules and the fenced
+        // system-events block (set_flag / give_item / take_item).
+        foreach ((string prompt, string label, string voice) in new[]
+        {
+            (ScriptPrompts.StateNpcDialogueSystem, "main state dialogue", "character's own voice"),
+            (ScriptPrompts.SideQuestStateDialogueSystem, "side-quest state dialogue", "speaker's own voice"),
+        })
+        {
+            Checks.True(!prompt.Contains("paragraph", StringComparison.OrdinalIgnoreCase),
+                $"{label} system prompt has no paragraph-count wording");
+            Checks.True(!prompt.Contains("substantial", StringComparison.OrdinalIgnoreCase),
+                $"{label} system prompt has no 'substantial paragraphs' wording");
+            Checks.True(!prompt.Contains("sentence", StringComparison.OrdinalIgnoreCase),
+                $"{label} system prompt has no sentence-count wording");
+            Checks.True(!prompt.Contains("words", StringComparison.OrdinalIgnoreCase),
+                $"{label} system prompt has no word-count wording");
+            Checks.True(!prompt.Contains("1 to 3", StringComparison.Ordinal),
+                $"{label} system prompt has no '1 to 3' length count");
+            Checks.True(!prompt.Contains("few short sentences", StringComparison.Ordinal),
+                $"{label} system prompt has no 'few short sentences' bias");
+            Checks.True(!prompt.Contains("short, readable", StringComparison.Ordinal),
+                $"{label} system prompt has no short-speech bias");
+            Checks.True(!prompt.Contains("not a wall of prose", StringComparison.Ordinal),
+                $"{label} system prompt has no wall-of-prose length bias");
+            Checks.True(prompt.Contains("plain prose", StringComparison.Ordinal),
+                $"{label} system prompt keeps plain prose");
+            Checks.True(prompt.Contains(voice, StringComparison.Ordinal),
+                $"{label} system prompt keeps the {voice} guidance");
+            Checks.True(prompt.Contains("persona and voice decide", StringComparison.Ordinal),
+                $"{label} system prompt lets the persona/voice decide length");
+            Checks.True(prompt.Contains("brief", StringComparison.Ordinal)
+                    && prompt.Contains("verbose", StringComparison.Ordinal)
+                    && prompt.Contains("wander at length", StringComparison.Ordinal),
+                $"{label} system prompt allows brief and verbose voices");
+            Checks.True(prompt.Contains("do not pad or truncate to hit a length target", StringComparison.Ordinal),
+                $"{label} system prompt forbids padding/truncating to a length target");
+            Checks.True(prompt.Contains("Do not return a JSON object around the prose", StringComparison.Ordinal),
+                $"{label} system prompt keeps the no-JSON-object rule");
+            Checks.True(prompt.Contains("do not wrap the prose in code fences", StringComparison.Ordinal),
+                $"{label} system prompt keeps the no-code-fences rule for prose");
+            Checks.True(prompt.Contains("No choices or player lines", StringComparison.Ordinal),
+                $"{label} system prompt keeps the no-choices rule");
+            Checks.True(prompt.Contains("```json", StringComparison.Ordinal),
+                $"{label} system prompt keeps the fenced JSON system-events block");
+            Checks.True(prompt.Contains("set_flag", StringComparison.Ordinal),
+                $"{label} system prompt documents set_flag events");
+            Checks.True(prompt.Contains("give_item", StringComparison.Ordinal),
+                $"{label} system prompt documents give_item events");
+            Checks.True(prompt.Contains("take_item", StringComparison.Ordinal),
+                $"{label} system prompt documents take_item events");
+        }
+
+        // POI narration: no paragraph count; length follows the scene.
+        Checks.True(!ScriptPrompts.SideQuestPoiDialogueSystem.Contains("1 to 4 paragraphs", StringComparison.Ordinal),
+            "POI narrator prompt has no paragraph-count wording");
+        Checks.True(ScriptPrompts.SideQuestPoiDialogueSystem.Contains("as brief or detailed as the scene warrants", StringComparison.Ordinal),
+            "POI narrator prompt lets the scene decide narration length");
+        Checks.True(ScriptPrompts.SideQuestPoiDialogueSystem.Contains("do not pad or truncate to hit a length target", StringComparison.Ordinal),
+            "POI narrator prompt forbids padding/truncating to a length target");
+        Checks.True(ScriptPrompts.SideQuestPoiDialogueSystem.Contains("end with the threat revealing itself", StringComparison.Ordinal),
+            "POI narrator prompt keeps the encounter-reveal ending");
+        Checks.True(ScriptPrompts.SideQuestPoiDialogueSystem.Contains("Do not return a JSON object around the prose", StringComparison.Ordinal),
+            "POI narrator prompt keeps the no-JSON-object rule");
+        Checks.True(ScriptPrompts.SideQuestPoiDialogueSystem.Contains("```json", StringComparison.Ordinal),
+            "POI narrator prompt keeps the fenced JSON system-events block");
+
+        // Epilogue: no paragraph count; natural length in the Ruler's voice,
+        // still prose-only with the {day} token.
+        Checks.True(!ScriptPrompts.EpilogueSystem.Contains("2 to 4 paragraphs", StringComparison.Ordinal),
+            "epilogue prompt has no paragraph-count wording");
+        Checks.True(!ScriptPrompts.EpilogueSystem.Contains("paragraph", StringComparison.OrdinalIgnoreCase),
+            "epilogue prompt has no paragraph wording");
+        Checks.True(ScriptPrompts.EpilogueSystem.Contains("natural length", StringComparison.Ordinal),
+            "epilogue prompt lets the epilogue take its natural length");
+        Checks.True(ScriptPrompts.EpilogueSystem.Contains("do not pad or truncate to hit a length target", StringComparison.Ordinal),
+            "epilogue prompt forbids padding/truncating to a length target");
+        Checks.True(ScriptPrompts.EpilogueSystem.Contains("Ruler's voice", StringComparison.Ordinal),
+            "epilogue prompt keeps the Ruler's voice");
+        Checks.True(ScriptPrompts.EpilogueSystem.Contains("party members by name", StringComparison.Ordinal)
+                && ScriptPrompts.EpilogueSystem.Contains("final boss", StringComparison.Ordinal),
+            "epilogue prompt keeps the party-names and final-boss requirements");
+        Checks.True(ScriptPrompts.EpilogueSystem.Contains("{day}", StringComparison.Ordinal),
+            "epilogue prompt keeps the {day} token");
+        Checks.True(ScriptPrompts.EpilogueSystem.Contains("Return only prose", StringComparison.Ordinal)
+                && ScriptPrompts.EpilogueSystem.Contains("do not return a JSON object", StringComparison.Ordinal)
+                && ScriptPrompts.EpilogueSystem.Contains("do not wrap the prose in code fences", StringComparison.Ordinal),
+            "epilogue prompt keeps the prose-only / no-JSON / no-fences rules");
+    }
+
+    private static void OutlineSystemDescribesRpgStoryQuestAndOutputFormat()
+    {
+        string prompt = ScriptPrompts.OutlineSystem;
+        Checks.True(prompt.Contains("town-hub dungeon-crawl RPG", StringComparison.Ordinal),
+            "outline system frames the game as a town-hub dungeon-crawl RPG");
+        Checks.True(prompt.Contains("player creates a party", StringComparison.Ordinal),
+            "outline system says the player creates the party");
+        Checks.True(prompt.Contains("Labyrinth dungeons", StringComparison.Ordinal),
+            "outline system mentions Labyrinth dungeon descents");
+        Checks.True(prompt.Contains("fights monsters and bosses", StringComparison.Ordinal),
+            "outline system mentions fighting monsters and bosses");
+        Checks.True(prompt.Contains("final boss", StringComparison.Ordinal),
+            "outline system mentions escalation toward a final boss");
+        Checks.True(prompt.Contains("campaign completion", StringComparison.Ordinal),
+            "outline system mentions campaign completion");
+        Checks.True(prompt.Contains("story quest is a main-arc quest", StringComparison.Ordinal),
+            "outline system defines a story quest");
+        Checks.True(prompt.Contains("castle_ruler", StringComparison.Ordinal),
+            "outline system names castle_ruler as the story-quest giver");
+        Checks.True(prompt.Contains("single dungeon descent", StringComparison.Ordinal),
+            "outline system describes one dungeon descent per story quest");
+        Checks.True(prompt.Contains("turn-in", StringComparison.Ordinal),
+            "outline system mentions the return/turn-in beat");
+        Checks.True(prompt.Contains("pre-seeded", StringComparison.Ordinal),
+            "outline system says story quests are pre-seeded, not granted in dialogue");
+        Checks.True(prompt.Contains("Side quests are separate, optional", StringComparison.Ordinal),
+            "outline system distinguishes side quests from story quests");
+        Checks.True(prompt.Contains("{\"outline\":", StringComparison.Ordinal),
+            "outline system states the exact JSON shape");
+        Checks.True(prompt.Contains("\"chapters\"", StringComparison.Ordinal),
+            "outline system states the chapters array");
+        Checks.True(!prompt.Contains("2-4 paragraph", StringComparison.Ordinal),
+            "outline system has no paragraph-count length rule");
+        Checks.True(!prompt.Contains("2-3 sentences", StringComparison.Ordinal),
+            "outline system has no sentence-count length rule");
+        Checks.True(!prompt.Contains("paragraph", StringComparison.OrdinalIgnoreCase)
+                && !prompt.Contains("sentence", StringComparison.OrdinalIgnoreCase),
+            "outline system has no paragraph/sentence length forcing");
+        Checks.True(prompt.Contains("\"outline\":\"plot overview\"", StringComparison.Ordinal)
+                && prompt.Contains("\"summary\":\"chapter summary\"", StringComparison.Ordinal),
+            "outline system keeps the exact JSON shape without length counts");
+        Checks.True(prompt.Contains("the chapter's objective, what the party finds or does in its dungeon, and what changes when it is turned in", StringComparison.Ordinal),
+            "outline system keeps the chapter-summary content requirements");
+        Checks.True(prompt.Contains("exactly the requested number of chapters", StringComparison.Ordinal),
+            "outline system requires exactly the requested chapter count");
+        Checks.True(prompt.Contains("one coherent main-story step", StringComparison.Ordinal)
+                && prompt.Contains("escalating stakes", StringComparison.Ordinal),
+            "outline system keeps the one-coherent-step / escalating-stakes rule");
+        Checks.True(prompt.Contains("final chapter must be a final-boss confrontation", StringComparison.Ordinal),
+            "outline system requires a final-boss final chapter");
+        Checks.True(prompt.Contains("do not invent party names", StringComparison.Ordinal),
+            "outline system says no party names exist yet");
+        Checks.True(prompt.Contains("keep the Ruler's identity generic and flexible", StringComparison.Ordinal),
+            "outline system keeps the Ruler generic because the castle variant is picked later");
+    }
+
+    private static void OutlineContextIncludesPackNpcThemeAndCastleMetadata()
+    {
+        ThemePack pack = ThemePackStore.Default().Load("high_fantasy");
+        string context = ScriptPrompts.OutlineContext("Test Campaign", 42, 5, pack);
+
+        Checks.True(context.Contains("Campaign: Test Campaign", StringComparison.Ordinal),
+            "outline context names the campaign");
+        Checks.True(context.Contains("Seed: 42", StringComparison.Ordinal),
+            "outline context includes the seed");
+        Checks.True(context.Contains($"Theme pack: {pack.Id} ({pack.Name})", StringComparison.Ordinal),
+            "outline context includes pack id and name");
+        Checks.True(context.Contains($"{pack.Town.Name} — {pack.Town.Tagline}", StringComparison.Ordinal),
+            "outline context includes town name and tagline");
+        Checks.True(context.Contains(pack.Story.CampaignTheme, StringComparison.Ordinal),
+            "outline context includes the story frame");
+        Checks.True(context.Contains("Chapters required: 5", StringComparison.Ordinal),
+            "outline context keeps the chapters-required line");
+        Checks.True(context.Contains(pack.Description, StringComparison.Ordinal),
+            "outline context includes pack tone/description");
+        Checks.True(context.Contains("Party: not yet created", StringComparison.Ordinal),
+            "outline context says the party is not yet created");
+        Checks.True(context.Contains(pack.Story.ChapterGuidance.Opening, StringComparison.Ordinal),
+            "outline context includes opening chapter guidance");
+        Checks.True(context.Contains(pack.Story.ChapterGuidance.Final, StringComparison.Ordinal),
+            "outline context includes final chapter guidance");
+
+        NpcDef npc = pack.Npcs[0];
+        Checks.True(context.Contains(npc.Id, StringComparison.Ordinal),
+            "outline context includes NPC id");
+        Checks.True(context.Contains(npc.Name, StringComparison.Ordinal),
+            "outline context includes NPC name");
+        Checks.True(context.Contains(npc.ToneHint, StringComparison.Ordinal),
+            "outline context includes NPC tone");
+        Checks.True(context.Contains(npc.Persona, StringComparison.Ordinal),
+            "outline context includes NPC persona");
+        Checks.True(context.Contains(npc.ThinkingFlavor, StringComparison.Ordinal),
+            "outline context includes NPC thinking flavor");
+        Checks.True(npc.CannedLines.Count == 0 || context.Contains(npc.CannedLines[0], StringComparison.Ordinal),
+            "outline context includes NPC canned lines");
+
+        ThemeDef theme = pack.DungeonThemes[0];
+        Checks.True(context.Contains(theme.Id, StringComparison.Ordinal),
+            "outline context includes dungeon theme id");
+        Checks.True(context.Contains(theme.DisplayName, StringComparison.Ordinal),
+            "outline context includes dungeon theme display name");
+        Checks.True(theme.ElementalHook.Length == 0 || context.Contains(theme.ElementalHook, StringComparison.Ordinal),
+            "outline context includes dungeon theme elemental hook");
+        Checks.True(string.IsNullOrWhiteSpace(theme.Family) || context.Contains(theme.Family, StringComparison.Ordinal),
+            "outline context includes dungeon theme family");
+        Checks.True(string.IsNullOrWhiteSpace(theme.StoryRole) || context.Contains(theme.StoryRole, StringComparison.Ordinal),
+            "outline context includes dungeon theme story_role");
+        Checks.True(string.IsNullOrWhiteSpace(theme.Description) || context.Contains(theme.Description, StringComparison.Ordinal),
+            "outline context includes dungeon theme description");
+        Checks.True(theme.NameFragments.Count == 0 || context.Contains(theme.NameFragments[0], StringComparison.Ordinal),
+            "outline context includes dungeon theme example names");
+        Checks.True(theme.Bands.Count == 0 || context.Contains("level bands:", StringComparison.Ordinal),
+            "outline context includes dungeon theme level bands");
+        BossDef? themeBoss = pack.Bosses.FirstOrDefault(b => b.ThemeId == theme.Id);
+        Checks.True(themeBoss is null || context.Contains(themeBoss.Name, StringComparison.Ordinal),
+            "outline context includes bosses for the dungeon theme");
+
+        CastleVariant castle = pack.Castles[0];
+        Checks.True(context.Contains(castle.Id, StringComparison.Ordinal),
+            "outline context includes castle variant id");
+        Checks.True(context.Contains(castle.DisplayName, StringComparison.Ordinal),
+            "outline context includes castle variant display name");
+        Checks.True(context.Contains(castle.Tone, StringComparison.Ordinal),
+            "outline context includes castle variant tone");
+        Checks.True(context.Contains("possibilities only", StringComparison.Ordinal),
+            "outline context presents castle variants as possibilities only");
+        Checks.True(context.Contains("picked by seed after this outline", StringComparison.Ordinal),
+            "outline context says the castle variant is picked by seed after the outline");
     }
 
     private static void LanguageCatalogExposesRequestedChoices()
@@ -65,6 +294,24 @@ public static class CampaignScriptTests
             "Japanese prompt instruction keeps ids/keys in English");
         Checks.True(CampaignLanguages.PromptInstruction(CampaignLanguages.ChineseSimplified).Contains("Simplified Chinese", StringComparison.Ordinal),
             "Chinese Simplified prompt instruction names the language");
+    }
+
+    private static void JsonPhasesConstrainOutputAndDialoguePhasesDoNot()
+    {
+        ThemePack pack = ThemePackStore.Default().Load("high_fantasy");
+        ThemePackRegistry.Set(pack);
+        var client = new FakeScriptClient();
+        new CampaignScriptGenerator(client, pack, sideQuestCount: 1)
+            .Generate(new CampaignGenerationRequest("Test", 0, pack.Id));
+
+        ArcCallRequest outline = client.Requests.First(r => r.SystemPrompt == ScriptPrompts.OutlineSystem);
+        Checks.True(outline.RequireJsonObject, "outline JSON call requests a JSON-object grammar");
+        ArcCallRequest stateMachine = client.Requests.First(r => r.SystemPrompt == ScriptPrompts.StateMachineSystem);
+        Checks.True(stateMachine.RequireJsonObject, "state machine JSON call requests a JSON-object grammar");
+        ArcCallRequest structure = client.Requests.First(r => r.SystemPrompt == ScriptPrompts.SideQuestStructureSystem);
+        Checks.True(structure.RequireJsonObject, "side-quest structure JSON call requests a JSON-object grammar");
+        ArcCallRequest dialogue = client.Requests.First(r => r.SystemPrompt == ScriptPrompts.StateNpcDialogueSystem);
+        Checks.True(!dialogue.RequireJsonObject, "dialogue prose call stays unconstrained");
     }
 
     private static void GenerationLanguageIsInjectedIntoEveryPrompt()
@@ -182,6 +429,43 @@ public static class CampaignScriptTests
         {
             Cleanup(root);
         }
+    }
+
+    private static void DefaultSideQuestCountExceedsStoryQuestCount()
+    {
+        ThemePack pack = ThemePackStore.Default().Load("high_fantasy");
+        ThemePackRegistry.Set(pack);
+        var client = new FakeScriptClient();
+        GeneratedCampaign generated = new CampaignScriptGenerator(client, pack)
+            .Generate(new CampaignGenerationRequest("Test", 0, pack.Id));
+        Checks.True(
+            generated.Script.SideQuests.Count > generated.Arc.Quests.Count,
+            "default side quests outnumber story quests");
+
+        int total = 0;
+        for (int i = 0; i < generated.Arc.Quests.Count; i++)
+        {
+            Quest storyQuest = generated.Arc.Quests[i];
+            ScriptState? state = generated.Script.States.FirstOrDefault(
+                candidate => candidate.QuestId == storyQuest.Id);
+            Checks.True(state is not null, $"story quest {i + 1} has a main state");
+            int count = generated.Script.SideQuests.Count(
+                side => side.AvailableFromState == state!.Id);
+            Checks.True(
+                count >= 2 && count <= 8,
+                $"story quest {i + 1} has 2–8 side quests (got {count})");
+            total += count;
+        }
+
+        Checks.Equal(total, generated.Script.SideQuests.Count, "every side quest is tied to a story quest state");
+
+        var repeatClient = new FakeScriptClient();
+        GeneratedCampaign repeated = new CampaignScriptGenerator(repeatClient, pack)
+            .Generate(new CampaignGenerationRequest("Test", 0, pack.Id));
+        Checks.Equal(
+            generated.Script.SideQuests.Count,
+            repeated.Script.SideQuests.Count,
+            "per-story-quest side-quest counts are deterministic for the same seed");
     }
 
     private static void StoryStateMachineAdvancesAndRewards()

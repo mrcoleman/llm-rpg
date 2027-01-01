@@ -2,53 +2,17 @@ using System.Text;
 
 namespace LlmRpg.Core.Story;
 
-// Chronicler prompt templates (M6 T1.1, spec §6.1/§6.2/§6.4, §13.8,
-// Appendix A.4/A.5/A.7/A.10/A.11; D5, D7, D8, D11, D15): the arc-author and
-// epilogue system prompts plus the three context-template builders. PURE
-// STRING COMPOSITION — no IO, no catalog types imported, no model coupling;
-// same inputs → identical strings. The generator (T1.2) composes catalog
-// lines from CastleCatalog/ThemeCatalog/BossCatalog and passes them in; the
-// T2.1 adapter appends the shared M3 PromptTemplates.ActionSchemaBlock. The
-// chronicler call caps at 512 tokens INCLUDING the think block (§13.1), so
-// all copy here stays lean (R4).
-//
-// When the campaign begins, M8 story/dialogue depth (owner directive): the
-// story has one fixed frame — a company of heroes from the adventurers' guild
-// answers the Ruler's call to adventure; each story quest is one chapter whose
-// action is played out in its dungeon — with the descriptions and dungeon
-// themes written from that chapter's place in the progression. Stub
-// descriptions carry the same frame (StoryNarrative). Chronicler call context
-// carries StoryNarrative.ChapterGuidance per quest; theme lines carry a
-// chapter-fit note.
-//
-// The single display_dialog epilogue is §6.4/§13.8: the Chronicler closes the
-// story IN CHARACTER as the castle Ruler, referencing party names and day
-// count. The chronicler system prompt states the protocol rules and keywords
-// (set_flag / add_quest / boss_id); the full action-schema lines are NOT
-// duplicated here (the adapter composes them from the shared block); the
-// chronicler mode appends ChroniclerSchemaOverride AFTER the shared block to
-// correct the shared schema example's boolean set_flag value for call 1.
+// Pure, deterministic string composition: no IO and no catalog types.
+// The generator passes catalog lines in; the adapter appends the shared
+// action-schema block. The chronicler call caps at 512 tokens including
+// the think block, so the copy stays lean. The chronicler-mode schema
+// override is appended after the shared block to correct its boolean
+// set_flag example for call 1.
 
-/// <summary>
-/// The §13.8 Chronicler and Epilogue system prompts and the §6.2/§6.4
-/// context templates — pure, deterministic string builders (M6 T1.1).
-/// </summary>
+/// <summary>Chronicler and epilogue system prompts and context templates — pure, deterministic string builders.</summary>
 public static class ChroniclerPrompts
 {
-    // ==================================================================
-    // Tunables — ONE constants block (all copy lives here; §13.1 caps the
-    // chronicler call at 512 tokens including think, so keep it lean — R4).
-    // ==================================================================
-
-    /// <summary>
-    /// The §13.8 Chronicler persona ("arc author" + castle variant + boss
-    /// catalogs): writes the story-arc quests for the castle Ruler as the
-    /// chapters of one campaign book — a company of guild heroes answering
-    /// the Ruler's call, each chapter's action in its dungeon — and emits
-    /// exactly one JSON action array per call. States the D7/D8/D11/D15 rules
-    /// and the protocol keywords (<c>set_flag</c>, <c>add_quest</c>,
-    /// <c>boss_id</c>).
-    /// </summary>
+    /// <summary>Chronicler persona: writes story-arc quests for the castle Ruler and emits exactly one JSON action array per call.</summary>
     public const string ChroniclerSystemPrompt =
         """
         You are the Chronicler: you write the story-arc quests for the castle Ruler.
@@ -65,27 +29,16 @@ public static class ChroniclerPrompts
         - Reward gold lies within the passed reward band; reward items come from the passed item pool.
         """;
 
-    /// <summary>
-    /// The §13.8 Epilogue mode prompt: the Chronicler closes the story IN
-    /// CHARACTER as the castle Ruler, emitting exactly one
-    /// <c>display_dialog</c> that references the party names and day count
-    /// with bounded narration.
-    /// </summary>
+    /// <summary>Epilogue prompt: the Chronicler closes the story in character as the castle Ruler, emitting exactly one <c>display_dialog</c>.</summary>
     public const string EpilogueSystemPrompt =
         """
         You are the Chronicler closing the story in character as the castle Ruler.
         Emit EXACTLY ONE JSON action: display_dialog, narrating in the Ruler's voice.
         Reference the party members by name and the day count.
-        Narration is bounded to a few sentences.
+        Let the Ruler's voice decide how much to say: a brief Ruler stays brief and a verbose Ruler may wander at length — do not pad or truncate to hit a length target.
         """;
 
-    /// <summary>
-    /// Mode-specific correction appended AFTER the shared
-    /// <c>PromptTemplates.ActionSchemaBlock</c> in chronicler mode: the shared
-    /// block's example shows <c>set_flag</c> with a boolean value, so this
-    /// override restates call 1's quoted-string <c>castle_variant</c> pick and
-    /// the chronicler-specific quest rules as the last word.
-    /// </summary>
+    /// <summary>Appended after the shared action-schema block in chronicler mode: the shared example shows a boolean <c>set_flag</c> value, so this restates call 1's quoted-string <c>castle_variant</c> pick and chronicler quest rules.</summary>
     public const string ChroniclerSchemaOverride =
         """
         Chronicler overrides:
@@ -118,22 +71,7 @@ public static class ChroniclerPrompts
     private const string QuestTitlesHeader = "Story quests:";
     private const string LinePrefix = "  - ";
 
-    /// <summary>
-    /// Builds the §6.2 call-1 context: campaign name, optional premise (the
-    /// line is omitted when <paramref name="premise"/> is null/empty), the
-    /// castle-variant catalog lines, the allowed theme lines (including the
-    /// item pools), the quest's target level, the D7 reward band, the
-    /// game-chosen arc length (D5), the reserved <c>castle_variant</c>
-    /// string-value pick instruction (§6.2) and "write quest 1".
-    /// </summary>
-    /// <param name="campaignName">The campaign name.</param>
-    /// <param name="premise">The optional premise; null/empty omits the premise line.</param>
-    /// <param name="arcLength">The arc length in quests (chosen by the game, D5).</param>
-    /// <param name="castleCatalogLines">The castle-variant catalog lines (composed by the generator).</param>
-    /// <param name="themeLines">The allowed theme lines with item pools (composed by the generator).</param>
-    /// <param name="targetLevel">Quest 1's target level (from <c>LevelScaling.StoryLevel(0)</c>).</param>
-    /// <param name="rewardBand">The reward gold band / pool description for quest 1 (D7).</param>
-    /// <returns>The rendered call-1 context; deterministic for identical inputs.</returns>
+    /// <summary>Builds the call-1 context: campaign, optional premise (omitted when null/empty), castle-variant and theme lines, target level, reward band, arc length, and the reserved <c>castle_variant</c> pick instruction.</summary>
     public static string Call1Context(string campaignName, string? premise, int arcLength,
         IReadOnlyList<string> castleCatalogLines, IReadOnlyList<string> themeLines,
         int targetLevel, string rewardBand)
@@ -152,26 +90,7 @@ public static class ChroniclerPrompts
         return sb.ToString();
     }
 
-    /// <summary>
-    /// Builds the §6.2 calls 2..N-1 context (and the final variant when
-    /// <paramref name="bossPoolLines"/> is non-null): prior-quest summaries
-    /// chain the narrative (§6.1), the locked castle variant rides as context
-    /// (§7.1), the target level is <c>LevelScaling.StoryLevel(questIndex)</c>
-    /// (§6.3/§12.3), the theme lines list the allowed dungeon themes, the
-    /// optional boss pool lists the final quest's allowed <c>boss_id</c>s,
-    /// and <paramref name="rewardBand"/> is D7's band.
-    /// </summary>
-    /// <param name="campaignName">The campaign name.</param>
-    /// <param name="premise">The optional premise; null/empty omits the premise line.</param>
-    /// <param name="castleVariantLine">The locked castle-variant line.</param>
-    /// <param name="questIndex">The 0-based quest index (rendered as quest <c>questIndex + 1</c>).</param>
-    /// <param name="arcLength">The arc length in quests.</param>
-    /// <param name="priorQuestSummaries">Summaries of the quests written so far.</param>
-    /// <param name="targetLevel">The quest's target level (from <c>LevelScaling.StoryLevel(questIndex)</c>).</param>
-    /// <param name="themeLines">The allowed theme lines (composed by the generator).</param>
-    /// <param name="bossPoolLines">The boss pool lines — null except on the final call.</param>
-    /// <param name="rewardBand">The reward gold band / pool description (D7).</param>
-    /// <returns>The rendered quest context; deterministic for identical inputs.</returns>
+    /// <summary>Builds the context for calls 2..N (final variant when <paramref name="bossPoolLines"/> is non-null): prior-quest summaries, locked castle variant, target level, theme lines, optional boss pool, and reward band.</summary>
     public static string QuestContext(string campaignName, string? premise, string castleVariantLine,
         int questIndex, int arcLength, IReadOnlyList<string> priorQuestSummaries, int targetLevel,
         IReadOnlyList<string> themeLines, IReadOnlyList<string>? bossPoolLines, string rewardBand)
@@ -194,18 +113,7 @@ public static class ChroniclerPrompts
         return sb.ToString();
     }
 
-    /// <summary>
-    /// Builds the §6.4 epilogue context: campaign name, locked castle
-    /// variant, party names (required), day count (required), the defeated
-    /// final boss and the story quest titles.
-    /// </summary>
-    /// <param name="campaignName">The campaign name.</param>
-    /// <param name="castleVariantLine">The locked castle-variant line.</param>
-    /// <param name="partyNames">The party members' names (each referenced by the narration).</param>
-    /// <param name="day">The campaign day count.</param>
-    /// <param name="finalBossName">The defeated final boss's name.</param>
-    /// <param name="questTitles">The story quest titles, in arc order.</param>
-    /// <returns>The rendered epilogue context; deterministic for identical inputs.</returns>
+    /// <summary>Builds the epilogue context: campaign name, locked castle variant, party names, day count, defeated final boss, and story quest titles.</summary>
     public static string EpilogueContext(string campaignName, string castleVariantLine,
         IReadOnlyList<string> partyNames, int day, string finalBossName,
         IReadOnlyList<string> questTitles)

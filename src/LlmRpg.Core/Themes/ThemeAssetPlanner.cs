@@ -5,7 +5,6 @@ using LlmRpg.Core.Story;
 
 namespace LlmRpg.Core.Themes;
 
-/// <summary>One required asset slot in a theme pack.</summary>
 public record ThemeAssetSpec(
     string Kind,
     string Category,
@@ -19,21 +18,9 @@ public record ThemeAssetSpec(
     string? DerivedFrom = null,
     string? SurfaceRole = null);
 
-/// <summary>
-/// One reusable piece sliced from the 512×512 <c>ui/card_border.png</c> source.
-/// Coordinates are in the 512×512 source space; the slicer scales them if the
-/// generated border has different dimensions.
-/// </summary>
+/// <summary>Crop from the 512×512 <c>ui/card_border.png</c>; coordinates are in source space, scaled if the generated border differs.</summary>
 public record CardBorderPiece(string Path, string Role, int X, int Y, int Width, int Height);
 
-/// <summary>
-/// Derives the complete required-asset list of a theme pack from its data:
-/// UI border + derived pieces + class backdrops, dungeon tilesets + theme
-/// impassable-floor textures + decor/audio, monster/boss battle art,
-/// NPC/character/occupant portraits, castle packs, town backdrop/location
-/// art. Also converts the manifest-covered subset to an
-/// <see cref="AssetManifest"/> for validation/compatibility.
-/// </summary>
 public static class ThemeAssetPlanner
 {
     public const int DecorCount = 3;
@@ -46,7 +33,6 @@ public static class ThemeAssetPlanner
     public const string CardBorderSourcePath = "ui/card_border.png";
     public const int CardBorderSourceSize = 512;
 
-    /// <summary>The nine pieces derived deterministically from <see cref="CardBorderSourcePath"/>.</summary>
     public static IReadOnlyList<CardBorderPiece> CardBorderPieces { get; } =
     [
         new("ui/card_border/top_left.png", "corner_tl", 0, 0, 128, 128),
@@ -60,7 +46,6 @@ public static class ThemeAssetPlanner
         new("ui/card_border/top_flourish.png", "top_flourish", 176, 0, 160, 96),
     ];
 
-    /// <summary>Finds the crop definition for a derived border-piece path.</summary>
     public static bool TryGetCardBorderPiece(string path, out CardBorderPiece? piece)
     {
         foreach (CardBorderPiece candidate in CardBorderPieces)
@@ -76,7 +61,6 @@ public static class ThemeAssetPlanner
         return false;
     }
 
-    /// <summary>Enumerates every asset slot a pack needs, in deterministic order.</summary>
     public static IReadOnlyList<ThemeAssetSpec> Enumerate(ThemePack pack)
     {
         ArgumentNullException.ThrowIfNull(pack);
@@ -85,8 +69,7 @@ public static class ThemeAssetPlanner
         string negative = pack.ArtStyle.Negative.Trim();
 
         string artStyle = pack.ArtStyle.Description.Trim();
-        // The generic negative says "no frame." — that must not be appended to
-        // the border frame itself (it would fight the requested frame art).
+        // Strip "no frame" from the negative for the border itself.
         string negativeForBorder = System.Text.RegularExpressions.Regex.Replace(
             negative, @"\bno frame\b[.,]?", string.Empty,
             System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim().TrimEnd(',', ';', ' ');
@@ -94,13 +77,11 @@ public static class ThemeAssetPlanner
         string Prompt(string subject, string? negativeOverride = null, bool transparent = false)
         {
             string basePrompt = $"{prefix} {subject}. Art style: {artStyle} {(negativeOverride ?? negative)}".Trim();
-            // Official Qwen-Image-2.1 alpha-channel prompt format.
             return transparent
                 ? $"This is an RGBA image with transparency. {basePrompt} The image has alpha channel and the background is transparent."
                 : basePrompt;
         }
 
-        // ── UI (border + derived slices + class backdrops) ──
         list.Add(new("ui_card_border", "ui", CardBorderSourcePath, "png", ImageSize, ImageSize, true,
             $"{pack.Name} card border frame (ornate frame with transparent center)",
             Prompt(
@@ -126,18 +107,14 @@ public static class ThemeAssetPlanner
                     negativeForBackdrop)));
         }
 
-        // Title-screen backdrop (the TitleScene full-window art slot — the
-        // virtual-canvas 16:9 size; absent → the gradient placeholder, rule 9).
+        // Title backdrop: 16:9; absent falls back to the gradient placeholder.
         list.Add(new("ui_title_backdrop", "ui", "ui/title_backdrop.png", "png",
             BackdropWidth, BackdropHeight, false,
             $"{pack.Name} title screen backdrop",
             Prompt($"a grand wide title-screen key-art backdrop of the realm of {pack.Town.Name} ({pack.Town.Tagline}) — monumental fantasy architecture under a dramatic sky, heroic atmosphere, atmospheric environment art, no characters, no text")));
 
-        // ── Dungeon themes: individual surface textures, hazards, decor, audio ──
-        // Surface prompts are short, positive, material-only descriptions with a
-        // separate neutral surface style: Krea reads natural language literally,
-        // so scene nouns, lighting words and negation lists in the positive prompt
-        // produce rooms/torches/perspective instead of tileable materials.
+        // Surface prompts stay material-only: scene, lighting, and negation
+        // words make generators produce rooms instead of tileable materials.
         string surfaceStyle = string.IsNullOrWhiteSpace(pack.ArtStyle.SurfaceStyle)
             ? "Hand-painted fantasy game material texture, broad opaque brushwork, matte finish, even mid-tone values."
             : pack.ArtStyle.SurfaceStyle!.Trim();
@@ -194,9 +171,6 @@ public static class ThemeAssetPlanner
                 AddRole("door", textures.Doors);
             }
 
-            // Theme-level impassable-floor textures: one seamless top-down
-            // material per hazard the theme declares, using the same neutral
-            // surface style and material language as the tileset surfaces.
             TilesetDef firstTileset = tilesets[0];
             string hazardFloorMaterial = RoleMaterial(firstTileset, "floor");
             foreach ((TileCode hazard, string hazardPath) in DungeonTilesets.HazardTexturesOf(theme))
@@ -234,11 +208,9 @@ public static class ThemeAssetPlanner
                     Prompt($"{theme.Description} — a single dungeon decoration prop for {theme.DisplayName} (prop {d} of {DecorCount}), single object centered, no background scenery, no frame, no text", transparent: true)));
             }
 
-            // POI markers are rendered as 3D billboards inside the dungeon, so
-            // the alpha silhouette is essential: the prompt leads with the
-            // isolated-on-transparent anchor (verified qwen-image behaviour;
-            // scene words like "crypt" + torchlit base prefix otherwise pull
-            // in a full room backdrop).
+            // POI markers are 3D billboards, so the alpha silhouette matters;
+            // lead with the transparent-background anchor or scene words pull
+            // in a room backdrop.
             string poiPrompt =
                 $"Isolated game UI marker icon on a fully transparent background, alpha channel, single floating object centered, no background scenery, no environment, no room, no floor, no pedestal, no walls, no torches, no frame, no text, no watermark. " +
                 $"A glowing fantasy RPG point-of-interest marker emblem in the {theme.DisplayName} theme: a luminous diamond-shaped sign with a bright exclamation glyph, ornate metalwork, crisp clearly readable silhouette, clean composition. " +
@@ -254,7 +226,6 @@ public static class ThemeAssetPlanner
                 $"{theme.DisplayName} music loop", ""));
         }
 
-        // ── Bestiary monsters (unique art keys) ──
         var firstSpeciesByKey = new Dictionary<string, BestiaryEntry>(StringComparer.Ordinal);
         foreach (BestiaryEntry entry in pack.Bestiary)
         {
@@ -270,7 +241,6 @@ public static class ThemeAssetPlanner
                 Prompt($"a full-body battle sprite of a {speciesName} monster for an RPG encounter, no background scenery, no frame, no text", transparent: true)));
         }
 
-        // ── Bosses ──
         foreach (BossDef boss in pack.Bosses)
         {
             string path = $"bosses/{boss.ArtKey ?? boss.Id}.png";
@@ -280,7 +250,6 @@ public static class ThemeAssetPlanner
                 Prompt($"an imposing final boss battle sprite: {boss.Name}, {boss.Description ?? "dread dungeon overlord"}, ruling {themeName}, full-body, dramatic, no background scenery, no frame, no text", transparent: true)));
         }
 
-        // ── NPC portraits (alpha) ──
         foreach (NpcDef npc in pack.Npcs)
         {
             list.Add(new("portrait_npc", "portrait", PortraitCatalog.NpcPortraitKey(npc.Id), "png",
@@ -289,7 +258,6 @@ public static class ThemeAssetPlanner
                 Prompt($"character portrait bust of {npc.Name}, {npc.Role} of {pack.Town.Name} ({npc.Location}). {npc.Persona} Single character centered, no background scenery, no frame, no text", transparent: true)));
         }
 
-        // ── Character portraits (races × base classes, alpha) ──
         foreach (RaceDef race in pack.Races)
         {
             foreach (ClassDef baseClass in pack.Classes.Where(c => c.Tier == "base"))
@@ -301,7 +269,6 @@ public static class ThemeAssetPlanner
             }
         }
 
-        // ── Castles ──
         foreach (CastleVariant castle in pack.Castles.Where(c => c.HasArt))
         {
             string basePath = $"castles/{castle.Id}";
@@ -332,7 +299,6 @@ public static class ThemeAssetPlanner
                 Prompt($"a heraldic sigil emblem for {castle.DisplayName} ({castle.Tone}), centered crest on a dark background, no text")));
         }
 
-        // ── Town ──
         list.Add(new("town_backdrop", "town", "town/town_backdrop.png", "png",
             BackdropWidth, BackdropHeight, false,
             $"{pack.Town.Name} — {pack.Town.Tagline}",
@@ -348,11 +314,7 @@ public static class ThemeAssetPlanner
         return list;
     }
 
-    /// <summary>
-    /// Builds the manifest-covered subset of a pack's assets (the 14-kind
-    /// AssetManifest contract: themes/monsters/bosses/portraits/castles/town;
-    /// UI entries live outside the manifest).
-    /// </summary>
+    /// <summary>Manifest-covered subset (themes/monsters/bosses/portraits/castles/town); UI entries are excluded.</summary>
     public static AssetManifest ToManifest(ThemePack pack)
     {
         ArgumentNullException.ThrowIfNull(pack);

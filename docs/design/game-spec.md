@@ -113,7 +113,12 @@ dungeon dives; the hidden story arc drives toward the final boss.
 
 - **Title screen** offers: **Continue current campaign**, **Load old campaign** (list of
   archived/completed runs with day/level/progress), **New campaign**, and Settings
-  (inference backend, GPU device — existing `RaonRuntimeConfig` env vars surface here too).
+  (inference backend, GPU device, campaign model — existing `RaonRuntimeConfig` env vars
+  surface here too). The **Campaign model** row cycles through `.gguf` files directly in
+  `<save-root>/models` and persists the bare file name as `"model_file"` in
+  `<save-root>/settings.json`; campaign creation uses the selected file, falling back to
+  `gemma-4-E2B_q4_0-it.gguf` then `raon-1-nano-Q4_K_M.gguf` when missing. An explicit
+  `LLMRPG_MODEL` env var overrides the saved choice.
 - **New campaign** flow:
   1. Player names the campaign, confirms the random seed, picks the theme pack and picks
      the generation language (English, Japanese, Chinese Simplified, Spanish, French or
@@ -133,9 +138,12 @@ dungeon dives; the hidden story arc drives toward the final boss.
 
 ### 5.2 Save layout
 
-Data dir: `~/.local/share/llm-rpg/` (override `XDG_DATA_HOME`, per README).
+Data dir: `~/.local/share/llm-rpg/` (override `XDG_DATA_HOME`, per README; Windows uses
+`%LOCALAPPDATA%\llm-rpg` when `HOME`/`XDG_DATA_HOME` are unset, and `--root <dir>`
+overrides the root).
 
 ```
+settings.json                 # global settings (UI, language, inference overrides, model_file)
 campaigns/
   current                     # text file: active campaign id
   <campaign_id>/
@@ -146,6 +154,7 @@ campaigns/
     story/arc.json            # full generated arc (quests 2..N hidden until unlocked)
     dialog/<npc_id>.json      # rolling NPC history + per-(npc,quest) excerpts (§13.5)
     dungeons/<dungeon_id>.json # carved map files (§12.4) — unique per campaign
+models/                       # campaign-generation .gguf files (direct children only)
 ```
 
 Autosave on: inn rest, dungeon exit/defeat, quest state change, shop transaction,
@@ -539,8 +548,8 @@ both feed the same battle flow (§9):
   **canned lines** (last resort + per-turn failure fallback). Threading contract: never
   on the render thread (scaffold `Game1.cs` pattern).
 - Sampling baseline (M8 story/dialogue depth: game path temperature raised 0.2 → 0.4 →
-  **0.6**, owner-tuned for varied, topic-specific dialogue; the old 0.2 collapsed different
-  topic questions into near-identical answers): presence penalty 1.5, top-p 0.95,
+  0.6 → **0.7**, owner-tuned for varied, topic-specific dialogue; the old 0.2 collapsed
+  different topic questions into near-identical answers): presence penalty 1.5, top-p 0.95,
   min-p 0.05; seed derived per turn from campaign seed + turn index (reproducible story
   arcs use campaign seed + quest index).
 - **Thinking: ON always — a required feature of Raon-1 nano** (model card; KRAFTON

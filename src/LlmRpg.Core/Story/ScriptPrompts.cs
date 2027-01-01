@@ -8,20 +8,22 @@ namespace LlmRpg.Core.Story;
 /// <summary>Prompt builders for the multi-phase campaign script generation.</summary>
 public static class ScriptPrompts
 {
-    /// <summary>
-    /// Prepends the selected language instruction to a phase context so every
-    /// generation call writes player-facing prose in that language while the
-    /// JSON contract and ids stay English.
-    /// </summary>
+    /// <summary>Prepends the language instruction so player-facing prose uses it while JSON contract and ids stay English.</summary>
     public static string WithLanguageDirective(string context, string? languageId) =>
         CampaignLanguages.PromptInstruction(languageId) + "\n" + context;
 
     public const string OutlineSystem =
         """
         You are the Chronicler writing the plot outline for a fantasy RPG campaign.
-        Return ONLY a JSON object, no markdown. Shape:
-        {"outline":"2-4 paragraph plot overview","chapters":[{"title":"short chapter title","summary":"2-3 sentence chapter summary"}]}
-        Write exactly the requested number of chapters. Each chapter must advance one coherent main-story step with a clear objective and escalating stakes. Use the theme pack's world and tone.
+        This is a town-hub dungeon-crawl RPG: the player creates a party, explores a town hub, talks to NPCs and to the castle Ruler, takes story quests, descends Labyrinth dungeons, fights monsters and bosses, returns to town, and escalates toward a final boss and campaign completion. The party is player-created later, so no party or hero names exist yet — do not invent party names; write about the party generically.
+
+        A story quest is a main-arc quest: exactly one per chapter, given by the castle Ruler (npc id castle_ruler), centred on a single dungeon descent with a clear objective, followed by a return and turn-in to the Ruler that advances the campaign state machine and unlocks the next chapter. Story quests are pre-seeded when the campaign is generated — the first is already active and each next one unlocks on its predecessor's turn-in — so do not write the outline as if a conversation grants a quest or the player accepts it. Side quests are separate, optional quests given by other NPCs; they are flavour and reward, not the main arc, and no chapter may depend on one.
+
+        Return ONLY a JSON object, no markdown, no commentary. Exact shape:
+        {"outline":"plot overview","chapters":[{"title":"chapter title","summary":"chapter summary"}]}
+        Field meanings: "outline" is the overall plot overview for the whole campaign; "chapters" is an array with one entry per story quest, in campaign order. Each chapter entry has "title" (a chapter title) and "summary" (the chapter's objective, what the party finds or does in its dungeon, and what changes when it is turned in).
+
+        Chapter rules: write exactly the requested number of chapters — no more, no fewer. Each chapter must advance one coherent main-story step with a clear objective and escalating stakes, building on the previous chapter. The opening chapter introduces what has just happened and sends an unknown party into its first dungeon; middle chapters follow the trail and deepen the peril; the final chapter must be a final-boss confrontation that resolves the campaign and leads to campaign completion. Use only the listed theme pack's world, tone, NPCs and dungeon themes, and keep the Ruler's identity generic and flexible — the castle variant is picked later, so do not lock the outline into one specific ruler type (king, witch, fairy queen, or any other).
         """;
 
     public const string PersonalitySystem =
@@ -51,7 +53,7 @@ public static class ScriptPrompts
     public const string StateNpcDialogueSystem =
         """
         You are role-playing one character in a fantasy RPG campaign. Write only that character's dialogue for the current campaign state.
-        Write 1 to 3 substantial paragraphs of plain prose in the character's own voice and personality, separated by blank lines. Do not return a JSON object around the prose and do not wrap the prose in code fences. No choices or player lines.
+        Speak naturally in plain prose in the character's own voice and personality. Let the character's persona and voice decide how much to say and how: a brief or terse character stays brief, a verbose character may wander at length — do not pad or truncate to hit a length target. Do not return a JSON object around the prose and do not wrap the prose in code fences. No choices or player lines.
         If the dialogue should change the game state, append one fenced markdown code block after the prose containing valid JSON system events — a single event object or an array of objects:
         ```json
         [{"type":"set_flag","flag":"flag_name","value":true}]
@@ -70,7 +72,7 @@ public static class ScriptPrompts
     public const string SideQuestStateDialogueSystem =
         """
         You are role-playing one character in a fantasy RPG campaign. Write only the listed speaker's dialogue for the current side-quest state.
-        Write 1 to 3 substantial paragraphs of plain prose in the speaker's own voice and personality, separated by blank lines. Do not return a JSON object around the prose and do not wrap the prose in code fences. No choices or player lines.
+        Speak naturally in plain prose in the speaker's own voice and personality. Let the speaker's persona and voice decide how much to say and how: a brief or terse speaker stays brief, a verbose speaker may wander at length — do not pad or truncate to hit a length target. Do not return a JSON object around the prose and do not wrap the prose in code fences. No choices or player lines.
         If the dialogue should change the game state, append one fenced markdown code block after the prose containing valid JSON system events — a single event object or an array of objects:
         ```json
         [{"type":"set_flag","flag":"flag_name","value":true}]
@@ -81,7 +83,7 @@ public static class ScriptPrompts
     public const string SideQuestPoiDialogueSystem =
         """
         You are the narrator of a fantasy RPG dungeon. Write only the scene the party experiences when stepping on this point of interest.
-        Write 1 to 4 paragraphs of plain prose describing what the party sees, hears and experiences, separated by blank lines. Do not return a JSON object around the prose and do not wrap the prose in code fences. If an encounter is listed, end with the threat revealing itself. No choices or player lines.
+        Write plain prose describing what the party sees, hears and experiences, separated by blank lines where a new paragraph begins. Let the narration be as brief or detailed as the scene warrants — do not pad or truncate to hit a length target. Do not return a JSON object around the prose and do not wrap the prose in code fences. If an encounter is listed, end with the threat revealing itself. No choices or player lines.
         If the scene should change the game state, append one fenced markdown code block after the prose containing valid JSON system events — a single event object or an array of objects:
         ```json
         [{"type":"set_flag","flag":"flag_name","value":true}]
@@ -92,7 +94,7 @@ public static class ScriptPrompts
     public const string EpilogueSystem =
         """
         You are the Chronicler closing the campaign.
-        Write the epilogue as 2 to 4 paragraphs of plain prose separated by blank lines, in the Ruler's voice, referencing the party members by name and the final boss. Use the literal token {day} where the day count should appear. No choices. Return only prose: do not return a JSON object and do not wrap the prose in code fences.
+        Write the epilogue as plain prose in the Ruler's voice, referencing the party members by name and the final boss. Let the epilogue take its natural length in the Ruler's voice — do not pad or truncate to hit a length target. Use the literal token {day} where the day count should appear. No choices. Return only prose: do not return a JSON object and do not wrap the prose in code fences.
         """;
 
     public static string OutlineContext(string name, long seed, int arcLength, ThemePack pack)
@@ -100,15 +102,97 @@ public static class ScriptPrompts
         var sb = new StringBuilder();
         sb.AppendLine($"Campaign: {name}");
         sb.AppendLine($"Seed: {seed}");
+        sb.AppendLine($"Theme pack: {pack.Id} ({pack.Name})");
         sb.AppendLine($"World: {pack.Town.Name} — {pack.Town.Tagline}");
+        if (pack.Town.Locations.Count > 0)
+        {
+            sb.AppendLine("Town locations: " + string.Join(", ",
+                pack.Town.Locations.Select(l => $"{l.Label} ({l.Role})")));
+        }
+
         sb.AppendLine($"Story frame: {pack.Story.CampaignTheme}");
         sb.AppendLine($"Chapters required: {arcLength}");
         sb.AppendLine($"Tone: {pack.Description}");
-        sb.AppendLine("Themes: " + string.Join(", ", pack.DungeonThemes.Select(t => $"{t.Id} ({t.DisplayName})")));
+        sb.AppendLine("Party: not yet created — the player creates the party after this outline is written, so no party or hero names exist yet; do not invent party names.");
+        sb.AppendLine("Chapter guidance:");
+        sb.AppendLine($"- Opening: {pack.Story.ChapterGuidance.Opening}");
+        sb.AppendLine($"- Middle: {pack.Story.ChapterGuidance.Middle}");
+        sb.AppendLine($"- Final: {pack.Story.ChapterGuidance.Final}");
+        sb.AppendLine("Castle variants (possibilities only — one is picked by seed after this outline is written, so keep the castle Ruler's identity generic and flexible and do not lock in a specific ruler type):");
+        foreach (CastleVariant castle in pack.Castles)
+        {
+            sb.AppendLine($"- {castle.Id} ({castle.DisplayName}): tone: {castle.Tone}");
+        }
+
+        sb.AppendLine("Dungeon themes:");
+        foreach (ThemeDef theme in pack.DungeonThemes)
+        {
+            var parts = new List<string> { $"{theme.Id} ({theme.DisplayName})" };
+            if (!string.IsNullOrWhiteSpace(theme.Family))
+            {
+                parts.Add($"family: {theme.Family}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(theme.ElementalHook))
+            {
+                parts.Add($"elemental_hook: {theme.ElementalHook}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(theme.StoryRole))
+            {
+                parts.Add($"story_role: {theme.StoryRole}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(theme.Description))
+            {
+                parts.Add($"description: {theme.Description}");
+            }
+
+            if (theme.NameFragments.Count > 0)
+            {
+                parts.Add($"example names: {string.Join(", ", theme.NameFragments)}");
+            }
+
+            if (theme.Bands.Count > 0)
+            {
+                parts.Add($"level bands: {string.Join(", ", theme.Bands.Select(b => b.LevelBandIndex))} " +
+                    $"({theme.Bands.Count} bands, {theme.Bands.Sum(b => b.Parties.Count)} monster parties)");
+            }
+
+            string[] bosses = pack.Bosses.Where(b => b.ThemeId == theme.Id).Select(b => b.Name).ToArray();
+            if (bosses.Length > 0)
+            {
+                parts.Add($"bosses: {string.Join(", ", bosses)}");
+            }
+
+            sb.AppendLine("- " + string.Join("; ", parts));
+        }
+
         sb.AppendLine("NPCs:");
         foreach (NpcDef npc in pack.Npcs)
         {
-            sb.AppendLine($"- {npc.Id}: {npc.Name}, {npc.Role} at {npc.Location}");
+            var parts = new List<string> { $"{npc.Id}: {npc.Name}, {npc.Role} at {npc.Location}" };
+            if (!string.IsNullOrWhiteSpace(npc.ToneHint))
+            {
+                parts.Add($"tone: {npc.ToneHint}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(npc.Persona))
+            {
+                parts.Add($"persona: {npc.Persona}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(npc.ThinkingFlavor))
+            {
+                parts.Add($"thinking_flavor: {npc.ThinkingFlavor}");
+            }
+
+            if (npc.CannedLines.Count > 0)
+            {
+                parts.Add($"canned lines: {string.Join(" / ", npc.CannedLines)}");
+            }
+
+            sb.AppendLine("- " + string.Join("; ", parts));
         }
 
         return sb.ToString();
@@ -269,10 +353,13 @@ public static class ScriptPrompts
         IReadOnlyList<ScriptState> mainStates,
         HashSet<string> usedFlags,
         int sideIndex,
+        Quest ownerQuest,
+        string ownerStateId,
         ThemePack pack)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"Side quest number {sideIndex + 1}.");
+        sb.AppendLine($"This side quest belongs to story quest '{ownerQuest.Id}' ({ownerQuest.Title}); its \"available_from_state\" must be \"{ownerStateId}\".");
         sb.AppendLine("Plot outline:");
         sb.AppendLine(outline);
         sb.AppendLine("Main states: " + string.Join(", ", mainStates.Select(s => $"{s.Id} ({s.Title})")));

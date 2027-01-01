@@ -7,47 +7,35 @@ using System.Text.Json;
 namespace LlmRpg.Inference;
 
 /// <summary>
-/// Sidecar backend: spawns the KRAFTON llama.cpp fork's <c>llama-server</c>
-/// on a loopback port and talks OpenAI-compatible chat-completions over HTTP
-/// (SSE streaming). Zero library patches — the server renders Raon's real
-/// jinja template (<c>use_jinja</c> defaults to true) and already splits
-/// <c>reasoning_content</c> (thinking) from <c>content</c>. Stateless: the
-/// engine's rolling history is re-sent with every request.
+/// Sidecar backend: spawns <c>llama-server</c> on a loopback port and talks
+/// OpenAI-compatible chat-completions over HTTP (SSE streaming). The server
+/// renders Raon's jinja template and splits <c>reasoning_content</c> from
+/// <c>content</c>. Stateless: rolling history is re-sent with every request.
+/// Sampling is server-wide launch flags; per-request bodies stay minimal.
 /// </summary>
 /// <remarks>
 /// The HTTP port opens before the model finishes loading (requests during
-/// load get 503), so <see cref="InitializeAsync"/> polls <c>/health</c> for
-/// 200 (session1.md §10.5). Sampling is applied as server-wide launch flags
-/// (the proven bench configuration); per-request bodies stay minimal.
+/// load get 503), so <see cref="InitializeAsync"/> polls <c>/health</c> for 200.
 /// </remarks>
 public sealed class SidecarRaonBackend : IRaonBackend
 {
-    // ==================================================================
-    // T2.9 tunables — ONE constants block (the §20 reasoning-budget
-    // wiring + the sidecar transport-retry).
-    // ==================================================================
-
-    /// <summary>The built-in <c>--reasoning-budget-message</c> — injected
-    /// before the end-of-thinking tag when the reasoning budget runs out,
-    /// so the model cleanly closes think → emits the answer instead of
-    /// stalling mid-reasoning (§20's no-text burns). ONE shared constant
-    /// (M8 D-M8-1): the grammar's budget slot
-    /// (<see cref="ActionGrammar.ThinkBudgetMessage"/>) carries the identical
-    /// text on the in-process path. Deliberately NOT a harness CLI arg —
-    /// the arg surface stays minimal.</summary>
+    /// <summary>
+    /// <c>--reasoning-budget-message</c>, injected before the
+    /// end-of-thinking tag when the budget runs out so the model closes
+    /// think → emits the answer instead of stalling. Shared with the
+    /// grammar's budget slot (<see cref="ActionGrammar.ThinkBudgetMessage"/>).
+    /// </summary>
     private const string ReasoningBudgetMessage = ActionGrammar.ThinkBudgetMessage;
 
-    /// <summary>Transport-retry budget for a transient send-phase
-    /// <see cref="HttpRequestException"/> (the sidecar's stale pooled
-    /// connection — .NET does not auto-retry a non-idempotent POST). The
-    /// failed request never reached the server (no task log), so a retry on
-    /// a fresh connection is safe — no double-processing. 0 disables the
-    /// retry (a single attempt).</summary>
+    /// <summary>
+    /// Transport-retry budget for a transient send-phase
+    /// <see cref="HttpRequestException"/> from a stale pooled connection
+    /// (.NET does not auto-retry a non-idempotent POST). The failed request
+    /// never reached the server, so retrying on a fresh connection is safe.
+    /// </summary>
     private const int MaxTransportRetries = 2;
 
-    /// <summary>Delay between transport-retry attempts (ms) — a fresh
-    /// connection usually succeeds immediately; the delay only avoids a
-    /// tight retry loop if the server is briefly busy.</summary>
+    /// <summary>Delay between transport retries (ms); only avoids a tight loop.</summary>
     private const int TransportRetryDelayMs = 100;
 
     private RaonOptions _options = new();
@@ -103,8 +91,7 @@ public sealed class SidecarRaonBackend : IRaonBackend
             startInfo.ArgumentList.Add(options.Threads.ToString(CultureInfo.InvariantCulture));
         }
 
-        // The game issues one generation request at a time; one server slot
-        // avoids multi-slot KV/state overhead and hybrid-model slot bugs.
+        // One generation at a time; one slot avoids multi-slot KV overhead.
         startInfo.ArgumentList.Add("-np");
         startInfo.ArgumentList.Add("1");
         startInfo.ArgumentList.Add("-ngl");
@@ -114,42 +101,29 @@ public sealed class SidecarRaonBackend : IRaonBackend
             startInfo.ArgumentList.Add("--device");
             startInfo.ArgumentList.Add(options.VulkanDeviceName!);
         }
-        // Proven sampling config (session1.md §10.4): server-wide defaults so
-        // every request gets them without per-request overrides.
+        // Server-wide sampling defaults so every request gets them.
         startInfo.ArgumentList.Add("--temp");
         startInfo.ArgumentList.Add(options.Temperature.ToString(CultureInfo.InvariantCulture));
         startInfo.ArgumentList.Add("--presence-penalty");
         startInfo.ArgumentList.Add(options.PresencePenalty.ToString(CultureInfo.InvariantCulture));
         startInfo.ArgumentList.Add("--seed");
         startInfo.ArgumentList.Add(options.Seed.ToString(CultureInfo.InvariantCulture));
-        // Constrained decoding (D2): the fork's llama-server accepts --grammar
-        // (verified via --help); the server is game-dedicated, so one global
-        // grammar is fine. Null = unconstrained (spike prose behavior).
+        // The server is game-dedicated, so one global --grammar is fine.
         if (options.Grammar is { } grammar)
         {
             startInfo.ArgumentList.Add("--grammar");
             startInfo.ArgumentList.Add(grammar.Gbnf);
         }
-        // Reasoning budget (T2.9/§20): §13.1 pins thinking ON, so this
-        // caps the think block (a budget, NOT a disable) — the per-request
-        // cap (D12) still includes reasoning + answer. Null = server
-        // default (unrestricted) → byte-identical launch args.
-        //
-        // Only when NO grammar is configured: the server's budget forcing
-        // injects the special </think> token, which the grammar sampler
-        // rejects (special tokens have an empty piece and are not EOG) —
-        // every logit goes -inf, an arbitrary token is sampled and the
-        // grammar stack collapses. With a grammar set, the grammar's own
-        // think-budget chain (ActionGrammar.ThinkBudgetChars) is the cap
-        // and closes thinking with normal text tokens instead.
+        // Reasoning budget: caps the think block (thinking stays on).
+        // Only with NO grammar: the server's budget forcing injects the
+        // special </think> token, which the grammar sampler rejects
+        // (empty piece, not EOG) — every logit goes -inf and the grammar
+        // stack collapses. With a grammar, its own think-budget chain caps.
         if (options.Grammar is null
             && options.ReasoningBudget is int reasoningBudget && reasoningBudget >= 0)
         {
             startInfo.ArgumentList.Add("--reasoning-budget");
             startInfo.ArgumentList.Add(reasoningBudget.ToString(CultureInfo.InvariantCulture));
-            // Built-in transition message: when the budget runs out the
-            // server injects it before the end-of-thinking tag so the
-            // model cleanly closes think → emits the answer.
             startInfo.ArgumentList.Add("--reasoning-budget-message");
             startInfo.ArgumentList.Add(ReasoningBudgetMessage);
         }
@@ -240,14 +214,12 @@ public sealed class SidecarRaonBackend : IRaonBackend
         {
             ["messages"] = messages,
             ["stream"] = true,
-            // Per-request cap override (D3); the cap includes the think block.
-            ["max_tokens"] = turn?.MaxTokens ?? _options.MaxTokens,
+            ["max_tokens"] = turn?.MaxTokens ?? _options.MaxTokens, // includes the think block
         };
         if (turn?.Seed is { } seed)
         {
-            // Per-request seed override (D3 — the repair path bumps it +1).
-            // Shipped regardless of whether the fork's server honors it;
-            // the repair prompt reshapes the generation either way.
+            // Repair path bumps the seed +1; shipped even if the server
+            // ignores it — the repair prompt reshapes generation either way.
             payload["seed"] = seed;
         }
 
@@ -290,11 +262,10 @@ public sealed class SidecarRaonBackend : IRaonBackend
             throw new InvalidOperationException("Sidecar backend is not initialized.");
         }
 
-        // Transport-retry (T2.9 follow-up): a transient send-phase
-        // HttpRequestException (the sidecar's stale pooled connection —
-        // .NET does not auto-retry a non-idempotent POST) is retried on a
-        // fresh connection inside the helper; an HTTP error status is NOT
-        // retried here.
+        // Transport-retry: a transient send-phase HttpRequestException
+        // (the sidecar's stale pooled connection — .NET does not auto-retry
+        // a non-idempotent POST) is retried on a fresh connection inside
+        // the helper; an HTTP error status is NOT retried here.
         using var response = await SendWithTransportRetryAsync(json, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -318,15 +289,12 @@ public sealed class SidecarRaonBackend : IRaonBackend
         ex is IOException || ex is HttpRequestException { StatusCode: null };
 
     /// <summary>
-    /// Sends the chat-completions request, retrying a TRANSIENT send-phase
-    /// <see cref="HttpRequestException"/> on a fresh pooled connection. The
-    /// sidecar's stale-connection reuse (.NET does not auto-retry a
-    /// non-idempotent POST) surfaces as this exception BEFORE any response —
-    /// the failed request never reached the server (no task log), so the
-    /// retry is safe (no double-processing). An HTTP error STATUS is not
-    /// retried here (the caller handles it); only the send itself is. A fresh
-    /// <see cref="HttpRequestMessage"/> is built per attempt (one cannot be
-    /// re-sent after <c>SendAsync</c> consumed it).
+    /// Sends the request, retrying a transient send-phase
+    /// <see cref="HttpRequestException"/> (stale pooled connection) on a
+    /// fresh connection. The request never reached the server, so retrying
+    /// is safe; HTTP error statuses are not retried. A fresh
+    /// <see cref="HttpRequestMessage"/> is built per attempt (consumed ones
+    /// cannot be re-sent).
     /// </summary>
     private async Task<HttpResponseMessage> SendWithTransportRetryAsync(
         string json, CancellationToken cancellationToken)
@@ -367,11 +335,9 @@ public sealed class SidecarRaonBackend : IRaonBackend
     }
 
     /// <summary>
-    /// Restarts a crashed/exited sidecar process, dropping to CPU (gpuLayers=0)
-    /// when the previous launch had GPU layers enabled. A server with
-    /// high GPU offload on a VRAM-starved machine can segfault during prompt
-    /// processing; restarting on CPU lets the request (or generator retry)
-    /// recover.
+    /// Restarts a crashed sidecar, dropping to CPU (gpuLayers=0) if GPU
+    /// layers were enabled — high offload on a VRAM-starved machine can
+    /// segfault during prompt processing.
     /// </summary>
     private async Task RestartServerAsync(CancellationToken cancellationToken)
     {
@@ -448,7 +414,7 @@ public sealed class SidecarRaonBackend : IRaonBackend
                     _options.Log?.Invoke($"[sidecar] llama-server healthy on port {_options.SidecarPort}.");
                     return;
                 }
-                // 503 while the model loads — keep polling (session1.md §10.5).
+                // 503 while the model loads — keep polling.
             }
             catch (HttpRequestException)
             {
@@ -568,7 +534,6 @@ public sealed class SidecarRaonBackend : IRaonBackend
 
         public void Dispose()
         {
-            // Stateless backend — nothing to free.
         }
     }
 }

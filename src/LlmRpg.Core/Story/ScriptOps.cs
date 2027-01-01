@@ -22,12 +22,7 @@ public sealed record ScriptOutcome(
     bool Changed,
     bool CampaignCompleted);
 
-/// <summary>
-/// Pure runtime operations over a pre-generated <see cref="CampaignScript"/>:
-/// dialogue selection by the explicit current states + flag conditions,
-/// automatic state transitions, automatic side-quest offer/completion and
-/// reward grants. No IO, no RNG, no model.
-/// </summary>
+/// <summary>Pure runtime operations over a pre-generated <see cref="CampaignScript"/>: dialogue selection, state transitions, side-quest offer/completion, and reward grants. No IO, no RNG, no model.</summary>
 public static class ScriptOps
 {
     private const int MaxTransitionSteps = 128;
@@ -105,7 +100,6 @@ public static class ScriptOps
             mainIndex = script.States.ToList().FindIndex(s => s.Id == main.Id);
         }
 
-        // Side quests override the main-state line for their speaker.
         foreach (SideQuestScript side in script.SideQuests)
         {
             QuestEntry? entry = world.Quests.FirstOrDefault(q => q.Id == side.Id);
@@ -205,8 +199,6 @@ public static class ScriptOps
                 QuestEntry entry = entries[idx];
                 if (selection.StartsSideQuest && entry.Status == "hidden")
                 {
-                    // Start the quest and move from the offer state to the
-                    // first active state (the state after InitialState).
                     int initialIndex = side.States.ToList().FindIndex(s => s.Id == side.InitialState);
                     SideQuestState? next = initialIndex >= 0 && initialIndex + 1 < side.States.Count
                         ? side.States[initialIndex + 1]
@@ -220,11 +212,7 @@ public static class ScriptOps
                         State = next?.Id ?? side.InitialState,
                         Dungeon = dungeonId ?? "",
                     };
-                    // Option-C unlock: the started quest's first stage
-                    // references its dungeon — flip the carved "locked" index
-                    // entry to "accessible". The Quests update composes at
-                    // the exits below (`world with { Quests = entries }`
-                    // preserves this Dungeons flip).
+                    // Unlock the first stage's dungeon; composes with the Quests update below.
                     world = UnlockDungeon(world, dungeonId);
                     changed = true;
                 }
@@ -236,25 +224,13 @@ public static class ScriptOps
                     {
                         string? nextDungeon = ResolveDungeonId(side, nextState.DungeonRef) ?? entry.Dungeon;
                         entries[idx] = entry with { State = nextState.Id, Dungeon = nextDungeon ?? "" };
-                        // Option-C unlock: the next stage references its
-                        // dungeon — flip the index entry (never re-locks:
-                        // prior stages stay re-enterable, §12.5 resume
-                        // spirit). Composes with the Quests updates at the
-                        // exits below.
                         world = UnlockDungeon(world, nextDungeon);
                         changed = true;
                     }
                 }
                 if (entry.Status != "completed" && selection.CompletesSideQuest && !selection.StartsSideQuest)
                 {
-                    // No dungeon flip here: completion sets no new dungeon
-                    // reference — the final stage's dungeon was already
-                    // unlocked when it was reached (the start/advance flips
-                    // above). A quest that completes without ANY state ever
-                    // referencing a dungeon keeps its dungeons locked (the
-                    // generator's repair guarantees an objective state bound
-                    // to a dungeon, so this is unreachable for generated
-                    // scripts — see UnlockDungeon).
+                    // No unlock here: completion adds no dungeon reference (already unlocked on reaching the stage).
                     var inv = InventoryOps.ApplyRewards(
                         inventory, side.Reward?.Gold ?? 0, 0, side.Reward?.Items ?? []);
                     entries[idx] = entries[idx] with { Status = "completed", Visible = true };
@@ -312,7 +288,6 @@ public static class ScriptOps
         {
             bool stepped = false;
 
-            // Main story state machine.
             ScriptState? main = CurrentMainState(script, world);
             if (main is not null)
             {
@@ -337,7 +312,6 @@ public static class ScriptOps
                 }
             }
 
-            // Side quest state machines (active quests).
             var entries = world.Quests.ToList();
             foreach (SideQuestScript side in script.SideQuests)
             {
@@ -376,10 +350,6 @@ public static class ScriptOps
                 string? nextDungeon = ResolveDungeonId(side, next.DungeonRef) ?? entry.Dungeon;
                 entries[idx] = entry with { State = next.Id, Dungeon = nextDungeon ?? "" };
                 world = world with { Quests = entries };
-                // Option-C unlock: the reached stage's dungeon flips from the
-                // carved "locked" to "accessible" — composed with the Quests
-                // update above so both land on the returned world (never
-                // re-locks: prior stages stay re-enterable).
                 world = UnlockDungeon(world, nextDungeon);
                 changed = true;
                 stepped = true;
@@ -435,21 +405,8 @@ public static class ScriptOps
     }
 
     /// <summary>
-    /// Flips a dungeon index entry to <c>"accessible"</c> (the Option-C
-    /// unlock: side-quest dungeons are carved with the index status
-    /// <c>"locked"</c> and unlock when the quest's state machine reaches the
-    /// stage that references them — <see cref="CampaignFactory"/> seeds the
-    /// quest entry with an empty <c>Dungeon</c> reference, so the lock cannot
-    /// ride the quest entries). No-op for null/unknown/already-accessible
-    /// ids. NEVER re-locks (prior stages stay re-enterable — the §12.5
-    /// resume spirit). Known edge: a side quest that completes without any
-    /// state ever referencing a dungeon keeps its dungeons locked — the
-    /// generator's repair guarantees an objective state bound to a dungeon,
-    /// so this is unreachable for generated scripts.
+    /// Flips a dungeon index entry to <c>"accessible"</c> when a state machine reaches the stage referencing it (seeded entries have no dungeon reference, so the lock rides the index). No-op for null/unknown/already-accessible ids; never re-locks.
     /// </summary>
-    /// <param name="world">The campaign world state (the dungeon index).</param>
-    /// <param name="dungeonId">The dungeon id the state machine just reached; null/empty → no-op.</param>
-    /// <returns>The world with the entry flipped, or <paramref name="world"/> unchanged.</returns>
     private static WorldState UnlockDungeon(WorldState world, string? dungeonId)
     {
         if (string.IsNullOrEmpty(dungeonId))

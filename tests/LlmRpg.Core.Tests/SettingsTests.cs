@@ -16,6 +16,10 @@ public static class SettingsTests
         SaveLoadRoundTrip();
         InvalidValuesNormalizeToDefaults();
         MalformedFileFallsBackToDefaults();
+        ModelFileRoundTripAndNormalization();
+        GpuDeviceRoundTripAndNormalization();
+        InferenceTypeRoundTripAndFallback();
+        ModelCatalogListsAndResolves();
     }
 
     private static void DefaultsAndOfferedResolutions()
@@ -109,6 +113,218 @@ public static class SettingsTests
             GameSettings missing = missingRepo.Load();
             Checks.Equal(1920, missing.ResolutionWidth, "missing file -> default width");
             Checks.Equal(CampaignLanguages.English, missing.Language, "missing file -> English");
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    private static void ModelFileRoundTripAndNormalization()
+    {
+        string root = TempRoot();
+        try
+        {
+            var repo = new SettingsRepository(root);
+            repo.Save(new GameSettings
+            {
+                ModelFile = "raon-1-nano-Q4_K_M.gguf",
+            });
+            Checks.Equal("raon-1-nano-Q4_K_M.gguf", repo.Load().ModelFile, "saved model file round-trips");
+
+            repo.Save(new GameSettings { ModelFile = "../evil.gguf" });
+            Checks.True(repo.Load().ModelFile is null, "path traversal model file normalized to null");
+
+            repo.Save(new GameSettings { ModelFile = "not-a-model.bin" });
+            Checks.True(repo.Load().ModelFile is null, "non-gguf model file normalized to null");
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    private static void GpuDeviceRoundTripAndNormalization()
+    {
+        Checks.Equal(99, GameSettings.Default.GpuLayers, "default GPU layers is all layers");
+        Checks.True(GameSettings.Default.VulkanDevice is null, "default Vulkan device is auto");
+
+        string root = TempRoot();
+        try
+        {
+            var repo = new SettingsRepository(root);
+            repo.Save(new GameSettings { GpuLayers = 99, VulkanDevice = "Vulkan1" });
+            GameSettings loaded = repo.Load();
+            Checks.Equal(99, loaded.GpuLayers, "saved GPU layers round-trip");
+            Checks.Equal("Vulkan1", loaded.VulkanDevice, "saved Vulkan device round-trips");
+
+            // Case-insensitive prefix + leading zeros canonicalize.
+            repo.Save(new GameSettings { GpuLayers = 99, VulkanDevice = " vulkan03 " });
+            Checks.Equal("Vulkan3", repo.Load().VulkanDevice, "device id canonicalizes");
+
+            // CPU-only inference drops the device pin.
+            repo.Save(new GameSettings { GpuLayers = 0, VulkanDevice = "Vulkan1" });
+            loaded = repo.Load();
+            Checks.Equal(0, loaded.GpuLayers, "CPU-only layers round-trip");
+            Checks.True(loaded.VulkanDevice is null, "CPU-only clears the device pin");
+
+            // Unknown layer counts and malformed device ids fall back.
+            repo.Save(new GameSettings { GpuLayers = 42, VulkanDevice = "Vulkan1" });
+            Checks.Equal(99, repo.Load().GpuLayers, "unknown GPU layers fall back to all layers");
+            repo.Save(new GameSettings { GpuLayers = 99, VulkanDevice = "RTX 4090" });
+            Checks.True(repo.Load().VulkanDevice is null, "friendly name is not a device id");
+            repo.Save(new GameSettings { GpuLayers = 99, VulkanDevice = "Vulkan" });
+            Checks.True(repo.Load().VulkanDevice is null, "device without an index is invalid");
+            repo.Save(new GameSettings { GpuLayers = 99, VulkanDevice = "Vulkan-1" });
+            Checks.True(repo.Load().VulkanDevice is null, "negative device index is invalid");
+
+            Checks.Equal("Vulkan0", VulkanDeviceDiscovery.DeviceIdForIndex(0), "device id for index 0");
+            Checks.Equal("Vulkan2", VulkanDeviceDiscovery.DeviceIdForIndex(2), "device id for index 2");
+            // Enumeration must never throw (empty when no Vulkan loader).
+            IReadOnlyList<VulkanDeviceInfo> devices = VulkanDeviceDiscovery.Enumerate();
+            Checks.True(devices.Count >= 0, "Vulkan enumeration returns a list");
+            foreach (VulkanDeviceInfo device in devices)
+            {
+                Checks.True(
+                    GameSettings.NormalizeVulkanDevice(device.Id) == device.Id,
+                    $"enumerated id {device.Id} is canonical");
+                Checks.True(!string.IsNullOrWhiteSpace(device.Name), "enumerated device has a name");
+            }
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    private static void InferenceTypeRoundTripAndFallback()
+    {
+        // Default (absent key) is Vulkan.
+        Checks.Equal(InferenceType.Vulkan, GameSettings.Default.InferenceType, "default inference type is Vulkan");
+        Checks.Equal(InferenceType.Vulkan, GameSettings.Default.Normalize().InferenceType, "normalized default inference type is Vulkan");
+        Checks.Equal(
+            "vulkan", InferenceTypes.ToPersistedValue(InferenceType.Vulkan), "Vulkan persists as \"vulkan\"");
+        Checks.Equal(
+            "cuda12", InferenceTypes.ToPersistedValue(InferenceType.Cuda12), "CUDA 12 persists as \"cuda12\"");
+        Checks.Equal(
+            "cuda13", InferenceTypes.ToPersistedValue(InferenceType.Cuda13), "CUDA 13 persists as \"cuda13\"");
+        Checks.Equal(
+            "cpu", InferenceTypes.ToPersistedValue(InferenceType.Cpu), "CPU persists as \"cpu\"");
+
+        // Picker order: Vulkan, CUDA 12, CUDA 13, CPU.
+        Checks.Equal(4, InferenceTypes.All.Count, "exactly four inference types");
+        Checks.Equal(InferenceType.Vulkan, InferenceTypes.All[0], "first inference type is Vulkan");
+        Checks.Equal(InferenceType.Cuda12, InferenceTypes.All[1], "second inference type is CUDA 12");
+        Checks.Equal(InferenceType.Cuda13, InferenceTypes.All[2], "third inference type is CUDA 13");
+        Checks.Equal(InferenceType.Cpu, InferenceTypes.All[3], "fourth inference type is CPU");
+        Checks.True(InferenceTypes.IsGpuBackend(InferenceType.Vulkan), "Vulkan is a GPU backend");
+        Checks.True(InferenceTypes.IsGpuBackend(InferenceType.Cuda12), "CUDA 12 is a GPU backend");
+        Checks.True(InferenceTypes.IsGpuBackend(InferenceType.Cuda13), "CUDA 13 is a GPU backend");
+        Checks.True(!InferenceTypes.IsGpuBackend(InferenceType.Cpu), "CPU is not a GPU backend");
+
+        // Parsing is case-insensitive and separator-tolerant; unknown -> Vulkan.
+        Checks.Equal(InferenceType.Cuda13, InferenceTypes.Parse("CUDA13"), "uppercase CUDA13 parses");
+        Checks.Equal(InferenceType.Cuda12, InferenceTypes.Parse(" cuda-12 "), "cuda-12 with spaces parses");
+        Checks.Equal(InferenceType.Cuda13, InferenceTypes.Parse("cuda_13"), "cuda_13 parses");
+        Checks.Equal(InferenceType.Vulkan, InferenceTypes.Parse("rocm"), "unknown inference type falls back to Vulkan");
+        Checks.Equal(InferenceType.Vulkan, InferenceTypes.Parse("sycl"), "SYCL falls back to Vulkan");
+        Checks.Equal(InferenceType.Vulkan, InferenceTypes.Parse(null), "null inference type falls back to Vulkan");
+        Checks.Equal(InferenceType.Vulkan, InferenceTypes.Parse(""), "blank inference type falls back to Vulkan");
+        Checks.Equal(InferenceType.Vulkan, InferenceTypes.Normalize((InferenceType)99), "undefined enum value normalizes to Vulkan");
+
+        string root = TempRoot();
+        try
+        {
+            var repo = new SettingsRepository(root);
+
+            // All four values round-trip as strings, not numbers.
+            (InferenceType Type, string Persisted)[] cases =
+            [
+                (InferenceType.Vulkan, "vulkan"),
+                (InferenceType.Cuda12, "cuda12"),
+                (InferenceType.Cuda13, "cuda13"),
+                (InferenceType.Cpu, "cpu"),
+            ];
+            foreach ((InferenceType type, string persisted) in cases)
+            {
+                repo.Save(new GameSettings { InferenceType = type });
+                Checks.Equal(type, repo.Load().InferenceType, $"inference type {persisted} round-trips");
+                Checks.True(
+                    File.ReadAllText(repo.FilePath).Contains($"\"inference_type\": \"{persisted}\"", StringComparison.Ordinal),
+                    $"settings.json stores \"inference_type\": \"{persisted}\"");
+            }
+
+            // Invalid stored values fall back to Vulkan without crashing.
+            Directory.CreateDirectory(root);
+            File.WriteAllText(repo.FilePath, "{\"inference_type\": \"rocm\"}");
+            Checks.Equal(InferenceType.Vulkan, repo.Load().InferenceType, "stored \"rocm\" falls back to Vulkan");
+            File.WriteAllText(repo.FilePath, "{\"inference_type\": \"\"}");
+            Checks.Equal(InferenceType.Vulkan, repo.Load().InferenceType, "stored empty inference_type falls back to Vulkan");
+            File.WriteAllText(repo.FilePath, "{\"inference_type\": 42}");
+            Checks.Equal(InferenceType.Vulkan, repo.Load().InferenceType, "stored numeric inference_type falls back to Vulkan");
+            File.WriteAllText(repo.FilePath, "{\"language\": \"english\"}");
+            Checks.Equal(InferenceType.Vulkan, repo.Load().InferenceType, "absent inference_type defaults to Vulkan");
+
+            // Relevance normalization: CPU forces CPU-only layers and drops
+            // the device pin; CUDA drops the Vulkan pin but keeps layers.
+            repo.Save(new GameSettings { InferenceType = InferenceType.Cpu, GpuLayers = 99, VulkanDevice = "Vulkan1" });
+            GameSettings cpuLoaded = repo.Load();
+            Checks.Equal(InferenceType.Cpu, cpuLoaded.InferenceType, "CPU inference type round-trips with GPU draft");
+            Checks.Equal(0, cpuLoaded.GpuLayers, "CPU inference type forces CPU-only layers");
+            Checks.True(cpuLoaded.VulkanDevice is null, "CPU inference type clears the Vulkan pin");
+
+            repo.Save(new GameSettings { InferenceType = InferenceType.Cuda12, GpuLayers = 99, VulkanDevice = "Vulkan1" });
+            GameSettings cudaLoaded = repo.Load();
+            Checks.Equal(99, cudaLoaded.GpuLayers, "CUDA keeps all-layers");
+            Checks.True(cudaLoaded.VulkanDevice is null, "CUDA clears the Vulkan-only pin");
+
+            repo.Save(new GameSettings { InferenceType = InferenceType.Vulkan, GpuLayers = 99, VulkanDevice = "Vulkan1" });
+            Checks.Equal("Vulkan1", repo.Load().VulkanDevice, "Vulkan keeps the device pin");
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    private static void ModelCatalogListsAndResolves()
+    {
+        string root = TempRoot();
+        try
+        {
+            string modelsDir = ModelCatalog.ModelsDirectory(root);
+            Checks.Equal(Path.Combine(root, "models"), modelsDir, "models directory resolves under save root");
+            Directory.CreateDirectory(modelsDir);
+            File.WriteAllText(Path.Combine(modelsDir, "zeta.gguf"), "");
+            File.WriteAllText(Path.Combine(modelsDir, "alpha.GGUF"), "");
+            File.WriteAllText(Path.Combine(modelsDir, "notes.txt"), "");
+            Directory.CreateDirectory(Path.Combine(modelsDir, "nested"));
+            File.WriteAllText(Path.Combine(modelsDir, "nested", "nested.gguf"), "");
+
+            IReadOnlyList<string> files = ModelCatalog.ListGgufFiles(modelsDir);
+            Checks.Equal(2, files.Count, "lists only top-level gguf files");
+            Checks.Equal("alpha.GGUF", files[0], "models sorted case-insensitively (alpha)");
+            Checks.Equal("zeta.gguf", files[1], "models sorted case-insensitively (zeta)");
+            Checks.Equal(0, ModelCatalog.ListGgufFiles(Path.Combine(root, "missing")).Count, "missing models dir -> empty list");
+
+            Checks.Equal("zeta.gguf", ModelCatalog.DefaultSelection(files, "zeta.gguf"), "configured selection kept when present");
+            Checks.Equal("alpha.GGUF", ModelCatalog.DefaultSelection(files, "gone.gguf"), "missing configured selection -> first file");
+            Checks.Equal(
+                Path.Combine(modelsDir, "zeta.gguf"),
+                ModelCatalog.ResolvePath(modelsDir, "zeta.gguf"),
+                "selected model resolves its path");
+
+            File.WriteAllText(Path.Combine(modelsDir, ModelCatalog.DefaultGemmaFile), "");
+            IReadOnlyList<string> withGemma = ModelCatalog.ListGgufFiles(modelsDir);
+            Checks.Equal(ModelCatalog.DefaultGemmaFile, ModelCatalog.DefaultSelection(withGemma), "default selection prefers gemma");
+            Checks.Equal(
+                Path.Combine(modelsDir, ModelCatalog.DefaultGemmaFile),
+                ModelCatalog.ResolvePath(modelsDir, "gone.gguf"),
+                "missing configured model falls back to gemma");
+            Checks.Equal(
+                Path.Combine(modelsDir, ModelCatalog.DefaultGemmaFile),
+                ModelCatalog.ResolvePath(modelsDir, "../evil.gguf"),
+                "path traversal model name is ignored");
         }
         finally
         {

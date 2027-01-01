@@ -14,158 +14,48 @@ using Microsoft.Xna.Framework.Input;
 
 namespace LlmRpg.Game.Scenes;
 
-// M5 T4.1 — the §9 menu-based battle screen (spec §9 / A.2, §16 / A.9,
-// D2, D14; combat.md §9): the BattleSession presentation hosted in the
-// TownGame scene stack. DiveScene (T4.2) composes a DungeonBattlePlan and
-// pushes this scene with an onComplete callback; the scene starts the
-// session, renders the battle, drives the player turns and reports the
-// finished outcome. NO file IO here — persistence (CombatFlow.ResolveOutcome,
-// runner.Save, flag merge, autosave, TPK wake) belongs to the DiveScene
-// caller (T4.2).
+// BattleScene — §9 menu-based battle screen (spec §9 / A.2, §16 / A.9;
+// combat.md §9). DiveScene composes a DungeonBattlePlan and pushes this
+// scene with an onComplete callback; the scene starts the session, renders
+// the battle, drives the player turns and reports the finished outcome.
+// NO file IO here — persistence belongs to the DiveScene caller.
 //
-// CONTRACT (the public surface T4.2 consumes):
-//   BattleScene(TownGame host, DungeonBattlePlan plan, string themeId,
-//               RaycastView dungeonView, DungeonRunner dungeonRunner,
-//               Action<BattleOutcome, BattleResult> onComplete,
-//               IReadOnlyList<InventoryItem>? items = null)
-//   — themeId (M7 T4.4) scopes the monster-art resolution
-//   (MonsterArtMap.ArtKeyForSpecies) for the enemy battle sprites; the
-//   dungeon theme DiveScene composed the plan from. dungeonView/dungeonRunner
-//   (owner feedback — combat happens INSIDE the dungeon) are the pushing
-//   DiveScene's raycast navigation view + runner: the battle renders that
-//   view full-bleed as its backdrop — the encounter-triggered corridor, not
-//   a generic hall. The shared instance stays paused beneath the stack top
-//   while the battle owns the frame; this scene drives its per-frame
-//   UpdateCamera (the same cadence DiveScene uses) so the camera settles on
-//   the encounter pose and the motes/breathing stay alive. items (M10 T10.2)
-//   is the persisted inventory's item stacks (the consumables the party
-//   carries into the fight; null = none).
-//   * Starts the session in the ctor via DungeonBattleFlow.StartSession(plan,
-//     items) (a BattleSession over BattleRequest(plan.BattleSeed,
-//     plan.Party, plan.Enemies, Items: items) — the session resolves leading
-//     enemy/skipped turns in its ctor and drains them into this scene's
-//     display queue).
-//   * FinishedResult (BattleResult?) exposes the finished result once the
-//     battle ends (set BEFORE the callback + pop).
-//   * onComplete(outcome, result) fires EXACTLY ONCE per battle, with
-//     result.Outcome == outcome, result.Rounds == session.Round,
-//     result.Log == every drained session log entry in order and
-//     result.FinalState == session.FinalState (party then enemies, the
-//     CombatFlow overlay contract).
-//   * ORDER AT COMPLETION: the scene pops ITSELF FIRST (host.PopScene — the
-//     pushing DiveScene is the top scene again) and THEN invokes onComplete.
-//     That lets T4.2's callback own the stack on top of DiveScene: Victory /
-//     Fled leave DiveScene in place (raise its _resumeResync flag); the TPK
-//     flow calls host.PopScene() (now pops DiveScene) + pushes CathedralScene.
-//     The callback must NOT expect BattleScene to still be on the stack.
-//   * ExitRequested is ALWAYS false: Esc never exits the battle (D2 — the
-//     battle owns the screen; fleeing is the in-battle exit). In the action
-//     menu Esc does nothing; in a picker Esc backs out one level.
+// CONTRACT:
+//   * The backdrop is the pushing DiveScene's raycast navigation view +
+//     runner, rendered full-bleed (combat happens INSIDE the dungeon).
+//     The shared instance stays paused beneath the stack top; this scene
+//     drives UpdateCamera per frame so the encounter pose settles.
+//   * FinishedResult exposes the finished result once the battle ends,
+//     set BEFORE the callback + pop.
+//   * onComplete(outcome, result) fires EXACTLY ONCE, after this scene
+//     pops ITSELF FIRST — the caller's callback then owns the stack on top
+//     of DiveScene (Victory/Fled resume it; TPK pops it and pushes
+//     CathedralScene). The callback must NOT expect BattleScene on the stack.
+//   * ExitRequested is ALWAYS false: Esc never exits the battle; in the
+//     action menu Esc does nothing, in a picker it backs out one level.
 //
-// TURN LOOP + PACING: the shipped BattleSession (T1.3/T2.1) is synchronous —
-// enemy turns, status ticks and skipped turns auto-resolve inside Submit /
-// the constructor until the next living non-skipped player actor awaits
-// input or the battle ends. The scene therefore paces the DISPLAY of the
-// drained log stream: DrainNewEntries() entries are queued and revealed one
-// at a time per EntryDisplayDelayMs (one entry per tick, never more than one
-// per frame) so enemy turns visibly stream; player input is blocked while
-// entries are pending and for a short BattleEndDelayMs after the outcome is
-// decided so the outcome banner and the floating numbers are visible
-// before the scene pops; the Chronicle Log hides once the outcome is
-// decided (owner feedback 2026-12-26). Deterministic: the scene owns NO
-// RNG — the session's single
-// SeededRng stream owns every roll; Environment.TickCount64 only drives
-// presentation pacing and floating-number lifetimes (the DiveScene
-// blocked-flash precedent). No background tasks.
-//
-// §9 MENU LAYOUT — M11 gothic combat presentation (owner-supplied
-// prototype-combat.jpeg + docs/reference/crypts-of-valoria-prototype.html
-// palette; 1024×600): M11 T11.1 replaces the M5 plain-panel block layout with
-// the gothic combat presentation via the shared Ui/GothicUi kit (M13's
-// DiveChart chrome delegates to it):
-//   * backdrop: the dungeon's raycast navigation view (the shared M13
-//     RaycastView + runner handed over by the pushing DiveScene — owner
-//     feedback: combat happens INSIDE the dungeon, so the battle stands in
-//     the very corridor the encounter triggered in; full-bleed with the
-//     gothic UI floating over it like M13's navigation HUD, raycast fog +
-//     vignette + motes included). The generated crypt-hall texture + radial
-//     washes are gone — the fight no longer happens "outside" the dungeon.
-//   * top bar: brand "CRYPTS OF VALORIA" (gold-bright), "Battle — Round {n}"
-//     subtitle (teal), right-aligned HUD pills (TURN / PARTY / FOES, plus
-//     RESULT once the outcome is decided).
-//   * top-centre encounter banner: featured enemy name (gold; `[BOSS]` ember
-//     red on a boss with the gold boss HP track) + HP track + numeric HP +
-//     centred status/affix badge row; features the target-picker selection
-//     when picking an enemy target, else the first living enemy.
-//   * central enemy arena: one framed unit per enemy (M7 T4.4 monster/boss
-//     art or rule-9 tinted placeholder + initial, affix aura/tint/particles/
-//     enlarge preserved), status/affix badges, nameplate, HP meter; targeted
-//     GoldBright border/glow, red hit pulse, dead dim + KO badge.
-//   * left "Combat" command panel: "Combat" header + turn badge (actor name);
-//     the six §9 action rows as a vertical colour-coded button stack (Attack
-//     danger / Skill & Spell arcane / Guard neutral / Item gold / Flee
-//     neutral, punctuation glyphs since the font lacks the prototype's
-//     emoji/SVG icons); pacing veil + "Resolving turn…"; outcome dims rows.
-//   * floating picker submenu (right of the command panel): "Skill"/"Spell"
-//     ability list (TP cost + target, affordable dim + no-affordable note),
-//     "Items" consumable list (name xQty + effect summary, `(no items)`),
-//     "Enemy/Ally/Item target" list (HP detail); selected row gold band +
-//     accent; empties show their text.
-//   * framed Chronicle Log tail lines (3 wrapped lines, log-title label gold,
-//     prototype log colours damage/heal/spell/loot/system, CRITICAL gold,
-//     MISS silver) over the backdrop; the log hides once the outcome is
-//     decided (owner feedback 2026-12-26).
-//   * right turn-order timeline: art tokens (party portraits / enemy art,
-//     initials fallback) joined by a line, current actor ringed ActiveGlow.
-//   * full-width Guild Party hero cards along the bottom: double-bordered
-//     gothic card + corner ticks, portrait frame (PortraitCatalog character
-//     portrait or tinted initials), name + class, HP/TP meter tracks with
-//     delayed HP damage trail, status badges, active-turn/target rings, red
-//     hit pulse, dead dim + KO badge.
-//   * footer: centred shadowed key-hint line; floating damage/heal/TP/miss
-//     numbers anchored to the unit/card rects; outcome banner (VICTORY/
-//     DEFEAT/FLED) centred during the end delay.
-//
-// Input/navigation is unchanged from M5/M10: keyboard only (Up/W, Down/S,
-// Left/Right or A/D for the target picker, Enter/Space confirm, Esc
-// back/ignore) — edge-detected with one scene-level _previousKeyboard; the
-// first fed frame is a born-mid-flow gate (the key that pushed the scene is
-// swallowed before any edge check). The scene draws its own row lists rather
-// than MenuList so the dim-row detail hint, the picker lists and the born-gate
-// share ONE edge bookkeeping (MenuList has no born-seeding hook). The command
-// panel's vertical row order keeps the M10 linear order; all six rows stay
-// enabled.
+// The session is synchronous — enemy turns auto-resolve inside Submit, so
+// the scene paces the DISPLAY of the drained log stream (one entry per
+// tick; input blocked while entries are pending and during the end delay).
+// The scene owns NO RNG (the session's SeededRng owns every roll);
+// TickCount64 only drives presentation pacing. Keyboard only, edge-detected
+// through one _previousKeyboard; the first fed frame is a born-mid-flow
+// gate (the pushing key is swallowed before any edge check). The scene
+// draws its own row lists rather than MenuList so the dim-row hint, picker
+// lists and born gate share ONE edge bookkeeping.
 
 /// <summary>
-/// M5 T4.1 + M11 T11.1 — the §9 menu-based battle screen (spec §9 / A.2,
-/// §16 / A.9, D2, D14; docs/design/combat.md §9) presented with the M11
-/// gothic combat UI over the dungeon raycast backdrop (the pushing
-/// DiveScene's shared navigation view — owner feedback: combat happens
-/// INSIDE the dungeon): hosts one <see cref="BattleSession"/> over the caller's
-/// <see cref="DungeonBattlePlan"/>, renders the top bar + HUD pills, the
-/// top-centre encounter banner (name + HP track + status/affix line, boss
-/// variant), the central enemy arena units (framed monster/boss art with the
-/// T4.4 affix overlay + nameplate/HP meter + badges), the left Combat command
-/// panel + floating picker submenu (Skill/Spell ability pickers, Item
-/// consumable + ally target pickers, target picker), the framed Chronicle Log
-/// lines, the right turn-order timeline, the full-width Guild Party hero
-/// cards (portrait, name/class, HP/TP meters with delayed HP trail, status
-/// badges, active-turn/target rings), floating combat numbers and the key-hint
-/// footer, drives the player turns, and reports the finished battle to the
-/// caller's callback exactly once before popping itself. No file IO; Esc
-/// never exits the battle (<see cref="ExitRequested"/> is always false).
+/// Gothic combat UI over the dungeon raycast backdrop: hosts one
+/// <see cref="BattleSession"/> over the caller's <see cref="DungeonBattlePlan"/>,
+/// drives the player turns, and reports the finished battle to the caller's
+/// callback exactly once before popping itself. No file IO; Esc never exits.
 /// </summary>
 public sealed class BattleScene : ITownScene
 {
-    // ═══ Tunable placeholder constants (ONE block per file — the card's rule) ═══
+    // Tunable constants.
 
-    // Layout anchors — M11 gothic combat presentation (virtual 1024×576
-    // 16:9 canvas; adapted from the owner's prototype-combat.jpeg mockup +
-    // the HTML prototype palette: full-bleed crypt backdrop, top-centre
-    // encounter banner, central enemy arena, left command panel + submenu
-    // picker, framed log text, right turn-order timeline, full-width hero
-    // cards along the bottom). Vertical anchors are fitted to the 576-high
-    // virtual canvas (the original 600-high layout compressed by 24 px).
+    // Layout anchors (virtual 1024×576 UI units; fitted from the
+    // prototype-combat mockup / HTML prototype palette).
     private const int Margin = 12;
     private const int TopBarY = 8;
     private const int TopBarHeight = 34;
@@ -246,7 +136,7 @@ public sealed class BattleScene : ITownScene
     // Log display: only the tail of revealed entries is wrapped/measured.
     private const int MaxDisplayedLogEntries = 24;
 
-    // Copy — the M10 Item picker empty state + the gothic footer hints.
+    // Copy — the Item picker empty state + the gothic footer hints.
     private static string MenuHint => Loc.Get("Battle_HintMenu");
     private static string PickerHint => Loc.Get("Battle_HintPicker");
     private static string TargetHint => Loc.Get("Battle_HintTarget");
@@ -266,7 +156,7 @@ public sealed class BattleScene : ITownScene
     // shows in the letterbox bars; no binary asset).
     private static readonly Color BackgroundColor = GothicUi.Obsidian;
 
-    // Panel geometry (fixed window — M11 gothic combat layout).
+    // Panel geometry (fixed window — gothic combat layout).
     private static readonly Rectangle TopBarBounds = new(Margin, TopBarY, VirtualScreen.Width - 2 * Margin, TopBarHeight);
     private static readonly Rectangle EncounterBarBounds = new(
         (VirtualScreen.Width - EncounterWidth) / 2, EncounterY, EncounterWidth, EncounterHeight);
@@ -294,14 +184,13 @@ public sealed class BattleScene : ITownScene
         new(220, 150, 150),
     ];
 
-    // Affix badge scheme (M7 T4.4; §15.9 Visual column — the tint/particle/aura
-    // cue→color maps live in the T4.4 helper block below; no unique affix art).
+    // Affix badge scheme (§15.9 Visual column — the tint/particle/aura
+    // cue→color maps live in the helper block below; no unique affix art).
     private static readonly Color AffixChipBorder = new(150, 110, 190);
     private static readonly Color AffixChipText = new(232, 214, 255);
     private static readonly Color MissColor = new(192, 192, 192);
 
-    // The six §9 action rows (M10 T10.2 — all enabled; Item opens the
-    // consumable picker over the live session stock).
+    // The six §9 action rows (all enabled).
     private static readonly (MenuChoice Choice, string Label, string? Detail, bool Enabled)[] ActionRows =
     [
         (MenuChoice.Attack, "Battle_ActionAttack", null, true),
@@ -312,8 +201,7 @@ public sealed class BattleScene : ITownScene
         (MenuChoice.Flee, "Battle_ActionFlee", null, true),
     ];
 
-    // Log-line parsers (the engine's documented log formats — combat.md §5 /
-    // CombatEngine.ResolveAttack / ResolveAbility / ResolveItem / ResolveTurnStart).
+    // Log-line parsers (the engine's documented log formats — combat.md §5).
     private static readonly Regex DamageTokenRegex = new(@"(\d+) damage( CRITICAL!)?", RegexOptions.Compiled);
     private static readonly Regex HealTokenRegex = new(@"\+(\d+) HP", RegexOptions.Compiled);
     private static readonly Regex TpTokenRegex = new(@"\+(\d+) TP", RegexOptions.Compiled);
@@ -358,9 +246,9 @@ public sealed class BattleScene : ITownScene
     private readonly Color[] _slotColors;
     private IReadOnlyList<Combatant> _snapshot;
 
-    // Revealed/healed pacing state: every drained entry lands in _allEntries
-    // (the final BattleResult.Log); _pendingEntries streams out one per tick
-    // into _visibleEntries (the rendered log + turn-order tracker).
+    // Pacing state: drained entries land in _allEntries (the final
+    // BattleResult.Log); _pendingEntries streams one per tick into
+    // _visibleEntries (the rendered log + turn-order tracker).
     private readonly List<BattleLogEntry> _allEntries = [];
     private readonly List<BattleLogEntry> _visibleEntries = [];
     private readonly Queue<BattleLogEntry> _pendingEntries = new();
@@ -405,7 +293,7 @@ public sealed class BattleScene : ITownScene
     // from (created in LoadContent — no per-frame creation).
     private Texture2D _whiteTexture = null!;
 
-    // Owner feedback (combat backdrop) — the pushing DiveScene's raycast
+    // The dungeon backdrop — the pushing DiveScene's raycast
     // navigation view + runner: the battle renders that view full-bleed as
     // its backdrop (combat happens INSIDE the dungeon — the fight stands in
     // the corridor the encounter triggered in). The shared instance stays
@@ -415,24 +303,24 @@ public sealed class BattleScene : ITownScene
     private readonly RaycastView _dungeonView;
     private readonly DungeonRunner _dungeonRunner;
 
-    // M7 T4.4 — the dungeon theme scoping the monster-art resolution
+    // The dungeon theme scoping the monster-art resolution
     // (MonsterArtMap.ArtKeyForSpecies(themeId, species)); set in the ctor from
     // the caller (DiveScene passes _runner.Dungeon.ThemeId).
     private readonly string _themeId;
 
-    // M7 T4.4 — per-enemy battle art (monsters/<key>.png / bosses/<id>.png),
+    // Per-enemy battle art (monsters/<key>.png / bosses/<id>.png),
     // loaded in LoadContent (the host contract: LoadContent-only, never
     // Update/Draw). Entry j is enemy j's texture or null (absent file → the
     // tinted placeholder quad, rule 9). Indexed by enemy ordinal j.
     private Texture2D?[] _enemyArt = [];
 
-    // M11 T11.1 — per-party-member character portrait art (M7 T4.7 pattern:
-    // PortraitCatalog.CharacterPortraitKey(race, class) from the in-memory
+    // Per-party-member character portrait art
+    // (PortraitCatalog.CharacterPortraitKey(race, class) from the in-memory
     // TownState party — no file IO); null → initials/tinted placeholder.
     private Texture2D?[] _partyArt = [];
     private HeroCardArtSet _cardArt = HeroCardArtSet.Empty;
 
-    // M11 — HP meter delayed-damage trail + fresh-damage hit pulse state
+    // HP meter delayed-damage trail + fresh-damage hit pulse state
     // (presentation only; records keyed by slot: party [0, partyCount), enemies
     // [partyCount, count)).
     private readonly float[] _hpTrail;
@@ -454,43 +342,17 @@ public sealed class BattleScene : ITownScene
     public BattleResult? FinishedResult { get; private set; }
 
     /// <summary>
-    /// Creates the battle scene over <paramref name="plan"/> and starts its
-    /// <see cref="BattleSession"/> (via
-    /// <see cref="DungeonBattleFlow.StartSession"/> — a
-    /// <see cref="BattleSession"/> over
-    /// <c>BattleRequest(plan.BattleSeed, plan.Party, plan.Enemies)</c>). NO
-    /// file IO: the plan is already composed by the caller (T4.2), and
-    /// persistence of the outcome is the caller's <paramref name="onComplete"/>
-    /// callback's job. The backdrop is the dungeon itself (owner feedback —
-    /// combat happens INSIDE the dungeon): <paramref name="dungeonView"/> +
-    /// <paramref name="dungeonRunner"/> are the pushing DiveScene's raycast
-    /// navigation view + runner, rendered full-bleed as the battle backdrop.
+    /// Starts the battle session over <paramref name="plan"/> (no file IO;
+    /// outcome persistence is the caller's <paramref name="onComplete"/> job).
+    /// The backdrop is the pushing DiveScene's raycast view + runner.
     /// </summary>
-    /// <param name="host">The town host (shared Batch/Font render accessors + <see cref="TownGame.PopScene"/> + the T4.2 <c>Assets</c> loader seam).</param>
+    /// <param name="host">The town host (shared Batch/Font render accessors + <see cref="TownGame.PopScene"/> + the <c>Assets</c> loader seam).</param>
     /// <param name="plan">The composed dive battle plan (party, enemies, battle seed, triggering tile key).</param>
-    /// <param name="themeId">The dungeon theme id (crypt / ember / frost) scoping the monster-art resolution (M7 T4.4 — <see cref="MonsterArtMap.ArtKeyForSpecies"/>); the theme DiveScene composed the plan from. Unknown ids degrade to the tinted placeholder (art resolution never throws — rule 9).</param>
-    /// <param name="dungeonView">
-    /// The pushing DiveScene's raycast navigation view (the shared M13
-    /// <see cref="RaycastView"/> instance — already LoadContent-loaded with
-    /// the theme art). The battle renders it full-bleed as the backdrop via
-    /// PrepareFrame/DrawView and advances it with UpdateCamera every frame
-    /// (the DiveScene cadence) while the battle owns the frame — the camera
-    /// settles on the encounter-triggered pose; the motes/breathing live on.
-    /// The paused DiveScene beneath the stack top never touches the instance.
-    /// </param>
-    /// <param name="dungeonRunner">
-    /// The DiveScene's <see cref="DungeonRunner"/> the view renders (position/
-    /// facing/grid/state — the source of truth for walls, billboards and the
-    /// camera target). Its pose is the encounter-triggered one; nothing moves
-    /// the runner while the battle is on top.
-    /// </param>
+    /// <param name="themeId">Dungeon theme id scoping monster-art resolution; unknown ids degrade to the tinted placeholder.</param>
+    /// <param name="dungeonView">The pushing DiveScene's shared raycast view (already LoadContent-loaded); rendered full-bleed as the backdrop and advanced with UpdateCamera every frame.</param>
+    /// <param name="dungeonRunner">The DiveScene's runner the view renders (position/facing/grid); nothing moves it while the battle is on top.</param>
     /// <param name="onComplete">Invoked EXACTLY ONCE when the battle ends (after the scene popped itself) with the outcome and the finished result.</param>
-    /// <param name="items">
-    /// M10 T10.2: the persisted inventory's item stacks (the consumables the
-    /// party carries into this battle — DiveScene passes
-    /// <c>ReadInventory(...).Items</c>); null = no consumables. Copied into
-    /// the session's battle item stock; the input is never mutated.
-    /// </param>
+    /// <param name="items">Persisted inventory item stacks (consumables); null = none. Copied into the session's stock; never mutated.</param>
     /// <exception cref="ArgumentNullException"><paramref name="host"/>, <paramref name="plan"/>, <paramref name="themeId"/>, <paramref name="dungeonView"/>, <paramref name="dungeonRunner"/> or <paramref name="onComplete"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="plan"/> carries a null Party or Enemies list, or <paramref name="themeId"/> is null/empty.</exception>
     public BattleScene(
@@ -563,7 +425,7 @@ public sealed class BattleScene : ITownScene
         }
 
         _mode = SceneMode.Pacing;
-        // M7 T4.4 — §15.9 affix presentation: the "An {Affix} {Monster}
+        // §15.9 affix presentation: the "An {Affix} {Monster}
         // emerges!" battle-log line(s) enqueue BEFORE the session's entries so
         // they reveal first (the battle intro). No-op when no enemy carries an
         // affix (AffixId1/AffixId2 null).
@@ -573,8 +435,8 @@ public sealed class BattleScene : ITownScene
 
     /// <summary>
     /// Creates the single 1×1 white texture every gothic primitive tints from
-    /// (M11 — procedural in-code texture, no binary asset; identical at both
-    /// tiers) and loads the enemy/party art (M7 T4.4 / M11 T11.1 — the host
+    /// (procedural in-code texture, no binary asset; identical at both
+    /// tiers) and loads the enemy/party art (the host
     /// contract: LoadContent only, never Update/Draw). NO backdrop texture is
     /// created here — the backdrop IS the caller's shared raycast navigation
     /// view (already LoadContent-loaded with the theme art by the DiveScene).
@@ -601,7 +463,7 @@ public sealed class BattleScene : ITownScene
     /// <param name="keyboard">The frame's keyboard state (the host hands it to the top scene).</param>
     public void Update(KeyboardState keyboard)
     {
-        // Owner feedback — combat happens INSIDE the dungeon: the shared
+        // Combat happens INSIDE the dungeon: the shared
         // raycast navigation view keeps living while the battle owns the
         // frame (the paused DiveScene beneath the stack top never touches
         // it). Advance the camera smoothing (the encounter-triggered step
@@ -690,17 +552,9 @@ public sealed class BattleScene : ITownScene
     }
 
     /// <summary>
-    /// One frame of scene rendering — the M11 gothic combat presentation over
-    /// the dungeon raycast backdrop (owner feedback — combat happens INSIDE
-    /// the dungeon: the shared navigation view renders full-bleed, the gothic
-    /// UI floats over it like M13's navigation HUD), top bar with HUD pills,
-    /// top-centre encounter banner, central enemy arena units, left Combat
-    /// command panel + floating picker submenu, framed Chronicle Log text,
-    /// right turn-order timeline, full-width Guild Party hero cards,
-    /// floaters, key hints), ONE Begin/End per frame (the POC-2 pattern;
-    /// PrepareFrame uploads the floor/ceiling texture BEFORE the Begin — the
-    /// RaycastView contract). A null host font degrades to a cleared screen
-    /// (the TownGame pattern). No file IO.
+    /// Renders the gothic combat UI over the dungeon raycast backdrop
+    /// (one Begin/End; PrepareFrame uploads the floor/ceiling texture
+    /// BEFORE the Begin). A null font degrades to the cleared screen.
     /// </summary>
     public void Draw(GraphicsDevice graphicsDevice)
     {
@@ -712,11 +566,8 @@ public sealed class BattleScene : ITownScene
             return; // font unavailable — cleared screen only
         }
 
-        // The dungeon backdrop: the encounter-triggered corridor, frozen at
-        // the pose the encounter fired in (UpdateCamera keeps settling it +
-        // the motes live). PrepareFrame MUST run before the single Begin
-        // (the floor/ceiling SetData — the DiveScene pattern); DrawView runs
-        // inside the batch (walls, billboards, motes, vignette).
+        // PrepareFrame MUST run before the single Begin (floor/ceiling
+        // SetData); DrawView runs inside the batch.
         _dungeonView.PrepareFrame(_dungeonRunner, WindowBounds);
 
         SpriteBatch batch = _host.Batch;
@@ -738,7 +589,7 @@ public sealed class BattleScene : ITownScene
         batch.End();
     }
 
-    // ---- Session / pacing / completion ----
+    // Session / pacing / completion
 
     /// <summary>
     /// Drains the session's newly accumulated log entries into the pending
@@ -829,13 +680,13 @@ public sealed class BattleScene : ITownScene
         FinishedResult = result;
 
         // Pop FIRST so the caller's callback owns the stack on top of
-        // DiveScene (T4.2: Victory/Fled resume DiveScene; TPK pops DiveScene
+        // DiveScene (Victory/Fled resume DiveScene; TPK pops DiveScene
         // + pushes CathedralScene).
         _host.PopScene();
         _onComplete(outcome, result);
     }
 
-    // ---- Player input (edge-detected through the single _previousKeyboard) ----
+    // Player input (edge-detected through the single _previousKeyboard)
 
     private bool Pressed(KeyboardState keyboard, Keys key) =>
         UiKit.JustPressed(keyboard, _previousKeyboard, key);
@@ -1328,7 +1179,7 @@ public sealed class BattleScene : ITownScene
     /// </summary>
     private void SubmitAction(BattleAction action)
     {
-        // M11 presentation: capture the pre-action HP pools for the delayed
+        // Presentation: capture the pre-action HP pools for the delayed
         // HP-trail + hit-ring cues (the session resolves the action + enemy
         // turns synchronously; the new snapshot carries every delta).
         int[] previousHp = new int[_snapshot.Count];
@@ -1354,7 +1205,7 @@ public sealed class BattleScene : ITownScene
         DrainSessionEntries();
     }
 
-    // ---- Log-driven floating numbers (parsed from the engine's log lines) ----
+    // Log-driven floating numbers (parsed from the engine's log lines)
 
     private void SpawnFloatersForEntry(BattleLogEntry entry, long now)
     {
@@ -1554,9 +1405,25 @@ public sealed class BattleScene : ITownScene
         return bestSlot;
     }
 
-    // ---- Rendering: M11 gothic combat presentation ----
+    // Rendering: gothic combat presentation
 
-    // ---- Top bar ----
+    /// <summary>
+    /// Local bordered backing for text drawn outside a shared panel helper:
+    /// a filled rect plus a 1 px border in VirtualScreen coordinates. Callers
+    /// size the rect with padding around the text they then draw on top.
+    /// </summary>
+    private void DrawBorderedBacking(SpriteBatch batch, Rectangle rect, Color fill, Color border)
+    {
+        if (rect.Width <= 0 || rect.Height <= 0)
+        {
+            return;
+        }
+
+        batch.Draw(_whiteTexture, rect, fill);
+        GothicUi.DrawBorder(batch, _whiteTexture, rect, 1, border);
+    }
+
+    // Top bar
 
     private void DrawTopBar(SpriteBatch batch, SpriteFont font)
     {
@@ -1656,7 +1523,7 @@ public sealed class BattleScene : ITownScene
         return ruleY + 5;
     }
 
-    // ---- Encounter banner (top-centre) ----
+    // Encounter banner (top-centre)
 
     private int FeaturedEnemyIndex()
     {
@@ -1784,7 +1651,7 @@ public sealed class BattleScene : ITownScene
         }
     }
 
-    // ---- Central enemy arena (M7 T4.4 battle art + affix presentation) ----
+    // Central enemy arena (battle art + affix presentation)
 
     private void DrawArena(SpriteBatch batch, SpriteFont font)
     {
@@ -1899,8 +1766,26 @@ public sealed class BattleScene : ITownScene
             GothicUi.DrawBadge(batch, font, _whiteTexture, Loc.Get("Battle_KoBadge"), frame.Right - 4, frame.Y + 4, GothicUi.GoldMid, GothicUi.MutedText, 0.56f);
         }
 
+        // Bordered sprite frame (the placeholder initial + badges sit inside
+        // it); the name/HP plate below gets its own bordered backing.
+        GothicUi.DrawBorder(
+            batch, _whiteTexture, frame, 1,
+            targeted ? GothicUi.GoldBright : GothicUi.PortraitBorder);
+
         const float nameScale = 0.72f;
         float nameY = frame.Bottom + 4f;
+        const float labelScale = 0.54f;
+        float labelY = nameY + (font.LineSpacing * nameScale) + 1f;
+        int plateW = Math.Max(frame.Width, 96);
+        int plateX = frame.Center.X - (plateW / 2);
+        Rectangle track = new(plateX, (int)MathF.Ceiling(labelY + (font.LineSpacing * labelScale)) + 1, plateW, MeterTrackHeight);
+        int plateTop = (int)MathF.Round(nameY) - 3;
+        DrawBorderedBacking(
+            batch,
+            new Rectangle(plateX - 4, plateTop, plateW + 8, track.Bottom + 3 - plateTop),
+            new Color(8, 10, 14) * 0.88f,
+            GothicUi.GoldMid * 0.55f);
+
         string name = GothicUi.FitText(font, c.Name, frame.Width + 18f, nameScale);
         float nameW = font.MeasureString(name).X * nameScale;
         float nameX = frame.Center.X - (nameW / 2f);
@@ -1908,17 +1793,11 @@ public sealed class BattleScene : ITownScene
         Color nameColor = !alive ? GothicUi.MutedText : targeted ? Color.White : GothicUi.GoldBright;
         batch.DrawString(font, name, new Vector2(nameX, nameY), nameColor, 0f, Vector2.Zero, nameScale, SpriteEffects.None, 0f);
 
-        const float labelScale = 0.54f;
-        float labelY = nameY + (font.LineSpacing * nameScale) + 1f;
         Color labelColor = alive ? GothicUi.MeterLabelColor : GothicUi.MutedText;
-        int plateW = Math.Max(frame.Width, 96);
-        int plateX = frame.Center.X - (plateW / 2);
         string hpText = Loc.Format("Battle_Fraction", Math.Max(0, c.Hp), c.MaxHp);
         float hpW = font.MeasureString(hpText).X * labelScale;
         batch.DrawString(font, Loc.Get("Battle_HpLabel"), new Vector2(plateX, labelY), labelColor, 0f, Vector2.Zero, labelScale, SpriteEffects.None, 0f);
         batch.DrawString(font, hpText, new Vector2(plateX + plateW - hpW, labelY), labelColor, 0f, Vector2.Zero, labelScale, SpriteEffects.None, 0f);
-
-        Rectangle track = new(plateX, (int)MathF.Ceiling(labelY + (font.LineSpacing * labelScale)) + 1, plateW, MeterTrackHeight);
         float ratio = c.MaxHp > 0 ? Math.Clamp(c.Hp / (float)c.MaxHp, 0f, 1f) : 0f;
         GothicUi.DrawMeter(
             batch, _whiteTexture, track, ratio, -1f,
@@ -1927,7 +1806,7 @@ public sealed class BattleScene : ITownScene
     }
 
     /// <summary>
-    /// Loads the enemy battle art (M7 T4.4): enemy j's texture is
+    /// Loads the enemy battle art: enemy j's texture is
     /// <c>monsters/&lt;key&gt;.png</c> (band party, key from
     /// <see cref="MonsterArtMap.ArtKeyForSpecies"/>) or <c>bosses/&lt;id&gt;.png</c>
     /// (the elite boss — <c>Id</c> IS the boss id). Absent files load null (the
@@ -1954,7 +1833,7 @@ public sealed class BattleScene : ITownScene
     }
 
     /// <summary>
-    /// The repo-relative art path of one enemy combatant (M7 T4.4), or null
+    /// The repo-relative art path of one enemy combatant, or null
     /// when the key cannot be resolved (an unknown theme/species — the
     /// placeholder path). Bosses use their id (the <c>bosses/&lt;id&gt;.png</c>
     /// stem); monsters resolve through <see cref="MonsterArtMap.ArtKeyForSpecies"/>
@@ -1981,7 +1860,7 @@ public sealed class BattleScene : ITownScene
     }
 
     /// <summary>
-    /// Loads the per-party character portraits (M11 T11.1) for the hero cards
+    /// Loads the per-party character portraits for the hero cards
     /// — <see cref="PortraitCatalog.CharacterPortraitKey"/>'s race × class
     /// path from the in-memory <c>TownState.Party</c> (no file IO; the host's
     /// party is already loaded). Absent art, an unknown race/class id or a
@@ -2030,7 +1909,7 @@ public sealed class BattleScene : ITownScene
     }
 
     /// <summary>
-    /// Injects the §15.9 affix "emerges!" battle-log line(s) (M7 T4.4): one
+    /// Injects the §15.9 affix "emerges!" battle-log line(s): one
     /// <c>"An {Affix} {Monster} emerges!"</c> entry per affixed enemy, keyed on
     /// the primary affix (<c>AffixId1</c>, else <c>AffixId2</c>) via
     /// <see cref="Affixes.BattleLogLine"/>. Enqueued BEFORE the session's
@@ -2064,7 +1943,7 @@ public sealed class BattleScene : ITownScene
     }
 
     /// <summary>
-    /// Draws one enemy's illustration in the arena (M7 T4.4): the battle art
+    /// Draws one enemy's illustration in the arena: the battle art
     /// when loaded, else the rule-9 tinted placeholder + initial. The affix
     /// overlay parameterizes the sprite by the carried affix's Visual column —
     /// aura glow behind, sprite tint, particle flecks, and the Brute "enlarged"
@@ -2123,7 +2002,7 @@ public sealed class BattleScene : ITownScene
 
     /// <summary>
     /// Draws a combatant's combat-status + §15.9 affix badges stacked at the
-    /// top-right inside its portrait/sprite frame (M11 T11.1): status badges
+    /// top-right inside its portrait/sprite frame: status badges
     /// use the status colour scheme, affix badges the purple affix scheme;
     /// overflow past the frame bottom clips (never overlaps the card text).
     /// </summary>
@@ -2167,7 +2046,7 @@ public sealed class BattleScene : ITownScene
         }
     }
 
-    // ---- Left command panel + floating picker submenu ----
+    // Left command panel + floating picker submenu
 
     private (string Title, string? Badge) ActionHeader()
     {
@@ -2401,11 +2280,11 @@ public sealed class BattleScene : ITownScene
         _ => GothicButtonStyle.Neutral,
     };
 
-    // ---- Chronicle Log (framed text over the backdrop) ----
+    // Chronicle Log (framed text over the backdrop)
 
     private void DrawLog(SpriteBatch batch, SpriteFont font)
     {
-        // Owner feedback (2026-12-26): the log goes away once combat is
+        // The log goes away once combat is
         // resolved — _endScheduled flips when the outcome is decided and the
         // final entries have streamed, so the rest window shows the outcome
         // banner + floating numbers instead (the log tail is not held).
@@ -2413,6 +2292,13 @@ public sealed class BattleScene : ITownScene
         {
             return;
         }
+
+        // One bordered panel for the whole log block (label + lines, empty
+        // state included) so no log text floats over the backdrop.
+        Rectangle logPanel = new(
+            LogX - 6, LogLabelY - 6, LogWidth + 12,
+            (LogLinesY - LogLabelY) + (LogCapacity * LogLinePitch) + 6);
+        GothicUi.DrawCardPanelChrome(batch, _whiteTexture, _cardArt, logPanel, 12);
 
         string label = LogTitle.ToUpperInvariant();
         const float labelScale = 0.56f;
@@ -2486,7 +2372,7 @@ public sealed class BattleScene : ITownScene
         };
     }
 
-    // ---- Turn-order timeline (right, above the hero cards) ----
+    // Turn-order timeline (right, above the hero cards)
 
     private List<int> BuildTurnOrder()
     {
@@ -2614,7 +2500,7 @@ public sealed class BattleScene : ITownScene
         }
     }
 
-    // ---- Guild Party hero cards (full-width bottom row) ----
+    // Guild Party hero cards (full-width bottom row)
 
     private void DrawPartyCards(SpriteBatch batch, SpriteFont font)
     {
@@ -2698,7 +2584,7 @@ public sealed class BattleScene : ITownScene
         return c.Level > 0 ? Loc.Format("Battle_LevelFormat", c.Level) : Loc.Get("Battle_ClassFoe");
     }
 
-    // ---- Outcome banner (end-delay overlay) ----
+    // Outcome banner (end-delay overlay)
 
     private void DrawOutcomeBanner(SpriteBatch batch, SpriteFont font)
     {
@@ -2721,7 +2607,7 @@ public sealed class BattleScene : ITownScene
         batch.DrawString(font, text, pos, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
     }
 
-    // ---- Floating combat numbers + bottom hint ----
+    // Floating combat numbers + bottom hint
 
     private void DrawFloaters(SpriteBatch batch, SpriteFont font)
     {
@@ -2745,6 +2631,17 @@ public sealed class BattleScene : ITownScene
             float textWidth = font.MeasureString(floater.Text).X * scale;
             float x = anchor.Center.X - (textWidth / 2f) + floater.JitterX;
             float y = anchor.Y + 20f - (progress * FloatingNumberRisePx);
+            // Bordered chip behind each number so it never floats bare over
+            // battle art; padding keeps the glyphs off the border.
+            DrawBorderedBacking(
+                batch,
+                new Rectangle(
+                    (int)MathF.Round(x) - 4,
+                    (int)MathF.Round(y) - 2,
+                    (int)MathF.Ceiling(textWidth) + 8,
+                    (int)MathF.Ceiling(font.LineSpacing * scale) + 4),
+                new Color(8, 10, 14) * 0.78f,
+                floater.Color);
             batch.DrawString(font, floater.Text, new Vector2(x + 1, y + 1), Color.Black * 0.75f, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             batch.DrawString(font, floater.Text, new Vector2(x, y), floater.Color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
         }
@@ -2769,6 +2666,20 @@ public sealed class BattleScene : ITownScene
     private void DrawHintLine(SpriteBatch batch, SpriteFont font)
     {
         string hint = BuildHintText();
+        if (!string.IsNullOrEmpty(hint))
+        {
+            // Bordered backing sized to the hint (same centering as
+            // DrawKeyHint) so the footer text sits in a panel, not bare.
+            float hintW = font.MeasureString(hint).X * HintTextScale;
+            int panelW = (int)MathF.Ceiling(hintW) + 16;
+            int panelH = (int)MathF.Ceiling(font.LineSpacing * HintTextScale) + 4;
+            DrawBorderedBacking(
+                batch,
+                new Rectangle((VirtualScreen.Width - panelW) / 2, HintY - 2, panelW, panelH),
+                new Color(8, 10, 14) * 0.85f,
+                GothicUi.GoldMid * 0.45f);
+        }
+
         GothicUi.DrawKeyHint(batch, font, hint, WindowBounds, HintY, HintTextScale);
     }
 
@@ -2792,7 +2703,7 @@ public sealed class BattleScene : ITownScene
         };
     }
 
-    // ---- Presentation-only HP trail + hit pulse state ----
+    // Presentation-only HP trail + hit pulse state
 
     private void UpdateMeters(long now)
     {
@@ -2842,7 +2753,7 @@ public sealed class BattleScene : ITownScene
         }
     }
 
-    // ---- Small lookups + T4.4 affix presentation helpers ----
+    // Small lookups + affix presentation helpers
 
     private static string StatusKindLabel(StatusEffectKind kind) => kind switch
     {
@@ -2916,7 +2827,7 @@ public sealed class BattleScene : ITownScene
     };
 
     /// <summary>
-    /// A few deterministic particle flecks around the sprite rect (M7 T4.4) —
+    /// A few deterministic particle flecks around the sprite rect —
     /// fixed offsets, no RNG (Draw stays deterministic; the session owns every
     /// roll).
     /// </summary>

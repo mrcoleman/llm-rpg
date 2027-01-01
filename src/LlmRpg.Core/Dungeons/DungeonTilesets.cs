@@ -4,11 +4,7 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Core.Dungeons;
 
-/// <summary>
-/// One tileset's individual surface texture paths. Each role (wall, floor,
-/// ceiling, door) has one or more PNG paths; the renderer picks a deterministic
-/// variant per world cell so multiple variants can be mixed across a floor.
-/// </summary>
+/// <summary>One tileset's surface texture paths, per role (wall/floor/ceiling/door).</summary>
 public record TilesetTextures(
     IReadOnlyList<string> Walls,
     IReadOnlyList<string> Floors,
@@ -16,40 +12,23 @@ public record TilesetTextures(
     IReadOnlyList<string> Doors);
 
 /// <summary>
-/// Multi-tileset helpers for dungeon themes. A theme's ordered tileset list
-/// defines its visual sections (e.g. crypt halls, sewer channels, mixed
-/// sewer-through-crypt). The generator deterministically partitions walkable
-/// cells into weighted nearest-seed regions on a derived RNG stream (so the
-/// existing carving RNG draw order is untouched) and stores the assignment as
-/// compact base36 row strings on <see cref="FloorFile.TilesetCells"/>. Single-
-/// tileset themes omit the field entirely (legacy-compatible maps).
-///
-/// Tileset art is stored as individual textures per surface role and variant
-/// (never a 2x2 atlas). Default convention: <c>themes/{theme}/{role}_{NN}.png</c>
-/// for a single-tileset theme and
-/// <c>themes/{theme}/tilesets/{tilesetId}/{role}_{NN}.png</c> for multi-
-/// tileset themes. Impassable-floor hazard textures are theme-level and
-/// always live at <c>themes/{theme}/{hazard}_01.png</c> (water, sewage, pit,
-/// lava, mire, void) for the hazards the theme declares.
+/// Multi-tileset helpers. Cells are deterministically partitioned into
+/// weighted nearest-seed regions on a derived RNG stream (leaving carving RNG
+/// draw order untouched), stored as base36 rows on
+/// <see cref="FloorFile.TilesetCells"/>; single-tileset themes omit the field.
+/// Art is individual role textures, never a 2x2 atlas.
 /// </summary>
 public static class DungeonTilesets
 {
     private const long AssignmentStreamIndex = 4242;
     private const string DefaultTilesetId = "main";
 
-    /// <summary>The four tileset surface roles, in canonical order.</summary>
     public static IReadOnlyList<string> SurfaceRoles { get; } = ["wall", "floor", "ceiling", "door"];
 
-    /// <summary>The theme-level impassable-floor texture roles, in canonical order.</summary>
     public static IReadOnlyList<string> HazardSurfaceRoles { get; } =
         ["water", "sewage", "pit", "lava", "mire", "void"];
 
-    /// <summary>
-    /// Default pack-relative texture path for a theme-level impassable-floor
-    /// surface (<c>themes/{theme}/{role}_01.png</c>). Hazards are a property
-    /// of the dungeon theme (not an individual tileset section), so every
-    /// section of the floor shares the theme's hazard floor textures.
-    /// </summary>
+    /// <summary>Default pack-relative path for a theme-level hazard surface; hazards are shared by every tileset section.</summary>
     public static string HazardTexturePath(string themeId, TileCode hazard)
     {
         string role = TileRules.ImpassableFloorName(hazard)
@@ -57,13 +36,7 @@ public static class DungeonTilesets
         return $"themes/{themeId}/{role}_01.png";
     }
 
-    /// <summary>
-    /// The theme's declared impassable-floor textures in canonical hazard
-    /// order: one <c>themes/{theme}/{role}_01.png</c> path per hazard in
-    /// <see cref="ThemeDef.ImpassableFloors"/>. Themes that declare no
-    /// hazards (legacy maps) return an empty list — no unused texture slots
-    /// are planned or manifested.
-    /// </summary>
+    /// <summary>The theme's declared hazard textures in canonical hazard order; empty when none are declared.</summary>
     public static IReadOnlyList<(TileCode Tile, string Path)> HazardTexturesOf(ThemeDef theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
@@ -82,7 +55,6 @@ public static class DungeonTilesets
         return result;
     }
 
-    /// <summary>All theme-level impassable-floor texture paths declared by <paramref name="theme"/>.</summary>
     public static IReadOnlyList<string> HazardTexturePaths(ThemeDef theme) =>
         HazardTexturesOf(theme).Select(entry => entry.Path).ToArray();
 
@@ -95,12 +67,7 @@ public static class DungeonTilesets
             : [new TilesetDef(DefaultTilesetId, "Main", theme.DisplayName, 1)];
     }
 
-    /// <summary>
-    /// Default pack-relative texture path for one tileset surface role variant
-    /// (<paramref name="variant"/> is 1-based). Single-tileset themes flatten
-    /// into <c>themes/{theme}/{role}_NN.png</c>; multi-tileset themes use a
-    /// per-tileset folder <c>themes/{theme}/tilesets/{tilesetId}/{role}_NN.png</c>.
-    /// </summary>
+    /// <summary>Default pack-relative path for one role variant (1-based); single-tileset themes flatten into <c>themes/{theme}/{role}_NN.png</c>, multi-tileset themes use a per-tileset folder.</summary>
     public static string DefaultTexturePath(
         string themeId, string tilesetId, bool singleTileset, string role, int variant)
     {
@@ -110,12 +77,7 @@ public static class DungeonTilesets
             : $"themes/{themeId}/tilesets/{tilesetId}/{file}";
     }
 
-    /// <summary>
-    /// Resolves the individual surface texture paths of one tileset index.
-    /// Explicit manifest lists are returned as-is; an omitted role resolves to
-    /// its default single variant (<c>_01.png</c>). Out-of-range indexes clamp
-    /// to the first tileset.
-    /// </summary>
+    /// <summary>Resolves one tileset's texture paths: explicit manifest lists as-is, omitted roles default to <c>_01.png</c>; out-of-range indexes clamp to the first tileset.</summary>
     public static TilesetTextures TexturesOf(ThemeDef theme, int index)
     {
         ArgumentNullException.ThrowIfNull(theme);
@@ -140,7 +102,6 @@ public static class DungeonTilesets
             [DefaultTexturePath(themeId, DefaultTilesetId, true, "door", 1)]);
     }
 
-    /// <summary>All individual texture paths of one tileset in wall/floor/ceiling/door order.</summary>
     public static IReadOnlyList<string> TexturePaths(ThemeDef theme, int index)
     {
         TilesetTextures textures = TexturesOf(theme, index);
@@ -152,7 +113,6 @@ public static class DungeonTilesets
         return paths;
     }
 
-    /// <summary>All individual texture paths of a theme, grouped by tileset in index order.</summary>
     public static IReadOnlyList<string> ArtPaths(ThemeDef theme)
     {
         IReadOnlyList<TilesetDef> list = TilesetsOf(theme);
@@ -172,13 +132,7 @@ public static class DungeonTilesets
             : [DefaultTexturePath(themeId, tilesetId, single, role, 1)];
     }
 
-    /// <summary>
-    /// Assigns a tileset index to every cell of <paramref name="grid"/> for a
-    /// multi-tileset theme and returns base36 row strings joined with '\n', or
-    /// null for single-tileset themes. Deterministic from
-    /// (theme tilesets, grid, floorSeed); uses its own derived RNG stream so
-    /// existing map generation output is unchanged.
-    /// </summary>
+    /// <summary>Assigns a tileset index to every cell, returning base36 rows joined with '\n' (null for single-tileset themes). Deterministic; uses its own derived RNG stream so map generation is unchanged.</summary>
     public static string? AssignCells(ThemeDef theme, Grid grid, long floorSeed)
     {
         ArgumentNullException.ThrowIfNull(theme);
@@ -200,7 +154,6 @@ public static class DungeonTilesets
             }
         }
 
-        // Pick one distinct seed cell per tileset (shuffled candidates, own RNG).
         var rng = new SeededRng(SeededRng.Mix(floorSeed, AssignmentStreamIndex));
         var shuffled = new List<Point>(cells);
         rng.Shuffle(shuffled);
@@ -252,10 +205,7 @@ public static class DungeonTilesets
         return string.Join("\n", rows);
     }
 
-    /// <summary>
-    /// The tileset index at (x, y) on a floor (0 for legacy/single-tileset
-    /// floors or out-of-range cells).
-    /// </summary>
+    /// <summary>The tileset index at (x, y); 0 for single-tileset floors or out-of-range cells.</summary>
     public static int IndexAt(FloorFile floor, int x, int y)
     {
         ArgumentNullException.ThrowIfNull(floor);

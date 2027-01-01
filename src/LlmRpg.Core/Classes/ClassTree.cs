@@ -2,18 +2,13 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Core.Classes;
 
-// Class tree models (spec Appendix A.3 / §8.2) + active theme pack facade.
-
 /// <summary>Per-level attribute increments for the six attributes (STR/VIT/INT/WIS/AGI/LUC).</summary>
 public record ClassGrowth(int Str, int Vit, int Int, int Wis, int Agi, int Luc);
 
 /// <summary>A class skill — stable id, display name, level gate and TP cost.</summary>
 public record SkillDef(string Id, string Name, int MinLevel, int TpCost);
 
-/// <summary>
-/// One class of a theme pack's class tree (spec §8.2). Base classes carry
-/// level-1 HP/TP pools (<see cref="BaseHp"/>, <see cref="BaseTp"/>).
-/// </summary>
+/// <summary>One class of a theme pack's class tree; base classes carry level-1 HP/TP pools.</summary>
 public record ClassDef(
     string Id,
     string Name,
@@ -27,7 +22,7 @@ public record ClassDef(
     int BaseHp = 0,
     int BaseTp = 0);
 
-/// <summary>The active theme pack's class tree facade (spec Appendix A.3 / §8.2).</summary>
+/// <summary>The active theme pack's class tree facade.</summary>
 public static class ClassTree
 {
     public static IReadOnlyList<ClassDef> All => ThemePackRegistry.Current.Classes;

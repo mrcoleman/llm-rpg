@@ -17,7 +17,6 @@ namespace LlmRpg.Inference;
 /// </summary>
 public sealed class Gemma4ChatTransform : IHistoryTransform
 {
-    /// <summary>Generation-prompt tail.</summary>
     public const string GenerationTail = "<|turn>model\n";
 
     public string HistoryToText(ChatHistory history)

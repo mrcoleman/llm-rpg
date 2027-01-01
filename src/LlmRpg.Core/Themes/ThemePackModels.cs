@@ -6,34 +6,12 @@ using LlmRpg.Core.Story;
 
 namespace LlmRpg.Core.Themes;
 
-// Theme pack runtime model (data-driven content packs). A pack owns all of
-// the theme-specific content the game used to hardcode in static C# tables:
-// races, classes/skills/abilities, items + consumables + blacksmith recipes,
-// dungeon themes (ordered, any count; each with one or more tilesets),
-// bestiary/species art keys, bosses, NPC roster, castles, town labels/art,
-// side quests, story copy/name pools and art style. The static catalog
-// facades (ThemeCatalog, ItemCatalog, ClassTree, ...) resolve the ACTIVE pack
-// through ThemePackRegistry, so engine rules stay shared while content is
-// data-driven.
+// Data-driven content packs: static catalog facades resolve the active pack
+// through ThemePackRegistry, so engine rules stay shared while content is data.
 
-/// <summary>A playable race in a theme pack (spec §8.1).</summary>
 public record RaceDef(string Id, string Name, ClassGrowth Modifiers);
 
-/// <summary>
-/// One tileset style/section owned by a dungeon theme. A theme may declare
-/// several tilesets (e.g. crypt halls, sewer channels, mixed sewer-through-
-/// crypt); dungeon generation assigns a tileset index per cell and stores the
-/// assignment on the floor. <see cref="Weight"/> biases the region sizes
-/// (≥ 1).
-///
-/// Each surface role owns one or more individual pack-relative PNG paths
-/// (<see cref="Walls"/>, <see cref="Floors"/>, <see cref="Ceilings"/>,
-/// <see cref="Doors"/>). A null list uses the single default variant for that
-/// role (<c>themes/{theme}/wall_01.png</c> etc. for a single-tileset theme,
-/// <c>themes/{theme}/tilesets/{tilesetId}/wall_01.png</c> for a multi-
-/// tileset theme); additional variants are declared explicitly in the
-/// manifest (<c>_02.png</c>, ...) or by count.
-/// </summary>
+/// <summary>One tileset style owned by a theme; generation assigns an index per cell and <see cref="Weight"/> (≥ 1) biases region sizes. A null surface list uses the single default variant; extra variants are explicit manifest paths.</summary>
 public record TilesetDef(
     string Id,
     string Name,
@@ -45,10 +23,8 @@ public record TilesetDef(
     IReadOnlyList<string>? Doors = null,
     SurfaceMaterialsDef? SurfaceMaterials = null);
 
-/// <summary>One bestiary species -> battle-art key mapping (spec §15.8).</summary>
 public record BestiaryEntry(string Id, string Name, string ArtKey);
 
-/// <summary>A theme-pack NPC roster entry (spec §7.1).</summary>
 public record NpcDef(
     string Id,
     string Name,
@@ -59,16 +35,11 @@ public record NpcDef(
     IReadOnlyList<string> CannedLines,
     string ThinkingFlavor);
 
-/// <summary>One town location role (stable routing id) + theme label/flavor/art.</summary>
 public record TownLocationDef(string Role, string Label, string Flavor, string Art);
 
-/// <summary>
-/// The town identity of a theme pack: name, tagline (the hub flavor line is
-/// <c>{Name} — {Tagline}</c>) and the eight location rows in hub order.
-/// </summary>
+/// <summary>Town identity: hub flavor is <c>{Name} — {Tagline}</c>; locations are in hub order.</summary>
 public record TownDef(string Name, string Tagline, IReadOnlyList<TownLocationDef> Locations)
 {
-    /// <summary>Looks up a location by its stable role id.</summary>
     public TownLocationDef Location(string role) =>
         Locations.FirstOrDefault(l => l.Role == role)
             ?? throw new KeyNotFoundException($"Unknown town location role '{role}' in pack town.");
@@ -77,12 +48,7 @@ public record TownDef(string Name, string Tagline, IReadOnlyList<TownLocationDef
 /// <summary>Story chapter guidance templates ({chapter}, {count}).</summary>
 public record ChapterGuidanceDef(string Opening, string Middle, string Final);
 
-/// <summary>
-/// The stub-arc narrative sentence pools: first-sentence templates by chapter
-/// role and optional second-sentence pools. Templates may reference
-/// <c>{theme_ref}</c>, <c>{boss_name}</c>, <c>{chapter}</c>, <c>{length}</c>,
-/// <c>{previous_ref}</c> and <c>{theme_role}</c>.
-/// </summary>
+/// <summary>Stub-arc sentence pools by chapter; templates may use <c>{theme_ref}</c>, <c>{boss_name}</c>, <c>{chapter}</c>, <c>{length}</c>, <c>{previous_ref}</c>, <c>{theme_role}</c>.</summary>
 public record StubStoryDef(
     IReadOnlyList<string> Opening,
     IReadOnlyList<string> Middle,
@@ -91,10 +57,6 @@ public record StubStoryDef(
     IReadOnlyList<string> MiddleSecond,
     IReadOnlyList<string> FinalSecond);
 
-/// <summary>
-/// All theme-specific story/name-pool data consumed by campaign generation
-/// and prompts.
-/// </summary>
 public record StoryPackDef(
     string CampaignTheme,
     ChapterGuidanceDef ChapterGuidance,
@@ -108,15 +70,9 @@ public record StoryPackDef(
     StubStoryDef Stub,
     string EpilogueFallback);
 
-/// <summary>A material-only surface prompt spec per tileset role.</summary>
 public record SurfaceMaterialsDef(string Wall, string Floor, string Ceiling);
 
-/// <summary>
-/// Art-direction metadata: human description + prompt prefix/negative. The
-/// optional <see cref="TilesetPrefix"/> overrides the prefix for legacy
-/// tileset prompts; <see cref="SurfaceStyle"/> is the neutral material-only
-/// style clause used for wall/floor/ceiling/door/hazard surface textures.
-/// </summary>
+/// <summary>Art-direction metadata. <see cref="TilesetPrefix"/> overrides the prefix for tileset prompts; <see cref="SurfaceStyle"/> is the neutral material-only clause for surface textures.</summary>
 public record ArtStyleDef(
     string Description,
     string Prefix,
@@ -124,9 +80,6 @@ public record ArtStyleDef(
     string? TilesetPrefix = null,
     string? SurfaceStyle = null);
 
-/// <summary>
-/// One blacksmith recipe (craft or upgrade) from a theme pack (spec §10).
-/// </summary>
 public record RecipeDef(
     string Id,
     string Name,
@@ -136,11 +89,7 @@ public record RecipeDef(
     int GoldCost,
     int ShardCost);
 
-/// <summary>
-/// A fully loaded, validated theme pack. Instances are immutable and carry
-/// their source directory (for asset resolution) plus dictionary indexes used
-/// by the static catalog facades.
-/// </summary>
+/// <summary>Immutable loaded pack with its source directory and lookup indexes.</summary>
 public sealed class ThemePack
 {
     public required string RootDir { get; init; }
@@ -165,7 +114,6 @@ public sealed class ThemePack
     public required IReadOnlyList<SideQuestDef> SideQuests { get; init; }
     public required StoryPackDef Story { get; init; }
 
-    /// <summary>The pack's asset root: <c>&lt;RootDir&gt;/assets</c>.</summary>
     public string AssetsRoot => Path.Combine(RootDir, "assets");
 
     public IReadOnlyDictionary<string, ThemeDef> ThemesById { get; init; } = null!;

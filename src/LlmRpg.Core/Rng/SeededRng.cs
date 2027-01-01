@@ -1,27 +1,19 @@
 namespace LlmRpg.Core.Rng;
 
 /// <summary>
-/// Deterministic pseudo-random number generator based on SplitMix64, seeded
-/// from a campaign-scoped <see cref="long"/> seed.
+/// SplitMix64 generator fully determined by a campaign-scoped seed, so
+/// generated content is deterministic and replayable. No <see cref="System.Random"/>,
+/// wall clock, or GUIDs. Use <see cref="Mix(long, long)"/> for independent
+/// sub-seeds without disturbing the main stream.
 /// </summary>
-/// <remarks>
-/// Spec Appendix A.1 rule 6: all RNG derives from the campaign-scoped seed,
-/// so maps are deterministic and replayable. The only state is the SplitMix64
-/// stream position — no <see cref="System.Random"/>, wall clock, or GUIDs.
-/// Use <see cref="Mix(long, long)"/> to derive independent sub-seeds
-/// (quest index, floor index, …) without disturbing the main stream.
-/// </remarks>
 public sealed class SeededRng
 {
-    /// <summary>Golden-ratio constant used by SplitMix64 (and by <see cref="Mix"/>).</summary>
     private const ulong GoldenRatio = 0x9E3779B97F4A7C15UL;
 
     private ulong _state;
 
-    /// <summary>The seed this generator was created from; never changes.</summary>
     public long Seed { get; }
 
-    /// <summary>Creates a generator whose output stream is fully determined by <paramref name="seed"/>.</summary>
     public SeededRng(long seed)
     {
         Seed = seed;
@@ -29,25 +21,15 @@ public sealed class SeededRng
     }
 
     /// <summary>
-    /// Deterministically derives a sub-seed from two longs (e.g. a campaign
-    /// seed combined with a quest index) by hashing <c>a * goldenRatio + b</c>
-    /// through the SplitMix64 finalizer.
+    /// Pure, order-sensitive sub-seed derivation: hashes
+    /// <c>a * goldenRatio + b</c> through the SplitMix64 finalizer without
+    /// touching RNG state.
     /// </summary>
-    /// <remarks>
-    /// Pure function — no RNG state is touched, and the same inputs always
-    /// yield the same result. The combination is order-sensitive:
-    /// <c>Mix(a, b) != Mix(b, a)</c> for (essentially) all distinct pairs.
-    /// </remarks>
     public static long Mix(long a, long b) =>
         (long)Finalize((ulong)a * GoldenRatio + (ulong)b);
 
-    /// <summary>
-    /// Returns a uniformly distributed integer in
-    /// [<paramref name="minInclusive"/>, <paramref name="maxExclusive"/>).
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// Thrown when <c>minInclusive &gt;= maxExclusive</c> (the range is empty).
-    /// </exception>
+    /// <summary>Returns a uniform integer in [<paramref name="minInclusive"/>, <paramref name="maxExclusive"/>).</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <c>minInclusive &gt;= maxExclusive</c>.</exception>
     public int NextInt(int minInclusive, int maxExclusive)
     {
         if (minInclusive >= maxExclusive)
@@ -58,22 +40,15 @@ public sealed class SeededRng
 
         // Span in long so the full int range (span up to 2^32 - 1) cannot overflow.
         long span = (long)maxExclusive - minInclusive;
-        long offset = (long)(NextDouble() * span); // offset in [0, span - 1]
-        return (int)(minInclusive + offset);       // result in [min, max - 1]
+        long offset = (long)(NextDouble() * span);
+        return (int)(minInclusive + offset);
     }
 
-    /// <summary>
-    /// Returns a uniformly distributed double in [0, 1), consuming 53 bits of
-    /// randomness from one SplitMix64 draw.
-    /// </summary>
+    /// <summary>Returns a uniform double in [0, 1), using 53 bits from one SplitMix64 draw.</summary>
     public double NextDouble() => (NextUInt64() >> 11) * (1.0 / 9007199254740992.0);
 
-    /// <summary>
-    /// Returns <c>true</c> with probability <paramref name="p"/>.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// Thrown when <paramref name="p"/> is outside [0, 1].
-    /// </exception>
+    /// <summary>Returns <c>true</c> with probability <paramref name="p"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="p"/> is outside [0, 1].</exception>
     public bool Chance(double p)
     {
         if (p < 0.0 || p > 1.0)
@@ -85,14 +60,8 @@ public sealed class SeededRng
         return NextDouble() < p;
     }
 
-    /// <summary>
-    /// Picks a uniformly random element from <paramref name="items"/>.
-    /// </summary>
-    /// <exception cref="ArgumentException">
-    /// Thrown when <paramref name="items"/> is empty — specifically an
-    /// <see cref="ArgumentOutOfRangeException"/> (a subclass of
-    /// <see cref="ArgumentException"/>, chosen as the documented failure mode).
-    /// </exception>
+    /// <summary>Picks a uniform element from <paramref name="items"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="items"/> is empty.</exception>
     public T Pick<T>(IReadOnlyList<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -104,10 +73,7 @@ public sealed class SeededRng
         return items[NextInt(0, items.Count)];
     }
 
-    /// <summary>
-    /// Shuffles <paramref name="items"/> in place using the Fisher–Yates
-    /// algorithm; the multiset of elements is preserved.
-    /// </summary>
+    /// <summary>Shuffles <paramref name="items"/> in place (Fisher–Yates).</summary>
     public void Shuffle<T>(IList<T> items)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -118,14 +84,12 @@ public sealed class SeededRng
         }
     }
 
-    /// <summary>Advances the SplitMix64 stream and returns the next raw 64-bit word.</summary>
     private ulong NextUInt64()
     {
         _state += GoldenRatio;
         return Finalize(_state);
     }
 
-    /// <summary>The standard SplitMix64 finalizer (output mixer).</summary>
     private static ulong Finalize(ulong z)
     {
         z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;

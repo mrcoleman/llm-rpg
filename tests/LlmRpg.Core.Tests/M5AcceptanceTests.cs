@@ -12,118 +12,17 @@ using LlmRpg.Core.Town;
 
 namespace LlmRpg.Core.Tests;
 
-// Suite encoding the §20 M5 acceptance gate's HEADLESS half (T5.1 — the
-// sign-off evidence for "Dungeon crawl: exploration scene, battles, random
-// encounters (§12.8), scaling, persistence, travel list | Dive → fight →
-// flag → return loop playable" + §18 Core testing: "seeded generator
-// invariants ..., combat simulations, save round-trips, level scaling
-// curves. No LLM, no display — runs in CI"). The suite adds the 50th
-// suite to the Core harness (49 → 50; the plan's "40th" is the pre-rebase
-// numbering). Reflection-discovered — Program.cs is not edited.
-//
-// ONE deterministic script over the CampaignFactory fixture at fixed seed
-// 2633 (campaign_00000a49), no wall clock / System.Random / GUIDs in the
-// game logic (Guid.NewGuid is used ONLY to name disposable temp roots under
-// Path.GetTempPath()/opencode — the real data dir is NEVER touched; the temp
-// roots are created by the fixture and removed in finally). Every check
-// drives Core DIRECTLY — no CLI, no window, no model. The script runs twice
-// over two temp roots: equal results and byte-identical campaign files
-// across runs prove the determinism contract.
-//
-// FIXTURE RATIONALE (judgment call — fixed seeds, not the M2/M3/M4 12345):
-// seed 2633 is the first scanned seed whose StubArcGenerator starter quest
-// declares a SINGLE Monster-purpose flag and whose single-floor starter
-// crypt's monster placement lies inside one encounter interval from the
-// entrance (path 8 steps, rolled interval 10). That lets the gate's
-// dive → fight → flag → return loop run entirely on the TRAVELABLE quest-1
-// dungeon:
-//   - starter quest q_the_forgotten_vault_1 / dg_crypt_01 (crypt, Lv 3,
-//     1 floor, encounter rate 12) declares only opened_crypt_vault
-//     (Monster), placed at 0:(7,19) for party crypt_band0_vermin;
-//   - the final story quest q_the_hollow_lantern_8 / dg_goblin_warrens_08
-//     (goblin_warrens, Lv 45, 4 floors, encounter rate 12) carries the boss
-//     pitmaster_grok — QuestBinder's "boss_" + BossId placement
-//     kindled_goblin_warrens_beacon at 2:(7,11) — supplying the high-level TPK leg
-//     (the fresh low-level roster wipes to a level-45 random encounter)
-//     and the ForBoss victory leg (a hand-built level-30 full-pool strong
-//     roster wins the boss tile; the game roster loses to the Lv-45 boss
-//     by design, so the victory path needs a strong fixture).
-//
-// SEED → OUTCOME CHAIN (the deterministic script's six card bullets):
-//   1. Dive: DungeonRunner.Load spawns dg_crypt_01 at 0:(0,20) with 0
-//      steps; RollEncounters arms the exact interval 10 (D3 recipe);
-//      counter starts 0; interval 0 before arming (Spawn = un-rolled).
-//   2. Fight: the hand-crafted tour (WalkTour.FindPath + the POC 2
-//      Move/drain loop) reaches the Q tile 0:(7,19) in 8 steps — no random
-//      encounter yet (8 < 10) — emitting MonsterMarker with detail
-//      "party crypt_band0_vermin — combat TBD — simulate victory".
-//      PrepareTileBattle composes the persisted active roster + 3
-//      crypt_band0_vermin (ForParty at Lv 3, SourceTileKey "0:7,19").
-//      The scripted all-Attack BattleSession wins (Victory); ResolveOutcome
-//      pays xp/gold/loot and persists party.json + inventory.json;
-//      SimulateVictory fires FlagSet(opened_crypt_vault) then
-//      SimulatedVictory and clears 0:7,19; the D12 union merge lands
-//      opened_crypt_vault in world.json; EvaluateQuests promotes quest 1 to
-//      ready_to_turn_in (the §11.3 loop's flag half).
-//   3. Random: step 9 (counter 9) is silent; step 10 fires
-//      RandomEncounter "random encounter after 10 steps — from around the
-//      corner" and resets the counter (interval holds — D4). The cleared Q
-//      cell stays silent. PrepareRandomBattle draws crypt_band0_goblins ×2
-//      (DrawParty honored, SourceTileKey null); the scripted all-Attack
-//      session wins; ResolveOutcome applies + persists rewards and leaves
-//      the consumed tile untouched.
-//   4. Return: AfterDungeonTrip(1, Morning) → (1, Afternoon) written to
-//      campaign.json; the state-file round-trip (step 11, counter 1,
-//      interval 10, visited 9, cleared 0:7,19, flags opened_crypt_vault)
-//      reloads identically via DungeonRunner.Load; no re-roll while the
-//      persisted interval > 0; stepping back onto the cleared Q cell is
-//      silent.
-//   5. TPK: the Lv 45 final dungeon dg_goblin_warrens_08 rolls interval 12; the
-//      back-and-forth walk fires RandomEncounter at exactly step 12; the
-//      drawn goblin_warrens_band2_1 ×4 wipes the roster (Defeat); ResolveOutcome
-//      spends gold / 10 (15 of 159), persists all active at Hp 0 (reserves
-//      untouched); the TPK flow re-rolls encounters (interval re-derives
-//      identically, counter 0), saves the state (no dungeon reset) and
-//      advances the clock to Evening (TPK counts as a trip); re-entry
-//      resumes at step 12 / visited 2 / counter 0 and walks again.
-//   6. Boss: the final quest's monster placement carries boss_pitmaster_grok at
-//      2:(7,11); PrepareTileBattle strips "boss_" → BossCatalog id →
-//      MonsterStats.ForBoss (ONE IsBoss elite: Pitmaster Grok — the strong
-//      fixture roster wins the all-Attack session; ResolveOutcome pays and
-//      persists; SimulateVictory fires kindled_goblin_warrens_beacon + clears
-//      2:7,11; the D12 merge lands the flag in world.json beside the
-//      earlier opened_crypt_vault).
-//
-// Combat assertions follow the house tunable rule: exact outcomes and the
-// pinned fixture values the script relies on (seed-derived interval, path
-// length, step counts, coordinates, flag names) are asserted, while payout
-// amounts are checked as invariants (gold delta = reward gold, equal xp
-// split, loot landed, TPK penalty = CombatRewards.TpkPenaltyGold =
-// gold / 10) rather than magic retuneable outputs.
-
-/// <summary>
-/// Suite encoding the §20 M5 acceptance gate's headless half (T5.1 — the
-/// 50th Core suite): one deterministic CampaignFactory-fixture script
-/// covering dive (load + encounter roll), tile fight (MonsterMarker →
-/// PrepareTileBattle → BattleSession all-Attack → Victory → ResolveOutcome →
-/// SimulateVictory → D12 flag merge), random encounter at the interval
-/// (PrepareRandomBattle → session → outcome), return (AfterDungeonTrip +
-/// state round-trip/re-entry), TPK (high-level Defeat → gold / 10 penalty →
-/// state persists → retry-able) and the boss tile (ForBoss single elite →
-/// victory path), plus cross-run determinism (equal transcript +
-/// byte-identical campaign files across two temp roots).
-/// </summary>
+// §20 M5 acceptance gate (headless, T5.1): dive, tile fight, random encounter,
+// return round-trip, TPK, boss tile, cross-run determinism — all Core-direct.
+// Seed 2633 = first scanned seed whose starter quest has a single Monster flag
+// within one encounter interval of the entrance and whose final dungeon
+// supplies the Lv 45 TPK leg + boss tile; payouts are asserted as invariants.
 public static class M5AcceptanceTests
 {
-    // ═══ Fixture constants (the ONE block — the M2/M3/M4 acceptance suite idiom) ═══
-
-    /// <summary>The fixture campaign name.</summary>
     private const string CampaignName = "Test Campaign";
 
-    /// <summary>The fixture premise.</summary>
     private const string Premise = "The duke is dead; the roads are bandit-riddled.";
 
-    /// <summary>The fixed campaign seed (see the fixture-rationale header comment).</summary>
     private const long FixtureSeed = 2633;
 
     /// <summary>The fixed fixture campaign id (<c>campaign_{2633:x8}</c>).</summary>
@@ -141,28 +40,21 @@ public static class M5AcceptanceTests
     /// <summary>The final dungeon's rolled §12.8 interval (pinned fixture value).</summary>
     private const int FinalInterval = 12;
 
-    /// <summary>The starter monster placement's floor.</summary>
     private const int StarterMonsterFloor = 0;
 
-    /// <summary>The starter monster placement's x coordinate.</summary>
     private const int StarterMonsterX = 7;
 
-    /// <summary>The starter monster placement's y coordinate.</summary>
     private const int StarterMonsterY = 19;
 
-    /// <summary>The starter monster placement's party id (ForParty archetype).</summary>
     private const string StarterMonsterParty = "crypt_band0_vermin";
 
     /// <summary>The starter quest's monster-purpose flag (also the Q tile's flag).</summary>
     private const string StarterFlag = "opened_crypt_vault";
 
-    /// <summary>The final quest's boss monster-purpose flag.</summary>
     private const string BossFlag = "kindled_goblin_warrens_beacon";
 
-    /// <summary>The starter monster tile's cell key (<see cref="DungeonCells.CellKey"/>).</summary>
     private const string StarterMonsterCellKey = "0:7,19";
 
-    /// <summary>The boss tile's cell key.</summary>
     private const string BossCellKey = "2:7,11";
 
     /// <summary>The hand-built strong roster's level (boss victory fixture — see header).</summary>
@@ -180,7 +72,6 @@ public static class M5AcceptanceTests
         string rootB = NewTempRoot();
         try
         {
-            // The ONE deterministic script — run twice over two temp roots.
             string transcriptA = RunScript(rootA);
             string transcriptB = RunScript(rootB);
 
@@ -196,12 +87,9 @@ public static class M5AcceptanceTests
         }
     }
 
-    // ═══ The script: dive → fight → random → return → TPK → boss ═══
-
     /// <summary>
-    /// Runs the §20 M5 headless gate script over <paramref name="root"/>
-    /// (every section asserts internally) and returns a deterministic
-    /// transcript for the cross-run comparison.
+    /// Runs the gate script (every section asserts internally); the returned
+    /// transcript feeds the cross-run comparison.
     /// </summary>
     private static string RunScript(string root)
     {
@@ -211,7 +99,6 @@ public static class M5AcceptanceTests
             new CampaignOptions(CampaignName, Premise, FixtureSeed, repo, null));
         string campaignId = created.Id;
 
-        // ---- Fixture pins ----
         Checks.Equal(FixtureCampaignId, campaignId, "fixture: seed 2633 produces campaign_00000a49");
         StoryArcFile arc = repo.ReadArc(campaignId);
         WorldState world = repo.ReadWorld(campaignId);
@@ -246,8 +133,6 @@ public static class M5AcceptanceTests
             "fixture: the active quest-1 dungeon is travelable (D8)");
         Checks.True(!QuestOps.IsTravelable(world, FinalDungeonId),
             "fixture: the final story quest's dungeon is not travelable yet (D8 — hidden successor)");
-
-        // ═══ 1 — Dive: Load + RollEncounters (pin interval + step count) ═══
 
         DungeonFile starterDungeon = repo.ReadDungeon(campaignId, StarterDungeonId);
         Checks.Equal("crypt", starterDungeon.ThemeId, "dive: the starter dungeon's theme");
@@ -301,8 +186,6 @@ public static class M5AcceptanceTests
 
         transcript.AppendLine(
             $"dive: interval={runner.State.EncounterInterval};spawn={runner.FloorIndex}:{runner.Position};steps={runner.State.StepsTaken};counter={runner.State.StepsSinceEncounter}");
-
-        // ═══ 2 — Fight: walk to the monster tile → tile battle → flag → merge ═══
 
         List<TileEvent> walkEvents = WalkToCell(
             runner, (StarterMonsterFloor, StarterMonsterX, StarterMonsterY),
@@ -421,7 +304,6 @@ public static class M5AcceptanceTests
         Checks.True(!runner.SimulateVictory(),
             "fight: re-simulating the cleared cell returns false (once-only)");
 
-        // D12 flag union merge into world.json (QuestOps.SetFlag is the union pattern).
         WorldState mergedWorld = repo.ReadWorld(campaignId);
         foreach (string fired in runner.State.Flags)
         {
@@ -452,8 +334,6 @@ public static class M5AcceptanceTests
             $"tileHp={string.Join(",", tileSession.FinalState.Take(tilePlan.Party.Count).Select(c => c.Hp))};" +
             $"tileReward={tileResolved.Rewards!.Xp}/{tileResolved.Rewards.Gold}/{tileResolved.Rewards.Items.Count};" +
             $"gold={tileResolved.Inventory.Gold};flag={StarterFlag};cleared={StarterMonsterCellKey}");
-
-        // ═══ 3 — Random: step to the interval → RandomEncounter → battle ═══
 
         // From the cleared Q tile 0:(7,19): West to (6,19) is step 9 (silent),
         // East back to (7,19) is step 10 — the interval fires and the cleared
@@ -574,8 +454,6 @@ public static class M5AcceptanceTests
             $"randomReward={randomResolved.Rewards!.Xp}/{randomResolved.Rewards.Gold}/{randomResolved.Rewards.Items.Count};" +
             $"gold={randomResolved.Inventory.Gold}");
 
-        // ═══ 4 — Return: AfterDungeonTrip + state-file round-trip ═══
-
         CampaignMeta metaBeforeExit = repo.ReadCampaignMeta(campaignId);
         Checks.Equal(1, metaBeforeExit.Day, "return: a fresh campaign starts on day 1");
         Checks.Equal("morning", metaBeforeExit.Time, "return: a fresh campaign starts in the morning");
@@ -626,8 +504,6 @@ public static class M5AcceptanceTests
         Checks.Equal(1, repo.ReadWorld(campaignId).Flags.Count(f => f == StarterFlag),
             "return: the exit D12 merge is idempotent");
 
-        // Re-entered resume continues: stepping onto the cleared Q cell is
-        // silent and the counter keeps counting toward the next interval.
         StepResult resumedStep = resumed.Move(Direction.East);
         List<TileEvent> resumedEvents = [.. resumed.DrainEvents()];
         Checks.Equal(StepResult.Moved, resumedStep, "return: the resumed runner moves again");
@@ -644,8 +520,6 @@ public static class M5AcceptanceTests
             $"resumed={resumed.FloorIndex}:{resumed.Position};steps={resumed.State.StepsTaken};" +
             $"counter={resumed.State.StepsSinceEncounter};interval={resumed.State.EncounterInterval};" +
             $"visited={resumed.State.Visited.Count};cleared={string.Join(",", resumed.State.ClearedCells)}");
-
-        // ═══ 5 — TPK: high-level random encounter wipes the low-level party ═══
 
         DungeonFile finalDungeon = repo.ReadDungeon(campaignId, FinalDungeonId);
         Checks.Equal("goblin_warrens", finalDungeon.ThemeId, "TPK: the final dungeon's theme is goblin_warrens");
@@ -756,9 +630,6 @@ public static class M5AcceptanceTests
         CheckSameJson(tpkResolved.Inventory, repo.ReadInventory(campaignId),
             "TPK: inventory.json round-trips equal to the resolved inventory");
 
-        // TPK wake domain half (D7/D8/D9): the dungeon state persists (no
-        // reset), the encounter roll re-derives on re-entry (fresh counter),
-        // the TPK counts as a trip (AfterDungeonTrip), and re-entry resumes.
         finalRunner.RollEncounters(FixtureSeed);
         Checks.Equal(FinalInterval, finalRunner.State.EncounterInterval,
             "TPK: the TPK re-entry roll re-derives the identical interval (12, D3)");
@@ -826,8 +697,6 @@ public static class M5AcceptanceTests
             $"hp={string.Join(",", tpkResolved.Party.Active.Select(c => c.Hp))};" +
             $"resumedSteps={tpkResumed.State.StepsTaken};resumedVisited={tpkResumed.State.Visited.Count};" +
             $"time={repo.ReadCampaignMeta(campaignId).Time}");
-
-        // ═══ 6 — Boss tile: ForBoss single elite + victory path ═══
 
         FlagPlacement bossPlacement = finalDungeon.Flags.Single(p => p.Purpose == "monster");
         Checks.Equal(BossFlag, bossPlacement.Name,
@@ -1006,13 +875,10 @@ public static class M5AcceptanceTests
             "determinism: no .tmp file lingers under the root (atomic writes)");
     }
 
-    // ---- Scripted battle helper ----
-
     /// <summary>
-    /// Plays <paramref name="session"/> to completion with the deterministic
-    /// all-Attack script: every paused player actor attacks the first living
-    /// enemy (the M1 placeholder-policy target idiom) and the full log is
-    /// drained in execution order. Returns the complete battle log.
+    /// Plays the session to completion with the deterministic all-Attack script
+    /// (every paused player actor attacks the first living enemy — the M1
+    /// placeholder-policy idiom); returns the full battle log.
     /// </summary>
     private static List<BattleLogEntry> PlayAllAttack(BattleSession session)
     {
@@ -1050,11 +916,7 @@ public static class M5AcceptanceTests
         throw new InvalidOperationException($"{what}: the session has no outcome yet.");
     }
 
-    /// <summary>
-    /// Re-seats the active roster as a hand-built strong fixture: level
-    /// <see cref="BossVictoryPartyLevel"/>, zeroed exp and full derived
-    /// Hp/Tp pools (the boss-victory fixture — see the file header).
-    /// </summary>
+    /// <summary>Hand-built strong roster fixture for the boss-victory leg (see the file header).</summary>
     private static PartyFile StrongPartyFixture(PartyFile party)
     {
         var boosted = new List<Character>(party.Active.Count);
@@ -1066,8 +928,6 @@ public static class M5AcceptanceTests
         }
         return party with { Active = boosted };
     }
-
-    // ---- Dive helpers (the WalkTour / POC 2 tour pattern) ----
 
     /// <summary>
     /// Walks <paramref name="runner"/> to <paramref name="target"/>: aligns
@@ -1265,13 +1125,10 @@ public static class M5AcceptanceTests
         return -1;
     }
 
-    // ---- IO / assertion helpers ----
-
     /// <summary>A Guid-named temp root path under GetTempPath()/opencode (NOT created — the fixture creates it).</summary>
     private static string NewTempRoot() =>
         Path.Combine(Path.GetTempPath(), "opencode", "llm-rpg-m5acceptance-" + Guid.NewGuid().ToString("N"));
 
-    /// <summary>Removes the temp root if it exists.</summary>
     private static void CleanupTempRoot(string root)
     {
         if (Directory.Exists(root))
@@ -1296,7 +1153,6 @@ public static class M5AcceptanceTests
         ];
     }
 
-    /// <summary>The summed stack quantity the inventory holds of <paramref name="itemId"/>.</summary>
     private static int HeldQty(InventoryFile inventory, string itemId) =>
         inventory.Items.Where(item => item.ItemId == itemId).Sum(item => item.Qty);
 }

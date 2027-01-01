@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using LlmRpg.Core;
+using LlmRpg.Core.Settings;
 using LlmRpg.Core.Story;
 using LlmRpg.Core.Themes;
 using LlmRpg.Game.Assets;
@@ -13,99 +14,34 @@ using LlmRpg.Game.Ui;
 
 namespace LlmRpg.Game.Scenes;
 
-// M6 T2.3 — the campaign loading scene (spec §5.1 L117–125, §6.2, §13.1;
-// D3, D4, D14): the CHRONICLER-ATTEMPT loading screen. TitleScene (T2.4)
-// constructs this scene ONLY when the chronicler path is chosen — the D3
-// stub fast path stays synchronous in TitleScene and never enters here; this
-// scene does NOT consult LLMRPG_ARC.
-//
-// WORKER TASK (ctor — §17 threading contract): the ctor starts ONE
-// thread-pool task (Task.Run — model work NEVER runs on the render thread;
-// D2: the adapter's blocking Request is called from inside that worker):
-//   1. RaonRuntimeConfig.Build(rosterLoaded: true) → RaonDialogueEngine →
-//      ChroniclerCallAdapter. The adapter OWNS the engine (Dispose disposes
-//      it — do not separately dispose the engine); the using scope ends on
-//      the worker after generation completes.
-//   2. await adapter.StartAsync(); check adapter.ModelAvailable (true only
-//      after a real backend loaded — D3/D4).
-//      Build(rosterLoaded: true) decision: the bool selects the shared
-//      ActionGrammar.DialogArray — the verified chronicler/epilogue action-
-//      array protocol (accepts string set_flag values + the action types +
-//      think-aware root; m3 D8). The roster itself is irrelevant to
-//      generation and is not loaded here.
-//   3. D4 mapping — campaign creation NEVER fails on the LLM path:
-//      - engine setup/start throws OR !ModelAvailable → enqueue
-//        "no model — stub arc written" and create with Arc: null (stub);
-//      - model available → ChroniclerArcGenerator(adapter, progress →
-//        ConcurrentQueue<string>) → CampaignFactory.Create(Arc: generator);
-//        the generator's "Quest {k+1} of {N} written…" callback lines are
-//        enqueued verbatim;
-//      - ANY chronicler-generation exception (adapter throw,
-//        ChroniclerGenerationException, anything) → enqueue
-//        "chronicler failed — stub arc written" and create with Arc: null;
-//      - if even the stub creation throws → REAL failure result (error
-//        message → Update calls onError + pops back to the title).
-//   4. The worker writes the immutable result record LAST (volatile field —
-//      the §17 buffered-event pattern, pointer-LAST; D14 abandonment-safe:
-//      the task's writes are atomic + pointer-LAST, so abandoning the screen
-//      never leaves a half-pointed campaign on disk).
-//
-// COMPLETION DRAIN (Update — render thread, NO locks): each frame drains the
-// ConcurrentQueue progress lines into a capped render-thread list (oldest-
-// first) and, once the volatile result is non-null, performs the explicit
-// completion handoff: host.TryLoadCampaign (render-thread file IO — the
-// card-sanctioned explicit action; the host method is all-or-nothing + runs
-// QuestOps.EvaluateQuests) → pop self → push TownScene (the castle reveal:
-// TownScene's label reads meta.CastleVariant — the Chronicler's pick, D14).
-// Real failure → onError?.Invoke(message) + pop self (the title re-shows and
-// toasts via the callback; town is never pushed). A _handled bool guards
-// against double handling; no Autosave is called here.
-//
-// INPUT: Esc is INERT for the scene's whole life — Update ignores the
-// keyboard while generation runs (D14: abandonment is safe because the
-// worker's writes are atomic + pointer-LAST; there is no cancel — the
-// generation runs to completion on the pool). ExitRequested is always false:
-// the scene never exits the game — it pops or transitions to town.
+// CampaignLoadingScene — campaign loading / multi-phase generation screen.
+// TitleScene constructs it for every new campaign; it never consults
+// LLMRPG_ARC. The ctor starts ONE Task.Run worker (model work never runs on
+// the render thread): Build options -> engine -> ChroniclerCallAdapter
+// (the adapter owns the engine), one startup retry + best-effort warmup,
+// CampaignScriptGenerator, then CampaignFactory.Create. NO stub fallback:
+// a no-model startup, generation or factory failure becomes the error
+// result; the render thread shows the error screen and Enter/Esc exits.
+// The worker writes the immutable result LAST (volatile, pointer-LAST),
+// so abandoning the scene never leaves a half-pointed campaign on disk.
+// Update drains the progress queue (no locks) and, on completion, does the
+// explicit render-thread TryLoadCampaign handoff -> pop self -> TownScene.
+// While generation runs the keyboard is inert; on the error screen
+// Enter/Esc sets ExitRequested.
 
 /// <summary>
-/// M6 T2.3 — the campaign loading scene (spec §5.1, §6.2, §13.1; D3, D4,
-/// D14): shows the §5.1 chronicle line, live progress lines from the
-/// <see cref="ChroniclerArcGenerator"/> callback and the dim CPU-minutes
-/// note while a background thread-pool task runs the Chronicler generation
-/// + <see cref="CampaignFactory.Create"/>. On completion the render thread
-/// loads the new campaign through <see cref="TownGame.TryLoadCampaign"/> and
-/// pushes <see cref="TownScene"/> (the castle reveal); on a real creation
-/// failure it invokes the onError callback and pops back to the title.
+/// Shows the chronicle line and live generation progress while a worker
+/// thread runs the multi-phase generation + <see cref="CampaignFactory.Create"/>.
+/// On completion the render thread loads the campaign through
+/// <see cref="TownGame.TryLoadCampaign"/> and pushes <see cref="TownScene"/>.
+/// Failures show an error screen (Enter/Esc → exit); there is no stub fallback.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Chronicler-attempt path ONLY (D3): the stub fast path stays synchronous
-/// in TitleScene — this scene never consults <c>LLMRPG_ARC</c>. Internal
-/// stub fallback on setup/start failure, <c>!ModelAvailable</c> or any
-/// generation exception (D4 — creation never fails on the LLM path).
-/// </para>
-/// <para>
-/// Threading contract (§17, D2/D14): the ctor starts a <c>Task.Run</c>
-/// worker; the worker alone touches the engine/adapter/factory and writes
-/// the progress queue + the volatile result (LAST write, pointer-LAST). The
-/// render thread's <see cref="Update"/> drains the queue and reads the
-/// result without locks; <see cref="Draw"/> reads render-thread state only.
-/// </para>
-/// <para>
-/// Esc is inert while generation runs (D14 abandonment-safe); <see
-/// cref="ExitRequested"/> stays false — the scene pops or transitions, it
-/// never exits the game.
-/// </para>
-/// </remarks>
 public sealed class CampaignLoadingScene : ITownScene
 {
-    // ═══ Tunable constants (ONE block per file — the card's rule) ═══
+    // Tunable constants.
 
-    // The virtual canvas (VirtualScreen 1024×576 UI units) — the layout anchors below.
-
-    // Layout anchors — the centered card panel (the §5.1 line + the progress
-    // block inside it — the title-screen chrome language) and the
-    // bottom-anchored dim CPU note.
+    // Layout anchors — centered card panel + bottom-anchored dim CPU note
+    // in a bordered box (VirtualScreen 1024×576 UI units).
     private const int PanelY = 170; // the panel's top edge
     private const int PanelWidth = 680; // the panel width (centered)
     private const int PanelX = (VirtualScreen.Width - PanelWidth) / 2;
@@ -114,23 +50,21 @@ public sealed class CampaignLoadingScene : ITownScene
     private const float TitleScale = 0.95f; // the §5.1 line's scale
     private const float RowScale = 0.72f; // the progress lines' scale
     private const float NoteScale = 0.62f; // the CPU note's scale
+    private const int NotePadX = 14; // the bottom note box's horizontal padding
+    private const int NotePadY = 8; // the bottom note box's vertical padding
 
     // The progress list cap (render-thread list — oldest-first, the newest
     // lines kept when the cap overflows).
     private const int MaxProgressLines = 8;
 
-    // Copy — the card's verbatim strings (§5.1 line, D4 fallback lines, the
-    // §13.1 CPU-minutes note; the ellipsis is U+2026 and the dashes U+2014).
     private const string ChroniclerFailedLine = "chronicler failed — stub arc written";
 
-    // Game1's background (the POC-2 dark warm tone every scene clears with).
+    // Background clear colour (letterbox bars only).
     private static readonly Color BackgroundColor = new(24, 22, 20);
 
     /// <summary>
-    /// The volatile completion slot (§17 buffered-event pattern): the worker
-    /// constructs the immutable record, enqueues the final progress line,
-    /// then writes this field LAST; Update reads it once (reference writes
-    /// are atomic; the field is volatile). Null until the worker finishes.
+    /// Volatile completion slot: the worker writes it LAST (pointer-LAST);
+    /// null until the worker finishes.
     /// </summary>
     private volatile LoadingResult? _result;
 
@@ -140,6 +74,11 @@ public sealed class CampaignLoadingScene : ITownScene
     private readonly ThemePack _pack;
     private readonly string _language;
     private readonly Action<string>? _onError;
+    private readonly string _modelsDirectory;
+    private readonly string? _selectedModelFile;
+    private readonly string? _selectedVulkanDevice;
+    private readonly int _selectedGpuLayers;
+    private readonly InferenceType _selectedInferenceType;
 
     // Worker-written progress (thread-safe ConcurrentQueue — no locks in
     // Update) and its render-thread drained mirror (capped, oldest-first).
@@ -155,7 +94,7 @@ public sealed class CampaignLoadingScene : ITownScene
     private readonly object _logSync = new();
     private readonly string _logFilePath;
 
-    // The title-screen chrome art (LoadContent — the T4.1 LoadContent-only
+    // The title-screen chrome art (LoadContent — the LoadContent-only
     // contract): the 1×1 white texture every fill/border tints from, the
     // full-window backdrop and the layered card-border art (absent → the
     // gradient placeholder / the procedural border, rule 9).
@@ -166,38 +105,24 @@ public sealed class CampaignLoadingScene : ITownScene
     /// <summary>
     /// The immutable completion result the worker publishes LAST: either a
     /// created campaign (<see cref="Summary"/> non-null) or a real failure
-    /// (<see cref="Error"/> non-null — even the stub creation threw).
+    /// (<see cref="Error"/> non-null — a no-model startup, a generation
+    /// exception or a factory exception).
     /// </summary>
     private sealed record LoadingResult(CampaignSummary? Summary, string? Error);
 
     /// <summary>
-    /// Creates the loading scene and starts the background Chronicler
-    /// generation on the thread pool (never on the render thread — §17/D2).
-    /// Chronicler-attempt path ONLY (D3): TitleScene constructs this scene
-    /// only when the chronicler path is chosen; the stub fast path stays
-    /// synchronous in TitleScene. The worker builds its own options/engine/
-    /// adapter, falls back to the stub arc on no-model / generation failure
-    /// (D4), and writes the completion result LAST (D14 pointer-LAST —
-    /// abandoning the scene is safe; Esc is inert here).
+    /// Starts the background generation on the thread pool (never on the
+    /// render thread). The worker writes the completion result LAST
+    /// (pointer-LAST); failures become the error result (no stub fallback).
     /// </summary>
     /// <param name="host">
     /// The town host — the repository the factory writes through and the
     /// scene stack this scene pops/pushes on completion.
     /// </param>
     /// <param name="name">The campaign name captured from the title flow.</param>
-    /// <param name="seed">
-    /// The campaign seed captured in the title flow (the accepted roll or
-    /// the typed value): it drives the procedural generation AND the
-    /// Chronicler prompts (the seed line in the outline/story-quest calls).
-    /// </param>
-    /// <param name="onError">
-    /// The real-failure callback (created/load failed — the title re-shows
-    /// and toasts the message); may be null.
-    /// </param>
-    /// <param name="language">
-    /// The generation language id selected in the title flow (defaults to
-    /// English); stored on campaign.json and passed into every generation prompt.
-    /// </param>
+    /// <param name="seed">Campaign seed from the title flow; drives procedural generation and the generation prompts.</param>
+    /// <param name="onError">Reserved; the error path surfaces the message in-scene instead of invoking it.</param>
+    /// <param name="language">Generation language id from the title flow (defaults to English); stored on campaign.json.</param>
     /// <exception cref="ArgumentNullException"><paramref name="host"/> is null.</exception>
     public CampaignLoadingScene(
         TownGame host,
@@ -216,20 +141,25 @@ public sealed class CampaignLoadingScene : ITownScene
         _pack = pack;
         _language = CampaignLanguages.Normalize(language);
         _onError = onError;
+        _modelsDirectory = ModelCatalog.ModelsDirectory(host.Repository.Root);
+        _selectedModelFile = host.Settings.ModelFile;
+        _selectedVulkanDevice = host.Settings.VulkanDevice;
+        _selectedGpuLayers = host.Settings.GpuLayers;
+        _selectedInferenceType = host.Settings.InferenceType;
         _logFilePath = Path.Combine(host.Repository.Root, "logs", "campaign-generation.log");
         Log($"========== NEW CAMPAIGN GENERATION ==========");
         Log($"name=\"{name}\" seed={seed} pack={pack.Id} ({pack.Name}) language={_language} log={_logFilePath}");
 
-        // §17/D2 — model work NEVER runs on the render thread. The worker
-        // catches every exception into the result record (no unobserved
-        // task exception; never crashes the process).
+        // Model work never runs on the render thread; the worker catches
+        // every exception into the result record.
         _ = Task.Run(RunGenerationAsync);
     }
 
     /// <summary>
-    /// The scene never exits the game — always false (never set). Dismiss is
-    /// never game exit: the scene either transitions to <see
-    /// cref="TownScene"/> or pops itself back to the title.
+    /// False while generation runs or on the success path (the scene pops
+    /// or transitions to <see cref="TownScene"/>). On the ERROR screen
+    /// Enter/Esc sets it → the host exits the game (the failure is
+    /// terminal).
     /// </summary>
     public bool ExitRequested => _exitRequested;
 
@@ -257,13 +187,8 @@ public sealed class CampaignLoadingScene : ITownScene
     }
 
     /// <summary>
-    /// Creates the 1×1 white texture + loads the title-screen chrome art
-    /// through the host-owned <see cref="AssetLoader"/> (the T4.1
-    /// LoadContent-only contract): the full-window backdrop + the layered
-    /// card-border art — the scene wears the title's dressing (the
-    /// chronicler generation runs behind the title flow). Absent files
-    /// degrade to the gradient placeholder / the procedural border
-    /// (rule 9). The host provides the shared SpriteBatch + Dialogue font.
+    /// Creates the 1×1 white texture and loads the title-screen chrome art
+    /// (LoadContent only). Absent files degrade to the placeholder / border.
     /// </summary>
     public void LoadContent(ContentManager content, GraphicsDevice graphicsDevice)
     {
@@ -275,16 +200,12 @@ public sealed class CampaignLoadingScene : ITownScene
     }
 
     /// <summary>
-    /// One frame of scene logic — no locks, render-thread state only: drains
-    /// the worker's progress queue into the capped list (oldest-first), then
-    /// handles the completion result once. Esc is INERT (the keyboard is
-    /// ignored — D14: the worker's writes are atomic + pointer-LAST, so
-    /// abandonment-safe). The completion handoff's <see
-    /// cref="TownGame.TryLoadCampaign"/> call is the card-sanctioned explicit
-    /// render-thread file IO (the all-or-nothing five-file load + refresh);
-    /// nothing else here touches the filesystem.
+    /// Drains the progress queue and handles the completion result once.
+    /// Keyboard is inert while generation runs; on the error screen
+    /// Enter/Esc sets ExitRequested. The only file IO is the explicit
+    /// <see cref="TownGame.TryLoadCampaign"/> handoff.
     /// </summary>
-    /// <param name="keyboard">The frame's keyboard state (ignored — Esc inert).</param>
+    /// <param name="keyboard">The frame's keyboard state (ignored while generation runs; Enter/Esc dismiss the error screen).</param>
     public void Update(KeyboardState keyboard)
     {
         DrainProgress();
@@ -335,12 +256,8 @@ public sealed class CampaignLoadingScene : ITownScene
     }
 
     /// <summary>
-    /// One frame of scene rendering — clear + the title-screen chrome
-    /// (backdrop + outer frame) + the chronicle card panel (the centered
-    /// §5.1 line + the progress lines inside it, oldest-first) + the dim
-    /// §13.1 CPU note, ONE Begin/End per frame. A null font degrades to the
-    /// cleared screen only (the host logged the failure — TitleScene
-    /// precedent). No file IO.
+    /// Renders the chrome, chronicle panel and progress lines (one
+    /// Begin/End). A null font degrades to the cleared screen only.
     /// </summary>
     public void Draw(GraphicsDevice graphicsDevice)
     {
@@ -368,7 +285,12 @@ public sealed class CampaignLoadingScene : ITownScene
         string headerText = _errorMessage is null
             ? Loc.Get("Loading_ChronicleLoadingLine")
             : Loc.Get("Loading_ErrorHeader");
-        int rowsBlock = (int)Math.Ceiling(Math.Max(1, _lines.Count) * rowSpacing);
+        // Size the panel to the lines actually drawn: on failure the error
+        // wraps to however many rows it needs, not to _lines.Count.
+        List<string> bodyLines = _errorMessage is null
+            ? new List<string>(_lines)
+            : WrapError(font, _errorMessage, PanelWidth - 2 * PanelPad).ToList();
+        int rowsBlock = (int)Math.Ceiling(Math.Max(1, bodyLines.Count) * rowSpacing);
         int panelHeight = PanelPad + headerH + 14 + rowsBlock + PanelPad;
         Rectangle panel = new(PanelX, PanelY, PanelWidth, panelHeight);
         TownChrome.DrawCardPanel(batch, _whiteTexture, _cardArt, panel, inflate: 0, corner: PanelCorner);
@@ -387,7 +309,6 @@ public sealed class CampaignLoadingScene : ITownScene
         // error message is wrapped in the same panel and the screen waits
         // for Enter/Esc before quitting.
         float y = lineY + headerH + 14;
-        IEnumerable<string> bodyLines = _errorMessage is null ? _lines : WrapError(font, _errorMessage, PanelWidth - 2 * PanelPad);
         foreach (string line in bodyLines)
         {
             batch.DrawString(
@@ -401,8 +322,17 @@ public sealed class CampaignLoadingScene : ITownScene
             : Loc.Get("Loading_ErrorHint");
         float noteW = font.MeasureString(note).X * NoteScale;
         float noteY = VirtualScreen.Height - 26;
+        // The bottom note sits in its own bordered box (UiKit.DrawBox) so it
+        // is not bare text over the backdrop; the text position is unchanged.
+        Rectangle noteBox = new(
+            (int)Math.Round((VirtualScreen.Width - noteW) / 2f - NotePadX),
+            (int)Math.Round(noteY - NotePadY),
+            (int)Math.Ceiling(noteW) + 2 * NotePadX,
+            (int)Math.Ceiling(font.LineSpacing * NoteScale) + 2 * NotePadY);
+        UiKit.DrawBox(
+            batch, _whiteTexture, noteBox, GothicUi.PanelFill * 0.92f, GothicUi.PanelOuterBorder);
         batch.DrawString(
-            font, note, new Vector2((VirtualScreen.Width - noteW) / 2f, noteY), GothicUi.MutedText,
+            font, note, new Vector2(noteBox.X + NotePadX, noteY), GothicUi.MutedText,
             0f, Vector2.Zero, NoteScale, SpriteEffects.None, 0f);
 
         batch.End();
@@ -431,13 +361,10 @@ public sealed class CampaignLoadingScene : ITownScene
     }
 
     /// <summary>
-    /// The worker task body (thread pool — §17/D2): builds its own options/
-    /// engine/adapter (adapter ownership: its Dispose disposes the engine),
-    /// starts it, and runs the D4 mapping — chronicler generation when a
-    /// model is available, stub fallback on no-model OR any generation
-    /// exception, and a REAL failure only when even the stub creation throws.
-    /// Every exception is caught and stored in the result; the result write
-    /// is the LAST write after the final progress enqueue (pointer-LAST).
+    /// Worker body: builds options/engine/adapter (the adapter owns the
+    /// engine), starts it (one retry, best-effort warmup), runs generation
+    /// + factory create. Failures store the error message; the result write
+    /// is the LAST write (pointer-LAST).
     /// </summary>
     private async Task RunGenerationAsync()
     {
@@ -447,17 +374,23 @@ public sealed class CampaignLoadingScene : ITownScene
 
         try
         {
-            long seed = _seed; // the title flow's seed — procedural generation + the prompts
+            long seed = _seed;
             Log($"generation start: seed={seed} pack={_pack.Id}");
-            // Dialogue phases return raw prose (+ optional fenced JSON events),
-            // so the global JSON-object grammar must stay OFF for generation.
+            // Dialogue phases return raw prose, so the JSON-object grammar stays OFF.
             RaonOptions options = RaonRuntimeConfig.Build(
                 rosterLoaded: false,
                 jsonGrammar: false,
                 backendOverride: _host.BackendOverride,
                 gpuOverride: _host.GpuOverride,
-                log: message => Log("[llm] " + message));
-            Log($"options: model={options.ModelPath} modelExists={File.Exists(options.ModelPath)} backend={options.BackendMode} gpuLayers={options.GpuLayerCount} device={options.VulkanDeviceName ?? "(auto)"} context={options.ContextSize} temp={options.Temperature} grammar={(options.Grammar is null ? "none" : "jsonObject")} sidecar={(options.SidecarServerPath ?? "(none)")}");
+                log: message => Log("[llm] " + message),
+                modelsDirectory: _modelsDirectory,
+                selectedModelFile: _selectedModelFile,
+                vulkanDeviceOverride: _host.VulkanDeviceOverride,
+                selectedVulkanDevice: _selectedVulkanDevice,
+                selectedGpuLayers: _selectedGpuLayers,
+                inferenceTypeOverride: _host.InferenceTypeOverride,
+                selectedInferenceType: _selectedInferenceType);
+            Log($"options: model={options.ModelPath} modelExists={File.Exists(options.ModelPath)} backend={options.BackendMode} inferenceType={InferenceTypes.ToPersistedValue(options.InferenceType)} gpuLayers={options.GpuLayerCount} device={options.VulkanDeviceName ?? "(auto)"} context={options.ContextSize} temp={options.Temperature} grammar={(options.Grammar is null ? "none" : "jsonObject")} sidecar={(options.SidecarServerPath ?? "(none)")}");
 
             // Engine/model startup gets one retry; generation calls each get
             // their own retry inside CampaignScriptGenerator (two attempts).

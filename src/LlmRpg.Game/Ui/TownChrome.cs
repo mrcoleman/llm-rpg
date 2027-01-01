@@ -5,10 +5,8 @@ using Microsoft.Xna.Framework.Graphics;
 namespace LlmRpg.Game.Ui;
 
 /// <summary>
-/// Shared gothic chrome for the town location screens (menus, shops,
-/// conversation): unique location backdrop + dark theme tint, an outer
-/// card-border frame, and card-framed content panels using the same
-/// <c>ui/card_border.png</c> as the hero cards and stat screen.
+/// Shared chrome for town location screens: location backdrop + dark tint,
+/// outer card-border frame, and card-framed content panels.
 /// </summary>
 internal static class TownChrome
 {
@@ -26,11 +24,10 @@ internal static class TownChrome
     internal static string LocationArtPath(string role) =>
         LlmRpg.Core.Themes.ThemePackRegistry.Current.Town.Location(role).Art;
 
-    /// <summary>Loads a location backdrop for a role from the active theme pack.</summary>
     internal static Texture2D? LoadLocation(AssetLoader assets, string role) =>
         LoadBackdrop(assets, LocationArtPath(role));
 
-    /// <summary>Loads an explicit backdrop path (castle interior etc.) in LoadContent only.</summary>
+    /// <summary>Loads a backdrop path in LoadContent only (cached); null when the path is empty or absent.</summary>
     internal static Texture2D? LoadBackdrop(AssetLoader assets, string? path)
     {
         if (string.IsNullOrEmpty(path))
@@ -41,18 +38,14 @@ internal static class TownChrome
         string key = $"{assets.Root}|{path}";
         if (!BackdropCache.TryGetValue(key, out Texture2D? texture))
         {
-            texture = assets.LoadTexture(path); // null + Missing record when absent (rule 9)
+            texture = assets.LoadTexture(path); // null when absent
             BackdropCache[key] = texture;
         }
 
         return texture;
     }
 
-    /// <summary>
-    /// Draws the full-window location backdrop with the gothic theme tint +
-    /// top/bottom vignette so the scene stays in the dark Valoria theme and
-    /// text remains readable. Absent backdrop → dark gradient placeholder.
-    /// </summary>
+    /// <summary>Full-window backdrop with dark tint + top/bottom vignette for text readability; absent backdrop → dark gradient.</summary>
     internal static void DrawBackdrop(SpriteBatch batch, Texture2D pixel, Texture2D? backdrop)
     {
         Rectangle window = new(0, 0, VirtualScreen.Width, VirtualScreen.Height);
@@ -80,11 +73,7 @@ internal static class TownChrome
         GothicUi.DrawCardBorder(batch, pixel, cardArt, OuterBounds, OuterCorner);
     }
 
-    /// <summary>
-    /// Draws a dark translucent panel fill + the styled card-border frame
-    /// around <paramref name="bounds"/>, inflated by <paramref name="inflate"/>
-    /// pixels so existing +8 text insets clear the border art.
-    /// </summary>
+    /// <summary>Dark translucent panel fill + card-border frame around <paramref name="bounds"/>, inflated so +8 text insets clear the border art.</summary>
     internal static void DrawCardPanel(
         SpriteBatch batch,
         Texture2D pixel,
@@ -120,7 +109,7 @@ internal static class TownChrome
         batch.Draw(pixel, panel, new Color(8, 10, 14) * 0.64f);
     }
 
-    /// <summary>Draws only the styled card-border frame (used when content/art is layered in between).</summary>
+    /// <summary>Styled card-border frame only, for when content/art is layered in between.</summary>
     internal static void DrawCardBorder(
         SpriteBatch batch, Texture2D pixel, HeroCardArtSet cardArt, Rectangle bounds, int inflate = 0, int corner = PanelCorner)
     {

@@ -60,11 +60,40 @@ Inference never runs on the render/update thread (game scene dispatches every
 turn to the thread pool).
 
 
-## Dev machine setup (already done on the build host)
+## Models and campaign model selection
 
-Stable data dir `~/.local/share/llm-rpg/` (override with `XDG_DATA_HOME`):
+Campaign generation loads a local GGUF model from the `models` folder directly
+under the save root. Put model files (`.gguf`) directly in that folder; files
+in subdirectories are not discovered.
 
-- `models/gemma-4-E2B_q4_0-it.gguf` — the Gemma 4 E2B model (the default)
+The Settings screen (title → Settings) has a **Campaign model** row under
+Inference that cycles through the `.gguf` files found in `<save-root>/models`
+and shows the resolved model path in the read-only configuration box. The
+selection is persisted to `<save-root>/settings.json` as
+`"model_file": "<filename>.gguf"` (bare file name only; path separators and
+non-`.gguf` values are normalized away). Campaign creation uses that selected
+file; if it is missing, resolution falls back to
+`gemma-4-E2B_q4_0-it.gguf` when present, then `raon-1-nano-Q4_K_M.gguf`. An
+explicit `LLMRPG_MODEL` environment variable still overrides the saved
+setting.
+
+Default save root and models folder:
+
+- **Linux:** `$XDG_DATA_HOME/llm-rpg` if set, otherwise
+  `~/.local/share/llm-rpg` — models in
+  `~/.local/share/llm-rpg/models` (or `$XDG_DATA_HOME/llm-rpg/models`).
+- **macOS:** the code uses the same XDG-style default —
+  `~/.local/share/llm-rpg/models` (or `$XDG_DATA_HOME/llm-rpg/models` when
+  `XDG_DATA_HOME` is set); there is no native
+  `~/Library/Application Support` special case.
+- **Windows:** `%LOCALAPPDATA%\llm-rpg\models` (used when `HOME` and
+  `XDG_DATA_HOME` are not set, e.g. launched from Explorer).
+
+The `--root <dir>` CLI flag overrides the save root, in which case models are
+read from `<dir>/models` and settings from `<dir>/settings.json`.
+
+On the build host the stable data dir is `~/.local/share/llm-rpg/`, with
+`models/gemma-4-E2B_q4_0-it.gguf` as the default Gemma 4 E2B model.
 
 ## Build & run
 

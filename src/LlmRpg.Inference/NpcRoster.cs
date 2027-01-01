@@ -4,72 +4,24 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Inference;
 
-// NpcRoster (M3 T2.4, spec §7 / §7.1 / §17, D6): loads the enumerated NPC
-// roster — assets/npcs.json — into the NpcProfile records the dialogue engine
-// registers (T2.7's registry keys on Id ?? Name; §5.2's dialog persistence
-// keys on Id). The roster file is the §7 LLM-NPC rows made data: ten NPCs in
-// canonical §7 location order (guild hall → inn → tavern → cathedral →
-// castle), ids pinned there; the castle ids stay variant-independent (§7.1 —
-// the variant's DisplayName+Tone persona hint is injected at registration,
-// T3.2/D6, so the castle entries carry role-generic personas and slot-title
-// names). Load preserves the file's entry order.
-//
-// Binding: a private DTO record + System.Text.Json with the house snake_case
-// convention — [property: JsonPropertyName] per member (the GameAction.cs /
-// CampaignModels.cs precedent), default JsonSerializerOptions: keys are
-// matched exactly and case-sensitively, unknown JSON fields are ignored
-// (forward-compat). The `location` key is parsed for schema completeness but
-// NOT carried by the returned NpcProfile — NpcProfile has no location member;
-// T3.x consumes placement from §7's rows / extends the profile as needed.
-//
-// Validation (the card's two rules + the documented structural minimum):
-// duplicate ids throw (the id and both colliding entry indices named);
-// malformed JSON throws with the PATH named (the JsonException wrapped, the
-// original kept as inner); a null/non-array document throws with the path
-// named. Beyond the card (documented): each entry's id/name/persona must be
-// non-empty and canned_lines must carry ≥1 line — System.Text.Json does not
-// enforce non-nullability at runtime (a missing key deserializes to null),
-// so the loader checks the D6 shape's structural minimum itself; the content
-// invariants (two canned lines per NPC, the §7.1 castle-id pin, non-empty
-// role/tone_hint/thinking_flavor) belong to the roster-load golden section.
-//
-// LoadDefault — the RaonRuntimeConfig two-step pattern: (1) beside the
-// binary (the shipped layout: T3.2's csproj copy lands npcs.json at the
-// output root), then (2) the dev walk-up: parent directories from
-// AppContext.BaseDirectory (NOT Environment.CurrentDirectory — the harness
-// may run from any cwd) looking for assets/npcs.json; the repo layout
-// resolves at the repo root. Null when neither step resolves.
+// NPC roster source: the active theme pack's NPC definitions (LoadDefault)
+// or the legacy npcs.json shape (Load). Load preserves entry order and
+// validates the structural minimum itself — System.Text.Json does not
+// enforce non-nullability, so a missing key deserializes to null.
 
-/// <summary>
-/// Loads the enumerated NPC roster (<c>assets/npcs.json</c>, D6) into
-/// <see cref="NpcProfile"/> records: <see cref="Load"/> parses a pinned path,
-/// <see cref="LoadDefault"/> resolves beside-the-binary → the dev walk-up
-/// (null when neither resolves).
-/// </summary>
+/// <summary>Loads NPC rosters into <see cref="NpcProfile"/> records.</summary>
 public static class NpcRoster
 {
-    // ---- Tunables — ONE constants block (the two resolution file names) ----
-
-    /// <summary>The roster file's name — the beside-binary candidate and the walk-up leaf.</summary>
     private const string RosterFileName = "npcs.json";
 
-    /// <summary>The assets directory the dev walk-up looks in (spec §17).</summary>
     private const string AssetsDirName = "assets";
 
     /// <summary>
-    /// Parses the roster file at <paramref name="path"/> into NpcProfile
-    /// records (file entry order preserved). Malformed JSON throws a
-    /// <see cref="JsonException"/> naming the path (the original kept as
-    /// inner); duplicate ids throw an <see cref="InvalidOperationException"/>
-    /// naming the id and both colliding entry indices; an entry with an empty
-    /// id/name/persona or empty canned_lines throws an
-    /// <see cref="InvalidOperationException"/> naming the path, the entry
-    /// index and the field (the structural minimum beyond the card — the file
-    /// header documents it). A missing file surfaces as
-    /// <see cref="FileNotFoundException"/> (its message names the path).
+    /// Parses the npcs.json roster at <paramref name="path"/> (entry order
+    /// preserved). Malformed JSON and duplicate ids throw naming the path
+    /// (and, for duplicates, the id and both entry indices); empty
+    /// id/name/persona or canned_lines throws naming path, index and field.
     /// </summary>
-    /// <param name="path">The npcs.json path to parse.</param>
-    /// <returns>The parsed profiles, in file entry order.</returns>
     public static IReadOnlyList<NpcProfile> Load(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -83,8 +35,7 @@ public static class NpcRoster
         }
         catch (JsonException ex)
         {
-            // The path names the failure — the inner JsonException keeps
-            // System.Text.Json's line/position detail.
+            // Name the path; the inner exception keeps line/position detail.
             throw new JsonException($"Malformed NPC roster at '{path}'.", ex);
         }
 
@@ -99,9 +50,7 @@ public static class NpcRoster
         {
             NpcRosterEntry entry = entries[i];
 
-            // The structural minimum (file header): a missing key
-            // deserializes to null, so the D6 shape's required fields are
-            // checked here rather than trusted.
+            // Missing keys deserialize to null, so check required fields here.
             if (string.IsNullOrWhiteSpace(entry.Id))
             {
                 throw new InvalidOperationException($"NPC roster entry {i} in '{path}' has an empty 'id'.");
@@ -123,8 +72,7 @@ public static class NpcRoster
                     $"NPC roster entry {i} ('{entry.Id}') in '{path}' has empty 'canned_lines'.");
             }
 
-            // Duplicate ids break the registry/persistence key (§5.2) — name
-            // the id and both colliding entry indices.
+            // Duplicate ids break the registry/persistence key.
             if (seen.TryGetValue(entry.Id, out int first))
             {
                 throw new InvalidOperationException(
@@ -133,8 +81,7 @@ public static class NpcRoster
 
             seen[entry.Id] = i;
 
-            // `location` is parsed for schema completeness but NOT carried —
-            // NpcProfile has no location member (file header).
+            // `location` is parsed but not carried — NpcProfile has no such member.
             profiles.Add(new NpcProfile(
                 entry.Name, entry.Persona, entry.CannedLines,
                 entry.Id, entry.Role, entry.ToneHint, entry.ThinkingFlavor));
@@ -144,16 +91,10 @@ public static class NpcRoster
     }
 
     /// <summary>
-    /// Resolves the default roster — the RaonRuntimeConfig two-step pattern:
-    /// (1) <c>npcs.json</c> beside the binary (the shipped layout — T3.2's
-    /// csproj copy lands it at the output root), then (2) the dev walk-up:
-    /// parent directories from <see cref="AppContext.BaseDirectory"/> (NOT the
-    /// current directory) looking for <c>assets/npcs.json</c> — the repo
-    /// layout resolves at the repo root. A found file is parsed by
-    /// <see cref="Load"/> (a malformed roster throws rather than degrading
-    /// silently). Null when neither step resolves.
+    /// Resolves the active theme pack's NPC definitions via <see cref="FromPack"/>.
+    /// Null when they fail to resolve, so a bad pack degrades dialog instead
+    /// of breaking town.
     /// </summary>
-    /// <returns>The parsed roster, or null when unresolved.</returns>
     public static IReadOnlyList<NpcProfile>? LoadDefault()
     {
         try
@@ -175,12 +116,8 @@ public static class NpcRoster
     }
 
     /// <summary>
-    /// The npcs.json entry shape (D6) — a private DTO; the public surface is
-    /// the mapped <see cref="NpcProfile"/>. All eight keys are fixed by the
-    /// D6 shape; `location` is parsed for schema completeness only (not
-    /// carried by NpcProfile). The structural-minimum checks (id/name/
-    /// persona/canned_lines) live in <see cref="Load"/> — System.Text.Json
-    /// does not enforce non-nullability at runtime.
+    /// npcs.json entry shape. `location` is parsed only (not carried by
+    /// <see cref="NpcProfile"/>); required-field checks live in <see cref="Load"/>.
     /// </summary>
     private sealed record NpcRosterEntry(
         [property: JsonPropertyName("id")] string Id,

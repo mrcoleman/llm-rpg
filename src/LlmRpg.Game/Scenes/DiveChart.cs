@@ -7,50 +7,25 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace LlmRpg.Game.Scenes;
 
-// M13 T13.2 — the Labyrinth Chart minimap, expanded 512×512 cartography
-// overlay (M / Esc), and the rotating brass compass overlay (prototype
-// `drawMapTo` + `.compass-overlay`). Prototype-faithful layout at 1024×600.
-// M11 moved the panel chrome primitives to the shared Ui/GothicUi kit;
-// DiveChart.DrawPanelChrome/DrawBorder/DrawChip delegate there so the dive
-// and combat screens share one gothic kit without changing M13's visuals.
-//
-// DATA SOURCE: `DungeonRunner` (never reads state files). The reveal mask
-// is scene-derived, deterministic, and persistence-free (D-M13-1): a cell
-// is explored when it lies in the 3×3 neighbourhood of any of the runner's
-// `State.Visited` cells on the current floor — the prototype's `reveal(px,
-// py)` 3×3 rule, without adding a Core field or mutating the save shape.
-// The directional player marker uses the renderer's smoothly interpolated
-// camera angle; the compass letters highlight the logical facing.
-//
-// All drawing goes through the scene's ONE SpriteBatch Begin/End per frame.
-// The three small generated textures (arrow / dot / compass rose) are made
-// once in LoadContent — no file IO, no per-frame texture creation, and the
-// placeholder tier stays green (generated shapes need no art files).
+// Reveal mask is scene-derived and persistence-free: a cell is explored
+// when it lies in the 3x3 neighbourhood of any State.Visited cell on the
+// current floor (no Core field, no save mutation). Generated textures are
+// made once in LoadContent.
 
-/// <summary>
-/// M13 T13.2 — Labyrinth Chart panel, expanded map modal, and compass
-/// overlay drawing helpers + generated marker textures.
-/// </summary>
+/// <summary>Labyrinth Chart panel, expanded map modal, and compass overlay.</summary>
 internal sealed class DiveChart
 {
-    // ═══ Tunable palette + geometry (ONE block) ═══════════════════════
-
     private const int ArrowTextureSize = 32;
     private const int DotTextureSize = 16;
     private const int CompassTextureSize = 72;
 
-    // Compact nearby-area minimap (owner feedback: way too big; show only the
-    // nearby area). The floating panel shrinks to a small tile; the minimap
-    // shows a 9x9 cell window centred/clamped on the player. The M-expanded
-    // 512x512 cartography modal still shows the full floor.
+    // Minimap shows a 9x9 window centred/clamped on the player; the expanded modal shows the full floor.
     internal const int MiniPanelWidth = 152;
     internal const int MiniPanelHeight = 144;
     internal const int MiniMapSize = 120;
     private const int MiniMapCells = 9;
     private const float MiniLegendScale = 0.66f;
 
-    // The prototype "Labyrinth Chart" palette, adapted to the game's
-    // 1024×600 font/rect primitives.
     private static readonly Color ChartBackground = new(14, 19, 24);
     private static readonly Color ChartGridLine = new(197, 155, 79);
     private static readonly Color WallFill = new(64, 74, 87);
@@ -88,14 +63,11 @@ internal sealed class DiveChart
     private static readonly Color DecorDot = new(120, 138, 150);
     private static readonly Color PoiDot = new(190, 120, 255);
 
-    // Panel chrome (M11: delegated to the shared GothicUi kit — the
-    // constants and draw order are identical to M13's original primitives).
     private static readonly Color PanelHeaderRule = new(197, 155, 79);
     private static readonly Color MapBoxBorder = new(197, 155, 79);
     private static readonly Color CompassPillFill = new(10, 14, 20);
     private static readonly Color CompassBorder = new(228, 193, 122);
 
-    // Copy (prototype header/button labels; fit the 280 px right sidebar).
     private static string ChartTitle => Loc.Get("DiveChart_ChartTitle");
     private static string ExpandLabel => Loc.Get("DiveChart_ExpandLabel");
     private static string CloseLabel => Loc.Get("DiveChart_CloseLabel");
@@ -110,11 +82,6 @@ internal sealed class DiveChart
     private Texture2D _dotTexture = null!;
     private Texture2D _compassTexture = null!;
 
-    /// <summary>
-    /// Creates the generated marker/compass textures once, in LoadContent
-    /// (the scene's LoadContent-only asset contract). <paramref name="white"/>
-    /// is the scene's shared 1×1 white pixel for panel/rect fills.
-    /// </summary>
     public void LoadContent(GraphicsDevice graphicsDevice, Texture2D white, HeroCardArtSet cardArt)
     {
         _white = white;
@@ -124,33 +91,17 @@ internal sealed class DiveChart
         _compassTexture = CreateCompassTexture(graphicsDevice);
     }
 
-    // ---- Panel chrome (shared by the chart, expanded modal and compass) ----
-
-    /// <summary>
-    /// The lightweight gothic panel chrome: a soft drop shadow + translucent
-    /// dark fill (the raycast background shows slightly through / around it,
-    /// the M13 "floating UI over the 3D navigation background" layout), 2 px
-    /// bronze outer border, inset 1 px gold inner border, and 4 small gold
-    /// corner ticks.
-    /// </summary>
     public static void DrawPanelChrome(SpriteBatch batch, Texture2D white, Rectangle panel) =>
         GothicUi.DrawPanelChrome(batch, white, panel);
 
-    /// <summary>Draws a rectangular border of <paramref name="thickness"/> px inside <paramref name="rect"/>.</summary>
     public static void DrawBorder(SpriteBatch batch, Texture2D white, Rectangle rect, int thickness, Color color) =>
         GothicUi.DrawBorder(batch, white, rect, thickness, color);
 
-    /// <summary>Draws a small header-chip (button-look) with its label centered inside.</summary>
     public static Rectangle DrawChip(
         SpriteBatch batch, SpriteFont font, Texture2D white, string label, int rightX, int y, float scale = 1f) =>
         GothicUi.DrawChip(batch, font, white, label, rightX, y, scale);
 
-    /// <summary>
-    /// Draws a panel header (gold title left, optional chip right) + separator
-    /// rule. If title + chip do not fit at full size, BOTH shrink together
-    /// (minimum 0.65×) so the prototype's one-line header survives the narrow
-    /// 1024×600 sidebar; a still-too-wide chip wraps onto a second line.
-    /// </summary>
+    // Title + chip shrink together (minimum 0.65x); a still-too-wide chip wraps to a second line.
     private static int DrawHeader(
         SpriteBatch batch,
         SpriteFont font,
@@ -216,12 +167,6 @@ internal sealed class DiveChart
         return ruleY + 1;
     }
 
-    /// <summary>
-    /// The right-sidebar Labyrinth Chart panel (sidebar bounds from
-    /// DiveScene): gothic chrome, "Labyrinth Chart" header + "Expand (M)"
-    /// chip, square map box with the explored-cell chart + entity dots +
-    /// directional player arrow, and a compact 2×2 legend/floor readout.
-    /// </summary>
     public void DrawChartPanel(
         SpriteBatch batch,
         SpriteFont font,
@@ -232,7 +177,6 @@ internal sealed class DiveChart
     {
         GothicUi.DrawCardPanelChrome(batch, _white, _cardArt, panel, 16);
 
-        // Small square minimap box centered in the text-free panel.
         int boxSize = MiniMapSize;
         int boxX = panel.X + (panel.Width - boxSize) / 2;
         int boxY = panel.Y + (panel.Height - boxSize) / 2;
@@ -244,16 +188,9 @@ internal sealed class DiveChart
         DrawMap(batch, font, runner, mapRect, cameraAngle, expanded: false);
     }
 
-    /// <summary>
-    /// The expanded 512×512 "Full Labyrinth Cartography" modal overlay
-    /// (M / Esc toggles in DiveScene): dims the whole window, centers a
-    /// gothic panel with header + Close (M) chip, and draws the same chart at
-    /// full 512×512.
-    /// </summary>
     public void DrawExpandedMap(
         SpriteBatch batch, SpriteFont font, DungeonRunner runner, Rectangle window, float lineHeight, float cameraAngle)
     {
-        // Dim the world behind the modal (premultiplied dark overlay).
         batch.Draw(_white, window, new Color(5, 7, 11) * 0.84f);
 
         const int mapSize = 512;
@@ -282,13 +219,6 @@ internal sealed class DiveChart
         DrawMap(batch, font, runner, mapRect, cameraAngle, expanded: true);
     }
 
-    /// <summary>
-    /// The rotating compass overlay pinned to the top-center of the 3D
-    /// viewport: gothic pill with the brass rose texture (rotated against
-    /// the smoothly interpolated camera angle), floor label, and N/E/S/W
-    /// letters with the logical facing highlighted (prototype
-    /// `.compass-overlay`).
-    /// </summary>
     public void DrawCompass(
         SpriteBatch batch,
         SpriteFont font,
@@ -315,7 +245,6 @@ internal sealed class DiveChart
             pillWidth,
             pillHeight);
 
-        // Floating drop shadow + translucent pill so the 3D scene reads behind it.
         batch.Draw(
             _white,
             new Rectangle(pill.X + 4, pill.Y + 4, pill.Width, pill.Height),
@@ -354,8 +283,6 @@ internal sealed class DiveChart
         }
     }
 
-    // ---- The chart map itself ----
-
     private void DrawMap(
         SpriteBatch batch,
         SpriteFont font,
@@ -368,8 +295,6 @@ internal sealed class DiveChart
         int floor = runner.FloorIndex;
         DungeonState state = runner.State;
 
-        // Minimap = local window (9x9 cells) around the player; expanded map =
-        // the whole floor.
         int viewCols;
         int viewRows;
         int originX;
@@ -393,7 +318,6 @@ internal sealed class DiveChart
         float cellH = mapRect.Height / (float)viewRows;
         bool[,] explored = BuildExploredMask(runner, grid, floor);
 
-        // Subtle slate/parchment grid on the background first.
         Color gridLine = ChartGridLine * (expanded ? 0.10f : 0.10f);
         for (int i = 0; i <= viewCols; i++)
         {
@@ -407,7 +331,6 @@ internal sealed class DiveChart
             batch.Draw(_white, new Rectangle(mapRect.X, y, mapRect.Width, 1), gridLine);
         }
 
-        // Explored cells only (unexplored stays the dark chart background).
         for (int y = originY; y < originY + viewRows; y++)
         {
             for (int x = originX; x < originX + viewCols; x++)
@@ -440,15 +363,12 @@ internal sealed class DiveChart
                         break;
 
                     case TileCode.Entrance:
-                        // Entrances are wall-layer geometry: wall styling with
-                        // a green doorway inset so the way out stays readable.
                         DrawWallCell(batch, cell);
                         FillInset(batch, cell, 0.30f, EntranceDot * 0.9f);
                         break;
 
                     case TileCode.StairsUp:
                     case TileCode.StairsDown:
-                        // Stairs are floor tiles with a teal stair accent.
                         batch.Draw(_white, cell, StairsFill);
                         FillInset(batch, cell, 0.22f, StairsAccent * 0.85f);
                         FillInset(batch, cell, 0.48f, StairsFill);
@@ -514,7 +434,6 @@ internal sealed class DiveChart
             }
         }
 
-        // Entity dots (visible only on explored cells in the local view).
         for (int y = originY; y < originY + viewRows; y++)
         {
             for (int x = originX; x < originX + viewCols; x++)
@@ -545,7 +464,6 @@ internal sealed class DiveChart
             }
         }
 
-        // Player directional arrow — smooth camera angle, gold with outline.
         (int px, int py) = runner.Position;
         if (grid.InBounds(px, py))
         {
@@ -598,12 +516,7 @@ internal sealed class DiveChart
         batch.Draw(_white, new Rectangle(cell.X + insetX, cell.Y + insetY, w, h), color);
     }
 
-    /// <summary>
-    /// The scene-derived explore reveal mask (D-M13-1): a cell is explored
-    /// when it is inside the 3×3 neighbourhood of any <c>State.Visited</c>
-    /// cell on the current floor. Deterministic, no Core change, no save
-    /// mutation.
-    /// </summary>
+    // Cell is explored when inside the 3x3 neighbourhood of any State.Visited cell on this floor.
     private static bool[,] BuildExploredMask(DungeonRunner runner, Grid grid, int floor)
     {
         bool[,] explored = new bool[grid.Width, grid.Height];
@@ -675,8 +588,25 @@ internal sealed class DiveChart
             0f);
     }
 
+    // Filled + bordered backing for a legend icon/label row, sized to the
+    // measured label with padding so neither floats bare over the chart.
+    // The icon/label keep their previous positions inside the panel.
+    private void DrawLegendBacking(SpriteBatch batch, SpriteFont font, float x, float y, string label, float scale)
+    {
+        float textH = font.LineSpacing * scale;
+        float textW = font.MeasureString(label).X * scale;
+        Rectangle panel = new(
+            (int)MathF.Floor(x) - 2,
+            (int)MathF.Floor(y) - 3,
+            (int)MathF.Ceiling(12f + textW) + 8,
+            (int)MathF.Ceiling(textH) + 6);
+        batch.Draw(_white, panel, ChartBackground);
+        DrawBorder(batch, _white, panel, 1, MapBoxBorder * 0.6f);
+    }
+
     private void DrawLegendDot(SpriteBatch batch, SpriteFont font, float x, float y, Color color, string label, float scale)
     {
+        DrawLegendBacking(batch, font, x, y, label, scale);
         float textH = font.LineSpacing * scale;
         float cy = y + textH / 2f;
         Rectangle icon = new((int)x + 2, (int)cy - 3, 6, 6);
@@ -686,6 +616,7 @@ internal sealed class DiveChart
 
     private void DrawLegendArrow(SpriteBatch batch, SpriteFont font, float x, float y, string label, float scale)
     {
+        DrawLegendBacking(batch, font, x, y, label, scale);
         float textH = font.LineSpacing * scale;
         float cy = y + textH / 2f;
         batch.Draw(
@@ -701,8 +632,6 @@ internal sealed class DiveChart
         batch.DrawString(font, label, new Vector2(x + 12, y), MutedText, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
     }
 
-    // ---- Generated textures (LoadContent only) ----
-
     private static Texture2D CreateArrowTexture(GraphicsDevice graphicsDevice)
     {
         Color[] pixels = new Color[ArrowTextureSize * ArrowTextureSize];
@@ -712,8 +641,6 @@ internal sealed class DiveChart
         {
             for (int x = 0; x < ArrowTextureSize; x++)
             {
-                // Concave arrowhead pointing up: tip (16,2), wings (29,28)
-                // and (3,28), rear notch (16,21).
                 bool inside = false;
                 bool nearEdge = false;
                 if (PointInTriangle(x, y, 16, 2, 29, 28, 16, 21)
@@ -724,7 +651,6 @@ internal sealed class DiveChart
 
                 if (inside)
                 {
-                    // Outline: inside but a neighbour is outside.
                     nearEdge =
                         !PointInTriangle(x - 1, y, 16, 2, 29, 28, 16, 21)
                             && !PointInTriangle(x - 1, y, 16, 2, 3, 28, 16, 21)
@@ -769,7 +695,6 @@ internal sealed class DiveChart
                 float dist = MathF.Sqrt(dx * dx + dy * dy);
                 float coverage = Math.Clamp(radius - dist + 0.5f, 0f, 1f);
                 byte a = (byte)MathF.Round(coverage * 255f);
-                // Premultiplied white dot: RGB == alpha (the tint supplies hue).
                 pixels[y * DotTextureSize + x] = new Color(a, a, a, a);
             }
         }
@@ -799,7 +724,6 @@ internal sealed class DiveChart
                 float angle = MathF.Atan2(dy, dx);
                 Color color = Color.Transparent;
 
-                // Outer brass ring (3 px) + inner dashed latitude ring.
                 if (r >= 29.5f && r <= 32.5f)
                 {
                     color = ring;

@@ -136,7 +136,7 @@ internal static class Program
         Console.Error.WriteLine("      --with-audio             write silent WAV placeholders for missing audio slots");
         Console.Error.WriteLine("      --dry-run                show what would be generated/skipped");
         Console.Error.WriteLine("      --endpoint <url>         image API base (default env LLMRPG_IMAGE_ENDPOINT or owner-hosted service)");
-        Console.Error.WriteLine("      --model <id>             non-alpha image model (default env LLMRPG_IMAGE_MODEL or krea2-sycl)");
+        Console.Error.WriteLine("      --model <id>             non-alpha image model (default env LLMRPG_IMAGE_MODEL or moss-sycl)");
         Console.Error.WriteLine("      --alpha-model <id>       alpha-required image model (default env LLMRPG_ALPHA_IMAGE_MODEL or qwen-image)");
         Console.Error.WriteLine("  install <dir|zip> [--force]                Install/update a pack into the user themes dir");
         Console.Error.WriteLine("  uninstall <id>                             Remove a user-installed pack");
@@ -407,10 +407,8 @@ internal static class Program
         }
 
         string endpoint = args.OptOrEnv("--endpoint", "LLMRPG_IMAGE_ENDPOINT", "http://localhost:1234/v1")!;
-        // Qwen-image is only reliable for alpha-channel assets (portraits, cutouts,
-        // decor, POI markers, borders). Opaque art (tilesets, backdrops, scenery)
-        // routes to the krea2-sycl painter instead.
-        string opaqueModel = args.OptOrEnv("--model", "LLMRPG_IMAGE_MODEL", "krea2-sycl")!;
+        // Alpha assets route to qwen-image (native RGBA); opaque art routes to moss-sycl.
+        string opaqueModel = args.OptOrEnv("--model", "LLMRPG_IMAGE_MODEL", "moss-sycl")!;
         string alphaModel = args.OptOrEnv("--alpha-model", "LLMRPG_ALPHA_IMAGE_MODEL", "qwen-image")!;
 
         IReadOnlyList<ThemeAssetSpec> all = ThemeAssetPlanner.Enumerate(pack);
@@ -427,7 +425,7 @@ internal static class Program
             if (!string.IsNullOrEmpty(only) && !spec.Path.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
             if (spec.Format == "wav" && !withAudio)
             {
-                continue; // audio slots are placeholder-silent unless --with-audio
+                continue;
             }
 
             if (limit > 0 && generated >= limit) break;
@@ -506,8 +504,7 @@ internal static class Program
 
                 if (spec.SurfaceRole is not null)
                 {
-                    // Surface materials are generated at 1024x1024 (the model's
-                    // native range) and box-downsampled to the 512 spec size.
+                    // Surface materials are generated at 1024x1024 (the model's native range) and downsampled to the 512 spec size.
                     byte[] raw = await activeClient.GenerateAsync(
                         spec.Prompt,
                         "1024x1024",
@@ -748,7 +745,7 @@ internal static class SilentWav
         w.Write(Encoding.ASCII.GetBytes("WAVE"));
         w.Write(Encoding.ASCII.GetBytes("fmt "));
         w.Write(16);
-        w.Write((short)1); // PCM
+        w.Write((short)1);
         w.Write(channels);
         w.Write(sampleRate);
         w.Write(byteRate);
@@ -756,7 +753,7 @@ internal static class SilentWav
         w.Write(bitsPerSample);
         w.Write(Encoding.ASCII.GetBytes("data"));
         w.Write(dataLength);
-        w.Write(new byte[dataLength]); // silence
+        w.Write(new byte[dataLength]);
         w.Flush();
         return ms.ToArray();
     }

@@ -5,12 +5,10 @@ using LlmRpg.Core.Story;
 namespace LlmRpg.Game.Localization;
 
 /// <summary>
-/// The single access point for player-facing UI strings. All screen text is
-/// stored in Localization/Strings.resx (neutral English) plus one satellite
-/// .resx per supported language (ja, zh-Hans, es, fr, de). Scenes call
-/// <see cref="Get"/> for static text and <see cref="Format"/> for templates
-/// using {0}/{1} placeholders. Missing keys return the key itself so a
-/// missing translation is visible rather than crashing.
+/// Single access point for player-facing UI strings, stored in
+/// Localization/Strings.resx plus one satellite .resx per language.
+/// Missing keys return the key itself, so a missing translation is
+/// visible rather than crashing.
 /// </summary>
 internal static class Loc
 {
@@ -24,11 +22,7 @@ internal static class Loc
         return Resources.GetString(key, CultureInfo.CurrentUICulture) ?? key;
     }
 
-    /// <summary>
-    /// Returns the localized format string for <paramref name="key"/> with
-    /// <paramref name="args"/> applied. The English source text uses
-    /// composite-format placeholders ({0}, {1}, …).
-    /// </summary>
+    /// <summary>Returns the localized format string for <paramref name="key"/> with <paramref name="args"/> applied ({0}, {1}, …).</summary>
     internal static string Format(string key, params object?[] args)
     {
         ArgumentNullException.ThrowIfNull(args);

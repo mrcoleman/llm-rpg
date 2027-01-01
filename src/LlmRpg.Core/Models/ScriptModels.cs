@@ -3,11 +3,8 @@ using LlmRpg.Core.Actions;
 
 namespace LlmRpg.Core.Models;
 
-// Pre-generated campaign script (story/script.json): the multi-phase
-// generated state machines, NPC personalities, dialogue blocks, side-quest
-// state machines, points of interest and epilogue. Runtime gameplay is pure
-// lookups/transitions over this data — no model is loaded outside campaign
-// creation.
+// Pre-generated campaign script (story/script.json); runtime play is
+// lookups/transitions over this data, with no model loaded.
 
 public record ScriptNpc(
     [property: JsonPropertyName("id")] string Id,

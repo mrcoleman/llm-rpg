@@ -4,32 +4,12 @@ using LlmRpg.Core.Town;
 
 namespace LlmRpg.Core.Tests;
 
-// Suite for the blacksmith crafting (T1.4, M2 Phase 1 — plan
-// docs/plans/m2.md §6): the pure BlacksmithOps craft/upgrade rules on an
-// InventoryFile (spec A.5 §10 — "Blacksmith crafting = recipe table
-// (materials + gold → gear); upgrades = +tiers with rising cost (gold, then
-// shards)"; D5 — ONE static recipe table, recipe-swap upgrades). Checks: the
-// recipe-table invariants (ids unique, 2–3 recipes per kind, every
-// OutputItemId + input id resolving via ItemCatalog.ById, costs ≥ 0, craft
-// inputs all materials, upgrade inputs including the owned base gear, at
-// least one shard-costed upgrade whose output is T3+ — the "rising cost",
-// outputs T2–T3 equipment with strictly better total stats than the T1
-// starter of their slot), the craft happy path (inputs consumed EXACTLY —
-// partial and full stacks — output added + merged, gold spent, input
-// untouched), the upgrade happy paths (base gear consumed, material
-// consumed, gold AND the shard cost spent), the missing-input /
-// unaffordable / wrong-kind / unknown-recipe throws (each naming the id or
-// the held amount, input untouched), and determinism (same input → same
-// output, including the craft → upgrade chain). Costs are read from the
-// Recipes table — no magic outputs; the fixtures use REAL catalog ids (the
-// InventoryOpsTests/ShopTests pattern).
+// Blacksmith crafting suite (M2 T1.4, spec A.5 §10, D5): the pure
+// BlacksmithOps craft/upgrade rules — recipe-table invariants, craft/upgrade
+// happy paths (consume → spend → add), named-reason guards (missing input,
+// unaffordable, wrong kind, unknown recipe) and determinism. Costs come from
+// the Recipes table (no magic outputs); fixtures use REAL catalog ids.
 
-/// <summary>
-/// Suite for <see cref="BlacksmithOps"/> (T1.4; spec A.5 §10, D5): the
-/// recipe-table invariants, the craft/upgrade happy paths (consume → spend →
-/// add), the guards (missing input, unaffordable gold/shards, wrong kind,
-/// unknown id), and the determinism + input-unchanged contracts.
-/// </summary>
 public static class BlacksmithTests
 {
     // Fixture gold/shards, pinned independently of the implementation (the
@@ -63,28 +43,20 @@ public static class BlacksmithTests
         CheckDeterminism();
     }
 
-    /// <summary>
-    /// Table invariants: ids unique; 2–3 recipes of EACH kind (the card's
-    /// bounds — no magic total); every recipe's OutputItemId AND input ids
-    /// resolving via ItemCatalog.ById; costs ≥ 0, inputs non-empty with qty
-    /// ≥ 1; every output is T2–T3 equipment (non-null bonus) with a strictly
-    /// better total-stat total than the T1 starter of its slot; craft inputs
-    /// are all materials; upgrade inputs include at least one equipment item
-    /// (the owned base gear); at least one upgrade carries a shard cost
-    /// ("rising cost") and every shard-costed upgrade outputs a T3+ variant.
-    /// </summary>
+    /// <summary>Table invariants: unique ids, 2–3 recipes per kind, catalog
+    /// ids resolve, costs ≥ 0, T2–T3 outputs strictly better than the T1
+    /// starter, craft = materials, upgrade = base gear, shard-costed
+    /// upgrades output T3+ ("rising cost").</summary>
     private static void CheckRecipeTable()
     {
         var recipes = BlacksmithOps.Recipes;
         Checks.True(recipes.Count >= 1, "the recipe table is non-empty");
 
-        // Ids unique.
         Checks.Equal(
             recipes.Count,
             recipes.Select(r => r.Id).Distinct(StringComparer.Ordinal).Count(),
             "recipe ids unique");
 
-        // 2–3 recipes of EACH kind (the card's bounds).
         int craftCount = recipes.Count(r => r.Kind == "craft");
         int upgradeCount = recipes.Count(r => r.Kind == "upgrade");
         Checks.Between(craftCount, 2, 3, "2–3 craft recipes");
@@ -96,8 +68,6 @@ public static class BlacksmithTests
         {
             string where = $"recipe '{recipe.Id}'";
 
-            // Every output + input id resolves via ItemCatalog.ById; every
-            // input carries a consumable qty ≥ 1; costs are non-negative.
             Checks.NotNull(TryGetItem(recipe.OutputItemId),
                 $"{where}: OutputItemId '{recipe.OutputItemId}' resolves in ItemCatalog");
             Checks.True(recipe.Inputs.Count >= 1, $"{where}: at least one input");
@@ -111,8 +81,6 @@ public static class BlacksmithTests
             Checks.True(recipe.GoldCost >= 0, $"{where}: GoldCost ≥ 0");
             Checks.True(recipe.ShardCost >= 0, $"{where}: ShardCost ≥ 0");
 
-            // The output is T2–T3 gear with a strictly better total than the
-            // T1 starter of its slot (the card's crafted-variant bound).
             ItemDef? output = TryGetItem(recipe.OutputItemId);
             if (output is not { } item)
             {
@@ -132,8 +100,6 @@ public static class BlacksmithTests
                     $"{where}: the output '{item.Id}' total {TotalStats(bonus)} beats the T1 starter '{starter.Id}' total {TotalStats(starterBonus)}");
             }
 
-            // D5 structure: craft = materials + gold; upgrade consumes the
-            // owned base gear (an equipment input).
             if (recipe.Kind == "craft")
             {
                 foreach (InventoryItem input in recipe.Inputs)
@@ -150,7 +116,6 @@ public static class BlacksmithTests
                 Checks.True(hasEquipmentInput,
                     $"{where}: upgrade consumes an equipment item (the owned base gear)");
 
-                // The "rising cost": a shard-costed upgrade outputs T3+.
                 if (recipe.ShardCost > 0)
                 {
                     Checks.True(TierNumber(item.Tier) >= 3,
@@ -159,20 +124,12 @@ public static class BlacksmithTests
             }
         }
 
-        // At least ONE upgrade carries a shard cost — the §10 "rising cost"
-        // (gold, then shards) must exist in the table.
         Checks.True(recipes.Any(r => r.Kind == "upgrade" && r.ShardCost > 0),
             "at least one upgrade recipe carries a shard cost (rising cost)");
     }
 
-    /// <summary>
-    /// Craft happy path (costs read from the Recipes table): the input stack
-    /// is consumed by exactly its qty (a 3-held stack of a qty-2 input drops
-    /// to 1), the output is added (merged into a held stack of the same id),
-    /// the gold is spent by exactly GoldCost, the amber shards are untouched,
-    /// and the input InventoryFile is unchanged. The exact-boundary case
-    /// (every input held at exactly its qty) drops those stacks entirely.
-    /// </summary>
+    /// <summary>Craft happy path: inputs consumed by exactly their qty, output
+    /// added (merged into a held stack), gold spent, input untouched.</summary>
     private static void CheckCraftHappyPath()
     {
         const string at = "Craft";
@@ -214,20 +171,13 @@ public static class BlacksmithTests
         CheckUnchanged(exactBefore, exact, $"{at}: the exact-boundary craft left the input untouched");
     }
 
-    /// <summary>
-    /// Upgrade happy paths (costs read from the table): the owned base gear
-    /// stack is consumed (fully at qty 1; partially at qty 2 — the exact qty
-    /// only), the material inputs are consumed exactly, the gold is spent,
-    /// the shard-costed T3 upgrade spends its ShardCost ("rising cost") and
-    /// outputs the tier-up variant, and every op leaves the input untouched.
-    /// </summary>
+    /// <summary>Upgrade happy paths: base gear consumed (fully at qty 1,
+    /// exactly 1 at qty 2), materials consumed, gold + shard costs spent,
+    /// input untouched.</summary>
     private static void CheckUpgradeHappyPath()
     {
         const string at = "Upgrade";
 
-        // (a) Base gear consumed fully (the fixture holds training_sword ×1)
-        // + the material input + the gold cost; the output merges into the
-        // held steel_sword stack.
         CraftRecipe swordUpgrade = RecipeById("upgrade_training_sword");
         InventoryFile inv = Fixture();
         InventoryFile before = Snapshot(inv);
@@ -245,8 +195,6 @@ public static class BlacksmithTests
             $"{at}: the owned base gear stack is consumed (held 1, qty 1 → gone)");
         CheckUnchanged(before, inv, $"{at}: Upgrade(base gear) left the input untouched");
 
-        // (b) Partial base-gear consumption: holding training_sword ×2, the
-        // upgrade consumes exactly 1 — the remainder stays.
         CraftRecipe partialRecipe = RecipeById("upgrade_training_sword");
         InventoryFile partial = new(
             Gold: FixtureGold,
@@ -266,9 +214,6 @@ public static class BlacksmithTests
             $"{at}: the material input is consumed fully");
         CheckUnchanged(partialBefore, partial, $"{at}: the partial upgrade left the input untouched");
 
-        // (c) The shard-costed T3 upgrade ("rising cost"): steel_sword +
-        // enchanted_dust + gold + shards → runed_steel_blade; both inputs
-        // consumed, gold AND shards spent, input untouched.
         CraftRecipe runeUpgrade = RecipeById("upgrade_steel_sword");
         InventoryFile runeInv = Fixture();
         InventoryFile runeBefore = Snapshot(runeInv);
@@ -286,20 +231,12 @@ public static class BlacksmithTests
         CheckUnchanged(runeBefore, runeInv, $"{at}: Upgrade(shard-costed) left the input untouched");
     }
 
-    /// <summary>
-    /// Missing-input throws: a craft with an input stack not fully held
-    /// throws InvalidOperationException NAMING THE ITEM (via RemoveItem —
-    /// the message names the id and the held amount, no partial removal); an
-    /// upgrade with a missing base gear OR a missing material throws the
-    /// same; every rejected op leaves the input untouched.
-    /// </summary>
+    /// <summary>Missing-input throws: InvalidOperationException NAMING THE
+    /// ITEM (no partial removal); every rejected op leaves the input untouched.</summary>
     private static void CheckMissingInputThrows()
     {
         const string at = "BlacksmithOps";
 
-        // (a) Craft missing a material stack: iron_ingot held 1, the recipe
-        // needs 2 → throws naming the item; the held stack is NOT partially
-        // removed.
         InventoryFile inv = new(
             Gold: FixtureGold,
             AmberShards: FixtureShards,
@@ -316,7 +253,6 @@ public static class BlacksmithTests
             $"{at}: the rejected craft did NOT partially remove the stack");
         CheckUnchanged(before, inv, $"{at}: the rejected craft left the input untouched");
 
-        // (b) Upgrade missing the owned base gear (the material IS held).
         InventoryFile noBase = new(
             Gold: FixtureGold,
             AmberShards: FixtureShards,
@@ -331,7 +267,6 @@ public static class BlacksmithTests
             $"{at}: an upgrade missing the base gear throws, naming the item");
         CheckUnchanged(noBaseBefore, noBase, $"{at}: the rejected upgrade left the input untouched");
 
-        // (c) Upgrade missing a material (the base gear IS held).
         InventoryFile noDust = new(
             Gold: FixtureGold,
             AmberShards: FixtureShards,

@@ -3,11 +3,7 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Core.Dungeons;
 
-// Boss catalog facade over the active theme pack (spec Appendix A.7, §15.3).
-
-/// <summary>
-/// A dungeon boss entry (game spec Appendix A.7, §15.3).
-/// </summary>
+/// <summary>A dungeon boss entry (spec Appendix A.7, §15.3).</summary>
 public record BossDef(
     string Id,
     string Name,

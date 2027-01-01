@@ -645,11 +645,11 @@ public static class ActionValidatorTests
     }
 
     /// <summary>
-    /// display_dialog (§13.2; M8 story/dialogue depth raised the cap from 40
-    /// to 160 words so answers can be 3–6 sentences with personality and
-    /// point of view): the ≤160-words boundary (160 accepted, 161 rejected —
-    /// the whitespace-split tokenizer), the empty-text rejection, and the
-    /// ``` fence rejection ("no markdown").
+    /// display_dialog (§13.2): no word-count ceiling — length follows the
+    /// character's persona/voice, so lines well past the former 160-word cap
+    /// are accepted (generation is bounded by the engine's token cap). The
+    /// empty-text rejection and the ``` fence rejection ("no markdown")
+    /// remain.
     /// </summary>
     private static void DialogTextRules()
     {
@@ -658,20 +658,17 @@ public static class ActionValidatorTests
         {
             ValidationContext ctx = new(fixture.World, fixture.Inventory, fixture.Arc);
 
-            // The boundary: exactly 160 words is accepted.
-            ActionResult atCap = ActionValidator.Validate(
+            // Formerly the cap boundary: 160 words accepted, 161 rejected.
+            // Both are accepted now — no word-count ceiling.
+            ActionResult atFormerCap = ActionValidator.Validate(
                 $$"""[ { "type": "display_dialog", "text": "{{Words(160)}}" } ]""", ctx);
-            Checks.True(atCap.Accepted, "a 160-word dialog line is accepted");
-
-            // One word over the cap → schema.
-            ActionResult overCap = ActionValidator.Validate(
+            Checks.True(atFormerCap.Accepted, "a 160-word dialog line is accepted");
+            ActionResult overFormerCap = ActionValidator.Validate(
                 $$"""[ { "type": "display_dialog", "text": "{{Words(161)}}" } ]""", ctx);
-            Checks.True(!overCap.Accepted, "a 161-word dialog line is rejected");
-            Checks.Equal(1, overCap.Errors.Count, "the 161-word line has exactly one error");
-            Checks.Equal("schema", overCap.Errors[0].Code, "the word-cap violation is schema");
-            Checks.Equal(0, overCap.Errors[0].ActionIndex, "the error points at action 0");
-            Checks.True(overCap.Errors[0].Message.Contains("160 words", StringComparison.Ordinal),
-                $"the word-cap message names the cap ('{overCap.Errors[0].Message}')");
+            Checks.True(overFormerCap.Accepted, "a 161-word dialog line is accepted (no word-count ceiling)");
+            ActionResult longLine = ActionValidator.Validate(
+                $$"""[ { "type": "display_dialog", "text": "{{Words(300)}}" } ]""", ctx);
+            Checks.True(longLine.Accepted, "a 300-word verbose dialog line is accepted (no word-count ceiling)");
 
             // Empty text → schema.
             ActionResult empty = ActionValidator.Validate(

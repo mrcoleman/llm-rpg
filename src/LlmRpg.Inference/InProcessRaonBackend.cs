@@ -5,36 +5,32 @@ using LLama.Abstractions;
 using LLama.Common;
 using LLama.Native;
 using LLama.Sampling;
+using LlmRpg.Core.Settings;
 
 namespace LlmRpg.Inference;
 
 /// <summary>
-/// In-process backend: mainline LLamaSharp 1.1.2 (NuGet) running the
-/// mainline llama.cpp natives shipped by the <c>LLamaSharp.Backend.Vulkan</c>
-/// package (an explicit <c>LLMRPG_NATIVE</c> custom library still loads a
-/// legacy build, e.g. the KRAFTON fork). Default model: Gemma 4 E2B
-/// (<c>Gemma4ChatTransform</c>); Raon-1 nano remains supported as the legacy
-/// path (<c>RaonChatTransform</c>). The weights load
-/// once; each session owns a FRESH <c>LLamaContext</c> (T2.10 fork a1 — clean
-/// KV + clean recurrent state per session, so sessions never collide on a
-/// shared context). Replies honor the request <c>history</c> per turn
-/// (stateless-per-turn, sidecar parity): history[0] (the §13.3 system prompt)
-/// + the rolling record + the player text are re-rendered fresh on every call,
-/// and the session's context is reset first so the §13.7 repair retry
-/// re-renders from history with no accumulation. Proven in the session-1
-/// spike at 348–395 ms/turn on Vulkan (docs/research/session1.md §11).
+/// In-process backend on mainline LLamaSharp. Model-family dispatch selects
+/// the chat protocol; each <c>ReplyAsync</c> re-renders the full history
+/// through a fresh <c>LLamaContext</c> (clean KV/recurrent state per call).
 /// </summary>
 public sealed class InProcessRaonBackend : IRaonBackend
 {
     private static readonly object NativeConfigLock = new();
     private static bool _nativeConfigured;
+    private static InferenceType _configuredInferenceType = InferenceTypes.Default;
 
     private RaonOptions _options = new();
     private LLamaWeights? _weights;
     private ModelParams? _modelParams;
+    private StatelessExecutor? _executor;
+    private ModelChatFamily _family = ModelChatFamily.Raon;
+    private readonly SemaphoreSlim _generationGate = new(1, 1);
     private bool _disposed;
 
-    public string Name => "in-process LLamaSharp (Vulkan)";
+    public string Name => $"in-process LLamaSharp ({InferenceTypes.DisplayName(InferenceTypes.Normalize(_options.InferenceType))})";
+
+    public ModelChatFamily? ActiveChatFamily => _family;
 
     public Task InitializeAsync(RaonOptions options, CancellationToken cancellationToken = default)
     {
@@ -59,6 +55,8 @@ public sealed class InProcessRaonBackend : IRaonBackend
             {
                 LoadModel(attempt);
                 _options = attempt;
+                _family = ModelChatFamilies.Detect(attempt.ModelPath, _weights?.Metadata);
+                _executor = new StatelessExecutor(_weights!, _modelParams!);
                 options.Log?.Invoke(
                     $"[in-process] model loaded; context creation validated (ctx={attempt.ContextSize}, " +
                     $"ngl={attempt.GpuLayerCount}{(string.IsNullOrWhiteSpace(attempt.VulkanDeviceName) ? "" : $", device={attempt.VulkanDeviceName}")}).");
@@ -93,18 +91,13 @@ public sealed class InProcessRaonBackend : IRaonBackend
             parameters.Devices.Add(options.VulkanDeviceName!);
         }
 
-        // T2.10 fork a1: the params are REUSED for every session's context
-        // (LLamaContext's construction is a pure conversion of the params —
-        // verified against LLamaSharp's IContextParamsExtensions). Store them
-        // for CreateSessionAsync once the probe context succeeds.
+        // Params are reused for every context: LLamaContext construction is
+        // a pure conversion of them. Store for CreateSessionAsync.
         LLamaWeights weights = LLamaWeights.LoadFromFile(parameters);
         try
         {
-            // Load probe: sessions own their contexts (fork a1), so validate at
-            // init that a context can be created against the loaded weights —
-            // context-size/device errors surface HERE (the Auto fallback
-            // chain's fail-fast), not per session. The probe is transient:
-            // disposed immediately, no context is retained.
+            // Probe: validate a context can be created now so size/device
+            // errors surface at init, not per session. Probe is transient.
             using var probe = weights.CreateContext(parameters);
         }
         catch
@@ -119,38 +112,120 @@ public sealed class InProcessRaonBackend : IRaonBackend
 
     private void CleanupWeights()
     {
+        _executor = null;
+        _family = ModelChatFamily.Raon;
         _weights?.Dispose();
         _weights = null;
         _modelParams = null;
     }
 
+    /// <summary>
+    /// The single choke point for native backend selection. Runs before
+    /// any other LLamaSharp native call and only once per process (the
+    /// native library is process-global); retries and later campaigns in
+    /// the same process reuse the first choice — a different
+    /// <see cref="RaonOptions.InferenceType"/> is logged and ignored
+    /// until restart. A custom <see cref="RaonOptions.NativeLibraryPath"/>
+    /// (<c>LLMRPG_NATIVE</c>) bypasses selection entirely; otherwise the
+    /// plan from <see cref="InferenceBackendSelection"/> (driven by the
+    /// resolved <see cref="RaonOptions.InferenceType"/>, with real
+    /// toolkit/Vulkan detection via <see cref="SystemInfo.Get"/>) is
+    /// applied through <see cref="InferenceBackendSelectingPolicy"/>, so
+    /// CUDA 12 and CUDA 13 load their own <c>cuda&lt;major&gt;/</c>
+    /// natives. Candidate fall-through (selected → detected → CPU/AVX)
+    /// happens inside LLamaSharp's loader, and
+    /// <see cref="BuildAttempts"/> retries model load with GPU layers
+    /// dropped to 0, so a missing/mismatched GPU backend degrades to
+    /// CPU with a logged warning instead of failing initialization.
+    /// </summary>
     private static void EnsureNativeLibraryConfigured(RaonOptions options)
     {
         lock (NativeConfigLock)
         {
             if (_nativeConfigured)
             {
+                if (InferenceTypes.Normalize(options.InferenceType) != _configuredInferenceType)
+                {
+                    options.Log?.Invoke(
+                        $"[in-process] native library already loaded for {InferenceTypes.DisplayName(_configuredInferenceType)}; " +
+                        $"inference type {InferenceTypes.DisplayName(InferenceTypes.Normalize(options.InferenceType))} " +
+                        "takes effect on the next process restart.");
+                }
+
                 return;
             }
 
-            // Must happen before ANY other LLamaSharp native call (NativeLibraryConfig
-            // docs). Default: the NuGet LLamaSharp.Backend.Vulkan package (mainline
-            // llama.cpp). An explicit NativeLibraryPath still loads a custom library
-            // (text-only, mtmdPath null). Configuration can only be applied once per
-            // process — CPU retries reuse the already-loaded native library.
             if (!string.IsNullOrWhiteSpace(options.NativeLibraryPath))
             {
                 if (!File.Exists(options.NativeLibraryPath))
                 {
                     throw new FileNotFoundException("Native llama library not found.", options.NativeLibraryPath);
                 }
+
                 NativeLibraryConfig.All.WithLibrary(options.NativeLibraryPath, null);
-            }
-            else
-            {
-                NativeLibraryConfig.All.WithCuda(false).WithVulkan(true);
+                _configuredInferenceType = InferenceTypes.Normalize(options.InferenceType);
+                _nativeConfigured = true;
+                return;
             }
 
+            // Detection only reads version.json / the Vulkan loader; it
+            // makes no llama native call, so it is safe here. Probe
+            // failure degrades to "unknown" facts, not a crash.
+            int detectedCudaMajor = InferenceBackendSelection.UnknownCudaMajor;
+            bool vulkanLoaderAvailable = true;
+            try
+            {
+                SystemInfo info = SystemInfo.Get();
+                detectedCudaMajor = info.CudaMajorVersion;
+                vulkanLoaderAvailable = info.VulkanVersion is not null;
+            }
+            catch (Exception ex)
+            {
+                options.Log?.Invoke(
+                    $"[in-process] backend detection failed ({ex.GetType().Name}: {ex.Message}) — assuming no CUDA toolkit; " +
+                    "the selected backend's candidates will still be tried in order.");
+            }
+
+            InferenceBackendPlan plan = InferenceBackendSelection.Resolve(
+                options.InferenceType,
+                options.GpuLayerCount,
+                detectedCudaMajor,
+                vulkanLoaderAvailable);
+            options.Log?.Invoke(
+                $"[in-process] inference type {InferenceTypes.DisplayName(plan.Requested)} " +
+                $"(detected CUDA major: {(detectedCudaMajor == InferenceBackendSelection.UnknownCudaMajor ? "none" : detectedCudaMajor.ToString())}, " +
+                $"Vulkan loader: {(vulkanLoaderAvailable ? "present" : "absent")})" +
+                (plan.ForcedCudaMajor is int forced
+                    ? $"; trying cuda{forced}/ first{(plan.FallbackCudaMajor is int fallback ? $", then cuda{fallback}/" : "")}, then CPU/AVX"
+                    : plan.Kind == InferenceBackendKind.Vulkan
+                        ? "; trying vulkan/, then CPU/AVX"
+                        : "; CPU/AVX only") + ".");
+            if (plan.Warning is not null)
+            {
+                options.Log?.Invoke($"[in-process] WARNING: {plan.Warning}");
+            }
+
+            try
+            {
+                NativeLibraryConfig.All
+                    .WithCuda(plan.UseCuda)
+                    .WithVulkan(plan.UseVulkan)
+                    .WithAutoFallback(plan.AllowFallback)
+                    .SkipCheck(plan.SkipCheck)
+                    .WithSelectingPolicy(new InferenceBackendSelectingPolicy(plan));
+            }
+            catch (Exception ex)
+            {
+                // Config setters throw before any native load; retry
+                // once with the plain CPU policy rather than failing
+                // campaign creation over a selection bug.
+                options.Log?.Invoke(
+                    $"[in-process] backend selection failed ({ex.GetType().Name}: {ex.Message}) — " +
+                    "falling back to CPU/AVX natives.");
+                NativeLibraryConfig.All.WithCuda(false).WithVulkan(false).WithAutoFallback(true);
+            }
+
+            _configuredInferenceType = InferenceTypes.Normalize(options.InferenceType);
             _nativeConfigured = true;
         }
     }
@@ -170,10 +245,12 @@ public sealed class InProcessRaonBackend : IRaonBackend
         }
         else
         {
-            // Multi-GPU machines (e.g. an integrated GPU + a discrete GPU that
-            // is already full) can OOM when llama.cpp splits one model across
-            // all devices. Try each Vulkan device individually first.
-            List<string> devices = EnumerateVulkanDevices();
+            // Try each backend device individually first: splitting
+            // across all devices can OOM on multi-GPU machines. The
+            // prefix is backend-specific ("Vulkan" / "CUDA"); CPU and
+            // custom-library loads have no device to enumerate.
+            string? prefix = InferenceBackendSelection.DevicePrefixFor(options.InferenceType);
+            List<string> devices = prefix is null ? [] : EnumerateBackendDevices(prefix);
             if (devices.Count == 0)
             {
                 attempts.Add(options);
@@ -182,21 +259,19 @@ public sealed class InProcessRaonBackend : IRaonBackend
             {
                 foreach (string device in devices)
                 {
-                    attempts.Add(options.WithVulkanDevice(device));
+                    attempts.Add(options.WithDevice(device));
                 }
             }
         }
 
-        // CPU fallback when every GPU attempt fails (VRAM pressure or no
-        // usable GPU backend).
-        attempts.Add(options.WithGpuLayerCount(0).WithVulkanDevice(null));
+        attempts.Add(options.WithGpuLayerCount(0).WithDevice(null));
         return attempts;
     }
 
     [DllImport("ggml-base", CallingConvention = CallingConvention.Cdecl)]
     private static extern void ggml_backend_dev_memory(IntPtr device, out nuint free, out nuint total);
 
-    private static List<string> EnumerateVulkanDevices()
+    private static List<string> EnumerateBackendDevices(string prefix)
     {
         var devices = new List<(string Name, nuint Free)>();
         try
@@ -212,7 +287,7 @@ public sealed class InProcessRaonBackend : IRaonBackend
 
                 string? name = Marshal.PtrToStringUTF8(NativeApi.ggml_backend_dev_name(device));
                 if (string.IsNullOrWhiteSpace(name)
-                    || !name.StartsWith("Vulkan", StringComparison.OrdinalIgnoreCase))
+                    || !name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -224,8 +299,7 @@ public sealed class InProcessRaonBackend : IRaonBackend
                 }
                 catch
                 {
-                    // Older/missing symbol: keep the device with an unknown
-                    // free-memory score so it still participates.
+                    // Older/missing symbol: keep device with unknown score.
                 }
 
                 devices.Add((name, free));
@@ -236,8 +310,7 @@ public sealed class InProcessRaonBackend : IRaonBackend
             devices.Clear();
         }
 
-        // Prefer the GPU with the most free VRAM — on multi-GPU systems this
-        // avoids picking a device that is already nearly full.
+        // Prefer the GPU with the most free VRAM.
         devices.Sort((a, b) => b.Free.CompareTo(a.Free));
         var result = new List<string>(devices.Count);
         foreach ((string name, _) in devices)
@@ -252,24 +325,14 @@ public sealed class InProcessRaonBackend : IRaonBackend
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(npc);
-        if (_weights is null || _modelParams is null)
+        if (_weights is null || _modelParams is null || _executor is null)
         {
             throw new InvalidOperationException("In-process backend is not initialized.");
         }
 
-        // T2.10 fork a1: a FRESH context per session, on the shared weights.
-        // A fresh context gives clean KV + clean recurrent state (Raon-1 nano
-        // uses hybrid memory), so sessions never collide on a shared context
-        // (the InvalidInputBatch bug — turns 2–50). The session OWNS the
-        // context and disposes it (no native-handle leak across the many
-        // fresh sessions per run).
-        LLamaContext context = _weights.CreateContext(_modelParams);
-
-        // The executor/ChatSession are created per ReplyAsync turn (the history
-        // is honored per turn — stateless-per-turn, sidecar parity). The
-        // session holds the context + the profile (the persona fallback for
-        // history seeding).
-        return Task.FromResult<IRaonSession>(new InProcessSession(npc.Name, context, npc));
+        // StatelessExecutor creates/disposes a fresh context per ReplyAsync,
+        // so the session is only an NPC identity handle.
+        return Task.FromResult<IRaonSession>(new InProcessSession(npc.Name, npc));
     }
 
     public async IAsyncEnumerable<string> ReplyAsync(
@@ -285,77 +348,67 @@ public sealed class InProcessRaonBackend : IRaonBackend
         }
         ArgumentNullException.ThrowIfNull(history);
         cancellationToken.ThrowIfCancellationRequested();
-
-        // Honor the request history (T2.10 — the §13.3 system prompt, the
-        // rolling record and the §13.4 context now reach the in-process model,
-        // matching the sidecar, which sends history verbatim). Reset the
-        // session's context so THIS turn renders the FULL history fresh:
-        // stateless-per-turn, no accumulation on top of a previous reply (the
-        // §13.7 repair retry re-renders from history). MemoryClear resets BOTH
-        // the attention KV and the recurrent state — Raon-1 nano uses hybrid
-        // memory and the fork's llama_memory_hybrid::clear clears mem_attn +
-        // mem_recr (verified against the fork), so the reset is complete.
-        holder.Context.NativeHandle.MemoryClear();
-
-        // Fresh executor + ChatSession per turn over the session-owned
-        // context. A fresh InteractiveExecutor starts with IsPromptRun=true,
-        // so the first ChatAsync renders the FULL history (RaonChatTransform →
-        // ChatML + the <think>\n generation tail).
-        bool isGemma = Path.GetFileName(_options.ModelPath)
-            .Contains("gemma", StringComparison.OrdinalIgnoreCase);
-        var executor = new InteractiveExecutor(holder.Context);
-        var chat = new ChatSession(executor)
+        if (_weights is null || _modelParams is null || _executor is null)
         {
-            // LLamaSharp does not run the GGUF's jinja chat template; render
-            // the model's protocol directly (Gemma 4 for the mainline path,
-            // Raon ChatML as the legacy fallback).
-            HistoryTransform = isGemma ? new Gemma4ChatTransform() : new RaonChatTransform(),
+            throw new InvalidOperationException("In-process backend is not initialized.");
+        }
+
+        // Re-render full history fresh each turn. StatelessExecutor stops
+        // on EOG/EOS, unlike InteractiveExecutor/ChatSession, which rewrites
+        // EOS to a newline and keeps generating.
+        IHistoryTransform transform = _family switch
+        {
+            ModelChatFamily.Gemma4 => new Gemma4ChatTransform(),
+            ModelChatFamily.Qwen => new QwenChatTransform(),
+            _ => new RaonChatTransform(),
         };
+        string prompt = BuildPrompt(transform, history, playerText, holder.Npc);
 
-        // Seed the rolling history: history[0] (the §13.3 System prompt) is
-        // the session system message — it REPLACES npc.Persona (the pre-T2.10
-        // behavior); history[1..] is the NPC's rolling record. playerText
-        // (§13.4 context) is appended by ChatAsync as the final user turn.
-        SeedHistory(chat, history, holder.Npc);
-
-        if (isGemma)
+        await _generationGate.WaitAsync(cancellationToken);
+        try
         {
-            // Gemma 4's answer is a JSON action array (or plain text); buffer
-            // and strip turn/control tokens + any thought channel.
-            var raw = new System.Text.StringBuilder();
-            await foreach (var chunk in chat.ChatAsync(
-                               new ChatHistory.Message(AuthorRole.User, playerText),
+            if (_family != ModelChatFamily.Raon)
+            {
+                // No-think families: prompt closes the think block, so
+                // buffer the raw answer and strip stray control tokens.
+                var raw = new System.Text.StringBuilder();
+                await foreach (var chunk in _executor.InferAsync(
+                                   prompt,
+                                   BuildInferenceParams(turn),
+                                   cancellationToken))
+                {
+                    raw.Append(chunk);
+                }
+
+                string cleaned = NoThinkOutput.Clean(raw.ToString());
+                if (cleaned.Length > 0)
+                {
+                    yield return cleaned;
+                }
+                yield break;
+            }
+
+            // Raon starts inside the thinking block; DecodeSpecialTokens
+            // makes control tokens visible so ThinkStripper can remove them.
+            var stripper = new ThinkStripper();
+            await foreach (var chunk in _executor.InferAsync(
+                               prompt,
                                BuildInferenceParams(turn),
                                cancellationToken))
             {
-                raw.Append(chunk);
+                foreach (var emit in stripper.Feed(chunk))
+                {
+                    yield return emit;
+                }
             }
-            string cleaned = Gemma4Output.Clean(raw.ToString());
-            if (cleaned.Length > 0)
-            {
-                yield return cleaned;
-            }
-            yield break;
-        }
-
-        // DecodeSpecialTokens=true makes control tokens visible as text so the
-        // stripper can split the thinking block; the stripper removes all
-        // control-token text (including the EOS token's <|im_end|>). §13.1
-        // keeps thinking ON with backend-side stripping.
-        var stripper = new ThinkStripper();
-        await foreach (var chunk in chat.ChatAsync(
-                           new ChatHistory.Message(AuthorRole.User, playerText),
-                           BuildInferenceParams(turn),
-                           cancellationToken))
-        {
-            foreach (var emit in stripper.Feed(chunk))
+            foreach (var emit in stripper.Flush())
             {
                 yield return emit;
             }
         }
-        foreach (var emit in stripper.Flush())
+        finally
         {
-            yield return emit;
+            _generationGate.Release();
         }
     }
 
@@ -366,34 +419,32 @@ public sealed class InProcessRaonBackend : IRaonBackend
             return;
         }
         _disposed = true;
-        // No shared context to dispose (fork a1): each session owns and
-        // disposes its own context. Only the weights are backend-owned.
+        // No shared context: StatelessExecutor creates/disposes one per call.
+        _executor = null;
         _weights?.Dispose();
         _weights = null;
         _modelParams = null;
     }
 
-    /// <summary>
-    /// Seeds a session's history from the request: history[0] (the §13.3
-    /// System prompt) is the system message — it replaces npc.Persona;
-    /// history[1..] is the rolling record. Falls back to npc.Persona when
-    /// history carries no system turn (defensive — the action engine and
-    /// AskAsync always head with a System turn). A stray system turn beyond
-    /// the head is skipped (ChatSession rejects a system message after
-    /// another message; the rolling record is user/assistant pairs, so this
-    /// never fires in practice).
-    /// </summary>
-    private static void SeedHistory(ChatSession chat, IReadOnlyList<ChatTurn> history, NpcProfile npc)
+    /// <summary>Renders history through the family transform. History[0]
+    /// (system) replaces the persona; a missing system turn falls back to
+    /// the persona.</summary>
+    private static string BuildPrompt(
+        IHistoryTransform transform,
+        IReadOnlyList<ChatTurn> history,
+        string playerText,
+        NpcProfile npc)
     {
+        var chatHistory = new ChatHistory();
         int start = 0;
         if (history.Count > 0 && history[0].Role == ChatRole.System)
         {
-            chat.AddSystemMessage(history[0].Content);
+            chatHistory.AddMessage(AuthorRole.System, history[0].Content);
             start = 1;
         }
         else
         {
-            chat.AddSystemMessage(npc.Persona);
+            chatHistory.AddMessage(AuthorRole.System, npc.Persona);
         }
 
         for (int i = start; i < history.Count; i++)
@@ -401,66 +452,57 @@ public sealed class InProcessRaonBackend : IRaonBackend
             switch (history[i].Role)
             {
                 case ChatRole.User:
-                    chat.AddUserMessage(history[i].Content);
+                    chatHistory.AddMessage(AuthorRole.User, history[i].Content);
                     break;
                 case ChatRole.Assistant:
-                    chat.AddAssistantMessage(history[i].Content);
+                    chatHistory.AddMessage(AuthorRole.Assistant, history[i].Content);
                     break;
             }
         }
+
+        chatHistory.AddMessage(AuthorRole.User, playerText);
+        return transform.HistoryToText(chatHistory);
     }
 
     private InferenceParams BuildInferenceParams(RaonTurnOptions? turn) => new()
     {
-        // Per-request cap override (D3); the cap includes the think block.
+        // Per-request cap override; includes the think block.
         MaxTokens = turn?.MaxTokens ?? _options.MaxTokens,
         DecodeSpecialTokens = true,
-        // KRAFTON-recommended general-chat sampling (session1.md §10.4/§11.5):
-        // without the presence penalty the model loops instead of emitting EOS.
+        // Presence penalty stops the model looping instead of emitting EOS.
         SamplingPipeline = new DefaultSamplingPipeline
         {
             Temperature = _options.Temperature,
             PresencePenalty = _options.PresencePenalty,
-            // Per-request seed override (D3): the pipeline is rebuilt per
-            // request, so the repair path's seed bump works unconditionally.
+            // Pipeline rebuilt per request, so seed override applies
+            // unconditionally.
             Seed = turn?.Seed ?? _options.Seed,
             TopP = _options.TopP,
             MinP = _options.MinP,
-            // Constrained decoding (D2): the LLamaSharp sampler already
-            // supports grammars; null keeps the unconstrained prose behavior.
-            Grammar = _options.Grammar is { } grammar
+            // Per-call grammar override wins over the global option; null
+            // keeps unconstrained prose.
+            Grammar = (turn?.Grammar ?? _options.Grammar) is { } grammar
                 ? new LLama.Sampling.Grammar(grammar.Gbnf, grammar.Root)
                 : null,
         },
     };
 
-    /// <summary>
-    /// Wraps a session-owned <c>LLamaContext</c> (T2.10 fork a1). The backend
-    /// owns the loaded weights; the session owns its context (a FRESH context
-    /// per session — clean KV + recurrent state, no shared-context collision)
-    /// and disposes it. The executor/ChatSession are created per ReplyAsync
-    /// turn, so the session holds the context + the profile (the persona
-    /// fallback for history seeding).
-    /// </summary>
+    /// <summary>Session identity only: ReplyAsync uses a fresh context per
+    /// turn, so the session carries just the NPC profile (persona
+    /// fallback).</summary>
     private sealed class InProcessSession : IRaonSession
     {
-        public InProcessSession(string npcId, LLamaContext context, NpcProfile npc)
+        public InProcessSession(string npcId, NpcProfile npc)
         {
             NpcId = npcId;
-            Context = context;
             Npc = npc;
         }
 
         public string NpcId { get; }
-        public LLamaContext Context { get; }
         public NpcProfile Npc { get; }
 
         public void Dispose()
         {
-            // T2.10 fork a1: the session owns its context — dispose it so the
-            // native handle does not leak across the many fresh sessions per
-            // run (the weights outlive the session; the backend disposes them).
-            Context.Dispose();
         }
     }
 }

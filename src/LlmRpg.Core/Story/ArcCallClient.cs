@@ -1,64 +1,38 @@
 namespace LlmRpg.Core.Story;
 
-// The arc-generation transport seam (M6 T1.2, D1/D2, spec §6.2/§6.4/§13.8):
-// the only thing the Core-side Chronicler generator and epilogue writer know
-// about the model. Raw JSON action-array text (§13.2 schema) goes out; the
-// Game-side adapter (T2.1) owns the engine, prompt schema block and grammar.
-// The seam stays SYNCHRONOUS (D2 — IArcGenerator.Generate is the existing
-// blocking contract); the adapter blocks on the calling thread, so callers
-// MUST invoke generation off the render thread.
+// Transport seam between Core arc generation and the model: raw JSON
+// action-array text goes out; the Game-side adapter owns the engine, prompt
+// schema block and grammar. Synchronous and blocking — callers must invoke
+// generation off the render thread.
 
 /// <summary>
-/// One arc-generation call request across the <see cref="IArcCallClient"/>
-/// seam (M6 T1.2, D1/D2): the mode, the composed system prompt, the rendered
-/// context and the per-call sampling seed (D6 —
-/// <c>Seed = SeededRng.Mix(SeededRng.Mix(campaignSeed, questIndex), attempt)</c>,
-/// with attempt 0 being the spec's base seed). The adapter threads
-/// <see cref="Seed"/> into the model sampler and appends the shared action
+/// One arc-generation call. <see cref="Seed"/> is
+/// <c>SeededRng.Mix(SeededRng.Mix(campaignSeed, questIndex), attempt)</c>;
+/// the adapter threads it into the sampler and appends the shared action
 /// schema block to <see cref="SystemPrompt"/>.
 /// </summary>
-/// <param name="Mode">"chronicler" or "epilogue" (§13.8).</param>
-/// <param name="SystemPrompt">The system prompt for the mode.</param>
-/// <param name="Context">The rendered per-call context.</param>
-/// <param name="Seed">The per-call sampling seed (D6).</param>
+/// <param name="Mode">"chronicler" or "epilogue".</param>
 public sealed record ArcCallRequest(
     string Mode,
     string SystemPrompt,
     string Context,
     long Seed,
     int MaxTokens = 512,
-    bool AppendActionSchema = true);
+    bool AppendActionSchema = true,
+    bool RequireJsonObject = false);
 
 /// <summary>
-/// The synchronous transport seam between Core's arc domain and the model
-/// adapter (M6 T1.2, D1/D2). The implementation owns the inference engine;
-/// Core stays zero-dependency and headless tests script a fake client.
+/// Synchronous transport seam between Core arc generation and the model
+/// adapter, which owns the inference engine.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>D2 threading contract:</b> <see cref="Request"/> is synchronous and
-/// MAY block for the full model turn (minutes on CPU, §13.1/R3). Callers
-/// MUST run model-backed generation off the render/UI thread; the Game-side
-/// adapter fulfills the request on the calling thread and returns raw reply
-/// text.
-/// </para>
-/// <para>
-/// <b>Failure contract:</b> the returned string is raw JSON action-array
-/// text (§13.2 schema) — the generator parses and validates it. Transport,
-/// engine or model failures throw; the generator catches and retries the
-/// call (D6, <c>MaxAttempts = 3</c>) and reports exhaustion as
-/// <see cref="ChroniclerGenerationException"/>.
-/// </para>
+/// <see cref="Request"/> may block for the full model turn, so callers must
+/// run it off the render/UI thread. It returns raw JSON action-array text
+/// for the generator to parse and validate; transport, engine or model
+/// failures throw and the generator retries within its attempt cap.
 /// </remarks>
 public interface IArcCallClient
 {
-    /// <summary>
-    /// Performs one blocking generation call and returns raw JSON
-    /// action-array text (§13.2 schema). Throws on transport failure — the
-    /// generator retries within its attempt cap (D6). MUST be invoked off the
-    /// render thread (D2).
-    /// </summary>
-    /// <param name="request">The mode, system prompt, context and sampling seed.</param>
-    /// <returns>The raw reply text to parse.</returns>
+    /// <summary>Performs one blocking generation call and returns raw JSON action-array text. Throws on transport failure; must be invoked off the render thread.</summary>
     string Request(ArcCallRequest request);
 }

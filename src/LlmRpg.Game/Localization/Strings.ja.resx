@@ -987,6 +987,12 @@
   <data name="Settings_GpuLabel" xml:space="preserve">
     <value>GPUレイヤー</value>
   </data>
+  <data name="Settings_ModelFileLabel" xml:space="preserve">
+    <value>キャンペーンモデル</value>
+  </data>
+  <data name="Settings_NoModels" xml:space="preserve">
+    <value>(GGUFモデルが見つかりません)</value>
+  </data>
   <data name="Settings_ConfigTitle" xml:space="preserve">
     <value>確定設定 (読み取り専用)</value>
   </data>
@@ -1016,6 +1022,12 @@
   </data>
   <data name="Settings_GpuAllLayers" xml:space="preserve">
     <value>99 — 全レイヤー</value>
+  </data>
+  <data name="Settings_GpuDeviceLabel" xml:space="preserve">
+    <value>GPUデバイス</value>
+  </data>
+  <data name="Settings_GpuAuto" xml:space="preserve">
+    <value>自動 — 全レイヤー</value>
   </data>
   <data name="Settings_SaveFailed" xml:space="preserve">
     <value>設定の保存に失敗しました</value>
@@ -1361,6 +1373,9 @@
   </data>
   <data name="Title_ChronicleBeat" xml:space="preserve">
     <value>年代記が綴られ…城が形を成す</value>
+  </data>
+  <data name="Title_BuildTimeWarning" xml:space="preserve">
+    <value>キャンペーンの作成には10分以上かかる場合があります。</value>
   </data>
   <data name="Title_ContinueCompletedSuffix" xml:space="preserve">
     <value> · 完了</value>

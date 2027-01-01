@@ -6,114 +6,53 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Core.Story;
 
-// EpilogueWriter (M6 T1.3, spec §6.4, §13.8, Appendix A.7/A.10; D9): the
-// ending's single Chronicler call. One synchronous IArcCallClient request in
-// "epilogue" mode (D1/D2 — callers run it off the render thread), expecting
-// EXACTLY ONE display_dialog action with non-empty text; that text is the
-// Ruler's closing narration. Zero/multiple/other actions, malformed JSON, a
-// client throw or any bad input degrade to the deterministic fallback
-// narration (ONE constants-block template referencing campaign name, joined
-// party names, day count, castle display name and final boss name — §6.4).
-// Single attempt, no retries (D9), and Write NEVER throws.
-//
-// Parse step (reconciled at dispatch): ActionValidator is DIALOG-mode only,
-// so the epilogue parses its reply directly with System.Text.Json against
-// the §13.2 action-array shape ("type": "display_dialog", "text": string) —
-// the same wire shape T1.2's ChroniclerArcGenerator parses.
-//
-// The call seed is SeededRng.Mix(input.Seed, 888) — this writer's own stream
-// index, clear of the arc stream 999 and the quest indices 0..7.
+// One synchronous epilogue call in "epilogue" mode, expecting exactly
+// one display_dialog with non-empty text. Any other reply, malformed
+// JSON, a client throw, or bad input degrades to the deterministic
+// fallback narration. Single attempt, no retries; Write never throws.
+// The reply is parsed directly (ActionValidator is dialog-mode only).
+// Call seed is SeededRng.Mix(input.Seed, 888), clear of the arc stream
+// 999 and quest indices 0..7.
 
-/// <summary>
-/// The input to one §6.4 epilogue call (M6 T1.3, D9): the campaign seed, the
-/// campaign and locked castle-variant names, the party, the campaign day, the
-/// defeated final boss and the story quest titles.
-/// </summary>
-/// <param name="Seed">The campaign seed (the writer derives its call seed via <see cref="SeededRng.Mix"/>).</param>
-/// <param name="CampaignName">The campaign name.</param>
-/// <param name="CastleVariantId">The locked castle-variant catalog id.</param>
-/// <param name="PartyNames">The party members' names (each referenced by the narration).</param>
-/// <param name="Day">The campaign day count.</param>
-/// <param name="FinalBossName">The defeated final boss's display name.</param>
-/// <param name="QuestTitles">The story quest titles, in arc order.</param>
+/// <summary>Input to one epilogue call: campaign seed and locked castle variant, party, day, defeated final boss, and story quest titles.</summary>
 public sealed record EpilogueInput(long Seed, string CampaignName, string CastleVariantId,
     IReadOnlyList<string> PartyNames, int Day, string FinalBossName, IReadOnlyList<string> QuestTitles);
 
 /// <summary>
-/// The §6.4/§13.8 epilogue writer (M6 T1.3, D9): makes ONE
-/// <see cref="IArcCallClient.Request"/> call in <c>"epilogue"</c> mode,
-/// returns the text of the reply's single <c>display_dialog</c> action when
-/// the reply is exactly one non-empty dialog, and otherwise returns the
-/// deterministic fallback narration. <see cref="Write"/> never throws and
-/// never retries.
+/// Makes one <see cref="IArcCallClient.Request"/> call in <c>"epilogue"</c> mode and returns the reply's single non-empty <c>display_dialog</c> text, or the deterministic fallback narration otherwise. <see cref="Write"/> never throws and never retries.
 /// </summary>
-/// <remarks>
-/// <b>D2 threading contract:</b> <see cref="Write"/> is synchronous and
-/// blocks while <see cref="IArcCallClient.Request"/> runs the model turn.
-/// Model-backed callers MUST invoke it off the render thread; the Game-side
-/// adapter fulfills the request on the calling thread.
-/// </remarks>
+/// <remarks><see cref="Write"/> is synchronous and blocks while the model runs; callers MUST invoke it off the render thread.</remarks>
 public static class EpilogueWriter
 {
-    // ==================================================================
-    // Tunables — ONE constants block (D9).
-    // ==================================================================
 
-    /// <summary>
-    /// The <see cref="SeededRng.Mix"/> index for the epilogue call stream —
-    /// clear of the arc stream (999) and the quest indices (0..7).
-    /// </summary>
+    /// <summary>Mix index for the epilogue call stream — clear of the arc stream (999) and quest indices (0..7).</summary>
     private const long EpilogueStreamIndex = 888;
 
-    /// <summary>The epilogue call mode (§13.8).</summary>
     private const string EpilogueMode = "epilogue";
 
-    /// <summary>The single accepted reply action type (§6.4/§13.8).</summary>
     private const string DisplayDialogType = "display_dialog";
 
-    /// <summary>The JSON action discriminator property (§13.2).</summary>
     private const string TypeProperty = "type";
 
-    /// <summary>The display_dialog text property (§13.2).</summary>
     private const string TextProperty = "text";
 
-    /// <summary>The castle-variant context line format: id + display name.</summary>
     private const string CastleVariantLineFormat = "{0}: {1}";
 
-    /// <summary>The separator joining party names in the fallback narration.</summary>
     private const string PartySeparator = ", ";
 
-    /// <summary>Fallback campaign name when the input omits one.</summary>
     private const string DefaultCampaignName = "(unnamed campaign)";
 
-    /// <summary>Fallback party text when the input has no usable names.</summary>
     private const string DefaultParty = "(no party)";
 
-    /// <summary>Fallback castle display name when the id is missing/unknown.</summary>
     private const string DefaultCastleDisplayName = "(unknown castle)";
 
-    /// <summary>Fallback final boss name when the input omits one.</summary>
     private const string DefaultFinalBossName = "(unknown foe)";
 
-    /// <summary>
-    /// The deterministic fallback narration template (§6.4): campaign name,
-    /// day count, joined party names, castle display name, final boss name.
-    /// </summary>
+    /// <summary>Deterministic fallback narration template.</summary>
     private const string FallbackNarrationFormat =
         "The tale of {0} closes on day {1}: {2} stood before {3} and felled {4}. The castle remembers.";
 
-    /// <summary>
-    /// Writes the §6.4 epilogue (M6 T1.3, D9): performs ONE
-    /// <see cref="IArcCallClient.Request"/> call in <c>"epilogue"</c> mode
-    /// (seed <c>SeededRng.Mix(input.Seed, 888)</c>) and returns the text of
-    /// the reply's sole non-empty <c>display_dialog</c> action. Zero, multiple
-    /// or other actions, malformed JSON, a client throw, a null client or any
-    /// invalid/null input degrade to the deterministic fallback narration.
-    /// NEVER throws; single attempt, no retries.
-    /// </summary>
-    /// <param name="client">The arc transport seam (D1/D2); may be null (fallback).</param>
-    /// <param name="input">The epilogue input; may be null (fallback).</param>
-    /// <returns>The Ruler's closing narration (replies) or the fallback narration.</returns>
+    /// <summary>Writes the epilogue: one call in <c>"epilogue"</c> mode (seed <c>SeededRng.Mix(input.Seed, 888)</c>) returning the reply's sole non-empty <c>display_dialog</c> text, or the fallback narration on any bad reply, throw, null client, or invalid input. Never throws; single attempt.</summary>
     public static string Write(IArcCallClient client, EpilogueInput input)
     {
         string campaignName = DefaultCampaignName;
@@ -154,7 +93,6 @@ public static class EpilogueWriter
                         context,
                         callSeed);
 
-                    // D9: single attempt — a client throw degrades straight to fallback.
                     string? reply;
                     try
                     {
@@ -174,13 +112,10 @@ public static class EpilogueWriter
         }
         catch (Exception)
         {
-            // D9: never propagate — fall through to the deterministic fallback.
         }
 
         return BuildFallback(campaignName, partyText, day, castleDisplayName, finalBossName);
     }
-
-    // ---- Input normalization (null/blank/bad input degrades, never throws) ----
 
     private static string NormalizeText(string? value, string fallback) =>
         string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
@@ -212,7 +147,7 @@ public static class EpilogueWriter
             return (DefaultCastleDisplayName, DefaultCastleDisplayName);
         }
 
-        // Guard the catalog lookup: unknown ids degrade instead of throwing.
+        // Unknown ids degrade instead of throwing.
         CastleVariant? castle = CastleCatalog.All.FirstOrDefault(v => v.Id == id);
         if (castle is null)
         {
@@ -234,8 +169,6 @@ public static class EpilogueWriter
             .Replace("{castle}", castleDisplayName, StringComparison.Ordinal)
             .Replace("{final_boss}", finalBossName, StringComparison.Ordinal);
     }
-
-    // ---- Reply parsing: exactly one non-empty display_dialog, else fallback ----
 
     private static bool TryExtractDialogText(string? rawJsonArray, out string? dialogText)
     {
@@ -277,7 +210,6 @@ public static class EpilogueWriter
         }
         catch (Exception)
         {
-            // Malformed JSON / unexpected probe failure degrades to fallback.
             return false;
         }
     }

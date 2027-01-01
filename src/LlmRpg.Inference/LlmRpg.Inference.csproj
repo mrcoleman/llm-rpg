@@ -8,10 +8,18 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Mainline LLamaSharp 1.1.2 + the prebuilt Vulkan backend (mainline
-         llama.cpp, Linux + Windows). Replaces the vendored patched copy that
-         existed only for the KRAFTON raon1nano fork. -->
+    <!-- Mainline LLamaSharp 1.1.2 + all four prebuilt backends (mainline
+         llama.cpp, Linux + Windows; CPU also covers macOS). Replaces the
+         vendored patched copy that existed only for the KRAFTON raon1nano
+         fork. All four meta-packages stage disjoint runtimes/<rid>/native
+         folders (avx*/cuda12/cuda13/vulkan) and share Backend.Cpu 1.1.2,
+         so one build can load any of them at runtime; the choice is made
+         once per process in InProcessRaonBackend.EnsureNativeLibraryConfigured
+         from GameSettings.InferenceType (see InferenceBackendSelection). -->
     <PackageReference Include="LLamaSharp" Version="1.1.2" />
+    <PackageReference Include="LLamaSharp.Backend.Cpu" Version="1.1.2" />
+    <PackageReference Include="LLamaSharp.Backend.Cuda12" Version="1.1.2" />
+    <PackageReference Include="LLamaSharp.Backend.Cuda13" Version="1.1.2" />
     <PackageReference Include="LLamaSharp.Backend.Vulkan" Version="1.1.2" />
     <!-- §17 dependency direction (Game → Inference → Core): the M3 action
          stack reads the pure domain models (CampaignFactory / SaveRepository

@@ -175,7 +175,7 @@ OpenAI-compatible `/images/generations` endpoint (default env
 with `requires_alpha: true` (portraits, monsters, bosses, decor, POI markers,
 borders) use `qwen-image` via `--alpha-model` / `LLMRPG_ALPHA_IMAGE_MODEL`;
 opaque surfaces and scenery (tilesets, hazard floors, backdrops, doors, town
-art) use `krea2-sycl` via `--model` / `LLMRPG_IMAGE_MODEL`. `--with-audio`
+art) use `moss-sycl` via `--model` / `LLMRPG_IMAGE_MODEL`. `--with-audio`
 writes valid silent WAV placeholders for missing audio slots; generated
 assets are tracked in `generated-assets.json` with the model actually used.
 
@@ -195,12 +195,14 @@ for the requested role. No reference images are attached; generation posts
 text prompts to `/images/generations`. Alpha-required slots (borders, decor,
 monsters, bosses, portraits) use Qwen-Image-2.1 RGBA prompts and the CLI
 validates the transparent alpha output (retrying on opaque results) and saves
-RGBA PNGs; opaque slots route to `krea2-sycl`.
+RGBA PNGs; opaque slots route to `moss-sycl` (verified 2026-12-30: returns RGB
+PNGs, ~133 s per 512×512; a transparent-background prompt still returned RGB
+with no alpha channel, so alpha slots stay on `qwen-image`).
 
 Surface textures are generated as individual 1024×1024 requests and
 box-downsampled to 512×512 — one PNG per `<role>_NN.png` path, no atlas
-composition. Seamless tiling is produced natively by the krea2-sycl service's
-`--circular` flag; the CLI does not apply destructive edge ramps. Multiple
+composition. The CLI applies no edge correction; seamlessness is left to the
+`moss-sycl` generation itself. Multiple
 variants per role are additional paths in the tileset manifest (or a count),
 and the renderer selects a deterministic variant per world cell. Each
 generated entry is recorded in `generated-assets.json` with its

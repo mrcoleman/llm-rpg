@@ -12,20 +12,6 @@ using Microsoft.Xna.Framework.Input;
 
 namespace LlmRpg.Game.Scenes;
 
-// Guild Hall character creation flow (owner feedback): replaces the old
-// random hire with a guided six-step creator — name → race → base class →
-// gender → 10-point stat distribution (max 5 per stat) → portrait choice
-// from the active theme's available portraits for that race/gender/class.
-// Commits through CharacterRoll.Create + PartyOps.AddCharacter (active party
-// when there is room, otherwise reserves), replaces TownState.Party,
-// autosaves, notifies the guild toast callback and pops back to the guild.
-//
-// INPUT CONTRACT: every list + the name field is fed every frame with focus
-// gating (so a held key across a step transition cannot phantom-activate);
-// scene-level Esc/Stats keys use UiKit.JustPressed. The scene is born from
-// the guild's Enter, so its activation gate drops frame 1's events and
-// resyncs its keyboard bookkeeping at birth.
-
 /// <summary>
 /// The guild's create-character flow: name, race, base class, gender,
 /// 10-point stat allocation (max 5 per stat) and theme portrait picker.
@@ -273,12 +259,15 @@ public sealed class CharacterCreationScene : ITownScene
                 DrawNameStep(ctx);
                 break;
             case CreateStep.Race:
+                TownChrome.DrawCardPanel(batch, _whiteTexture, _cardArt, _raceMenu.Bounds);
                 _raceMenu.Draw(ctx);
                 break;
             case CreateStep.Class:
+                TownChrome.DrawCardPanel(batch, _whiteTexture, _cardArt, _classMenu.Bounds);
                 _classMenu.Draw(ctx);
                 break;
             case CreateStep.Gender:
+                TownChrome.DrawCardPanel(batch, _whiteTexture, _cardArt, _genderMenu.Bounds);
                 _genderMenu.Draw(ctx);
                 break;
             case CreateStep.Stats:
@@ -289,15 +278,15 @@ public sealed class CharacterCreationScene : ITownScene
                 break;
         }
 
+        DrawHintPanel(ctx);
         GothicUi.DrawKeyHint(
             batch, font, _hint.Text,
             new Rectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height),
             VirtualScreen.Height - 22, HintScale);
+        DrawToastPanel(ctx);
         _toasts.Draw(ctx);
         batch.End();
     }
-
-    // ---- Steps / input ----
 
     private static void Feed(MenuList list, bool driven, KeyboardState keyboard)
     {
@@ -561,8 +550,6 @@ public sealed class CharacterCreationScene : ITownScene
         return CharacterRoll.StatPointBudget - spent;
     }
 
-    // ---- Row builders ----
-
     private static IReadOnlyList<MenuRow> BuildRaceRows()
     {
         var rows = new List<MenuRow>();
@@ -621,8 +608,6 @@ public sealed class CharacterCreationScene : ITownScene
         }
     }
 
-    // ---- Rendering ----
-
     private void DrawTitlePlaque(UiRenderContext ctx)
     {
         SpriteFont font = ctx.Font;
@@ -652,12 +637,9 @@ public sealed class CharacterCreationScene : ITownScene
             _ => "",
         };
 
-        const float scale = 0.72f;
-        float w = font.MeasureString(stepLabel).X * scale;
-        ctx.Batch.DrawString(
-            font, stepLabel,
-            new Vector2((VirtualScreen.Width - w) / 2f, StepLabelY),
-            GothicUi.GoldMid, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        // The step label sits above PanelBounds, so it needs its own plaque;
+        // the title/subtitle below are inside the bordered PanelBounds.
+        DrawCenteredPlaque(ctx, stepLabel, StepLabelY, 0.72f, GothicUi.GoldMid);
 
         string title = _step switch
         {
@@ -700,13 +682,8 @@ public sealed class CharacterCreationScene : ITownScene
 
     private void DrawNameStep(UiRenderContext ctx)
     {
-        SpriteFont font = ctx.Font;
-        string label = Loc.Get("CharacterCreation_NameLabel");
-        float lw = font.MeasureString(label).X * 0.78f;
-        ctx.Batch.DrawString(
-            font, label,
-            new Vector2((VirtualScreen.Width - lw) / 2f, PanelTop + 108),
-            GothicUi.Ivory, 0f, Vector2.Zero, 0.78f, SpriteEffects.None, 0f);
+        // Label plaque + the TextInput's own bordered box (UiKit.DrawBox).
+        DrawCenteredPlaque(ctx, Loc.Get("CharacterCreation_NameLabel"), PanelTop + 108, 0.78f, GothicUi.Ivory);
         _nameInput.Draw(ctx);
     }
 
@@ -735,6 +712,7 @@ public sealed class CharacterCreationScene : ITownScene
             else
             {
                 ctx.Batch.Draw(ctx.Pixel, row, new Color(10, 13, 19) * 0.55f);
+                GothicUi.DrawBorder(ctx.Batch, ctx.Pixel, row, 1, UiKit.BorderColor);
             }
 
             const float scale = RowScale;
@@ -773,17 +751,14 @@ public sealed class CharacterCreationScene : ITownScene
         }
 
         string remainingText = Loc.Format("CharacterCreation_PointsRemaining", RemainingPoints(), budget);
-        const float remScale = 0.66f;
-        float rw = font.MeasureString(remainingText).X * remScale;
-        ctx.Batch.DrawString(
-            font, remainingText,
-            new Vector2((VirtualScreen.Width - rw) / 2f, PanelBottom - 54),
-            RemainingPoints() == 0 ? GothicUi.LogHeal : GothicUi.GoldMid,
-            0f, Vector2.Zero, remScale, SpriteEffects.None, 0f);
+        DrawCenteredPlaque(
+            ctx, remainingText, PanelBottom - 54, 0.66f,
+            RemainingPoints() == 0 ? GothicUi.LogHeal : GothicUi.GoldMid);
     }
 
     private void DrawPortraitStep(UiRenderContext ctx)
     {
+        TownChrome.DrawCardPanel(ctx.Batch, ctx.Pixel, _cardArt, _portraitMenu.Bounds);
         _portraitMenu.Draw(ctx);
 
         SpriteFont font = ctx.Font;
@@ -833,12 +808,87 @@ public sealed class CharacterCreationScene : ITownScene
         string caption = selectedPath is not null
             ? Path.GetFileNameWithoutExtension(selectedPath)
             : Loc.Get("CharacterCreation_NoPortraitCaption");
-        const float capScale = 0.64f;
-        float cw = font.MeasureString(caption).X * capScale;
+        // Plaque centred on the preview card (the card itself is card-bordered).
+        float captionWidth = font.MeasureString(caption).X * 0.64f;
+        int captionPadX = 12;
+        int captionPadY = 3;
+        int captionWidthPx = (int)Math.Ceiling(captionWidth) + 2 * captionPadX;
+        int captionHeightPx = (int)Math.Ceiling(font.LineSpacing * 0.64f) + 2 * captionPadY;
+        int captionX = Math.Clamp(
+            card.X + (card.Width - captionWidthPx) / 2, card.X, Math.Max(card.X, card.Right - captionWidthPx));
+        UiKit.DrawBox(
+            ctx.Batch, ctx.Pixel,
+            new Rectangle(captionX, card.Bottom + 8 - captionPadY, captionWidthPx, captionHeightPx),
+            UiKit.CeilingBandColor, UiKit.BorderColor);
         ctx.Batch.DrawString(
             font, caption,
-            new Vector2(card.X + (card.Width - cw) / 2f, card.Bottom + 8),
-            GothicUi.MutedText, 0f, Vector2.Zero, capScale, SpriteEffects.None, 0f);
+            new Vector2(card.X + (card.Width - captionWidth) / 2f, card.Bottom + 8),
+            GothicUi.MutedText, 0f, Vector2.Zero, 0.64f, SpriteEffects.None, 0f);
+    }
+
+    // Fitted bordered plaque behind one centred line, preserving the
+    // line's original centred x and top y. UiKit.DrawBox gives the fill +
+    // border; padding keeps the text clear of the border.
+    private static void DrawCenteredPlaque(
+        UiRenderContext ctx, string text, float y, float scale, Color color, int padX = 12, int padY = 3)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        SpriteFont font = ctx.Font;
+        float w = font.MeasureString(text).X * scale;
+        int panelWidth = (int)Math.Ceiling(w) + 2 * padX;
+        int panelHeight = (int)Math.Ceiling(font.LineSpacing * scale) + 2 * padY;
+        int panelX = Math.Clamp(
+            (int)Math.Floor((VirtualScreen.Width - w) / 2f) - padX, 0, Math.Max(0, VirtualScreen.Width - panelWidth));
+        int panelY = Math.Clamp((int)Math.Round(y) - padY, 0, Math.Max(0, VirtualScreen.Height - panelHeight));
+        UiKit.DrawBox(
+            ctx.Batch, ctx.Pixel, new Rectangle(panelX, panelY, panelWidth, panelHeight),
+            UiKit.CeilingBandColor, UiKit.BorderColor);
+        ctx.Batch.DrawString(
+            font, text, new Vector2((VirtualScreen.Width - w) / 2f, y),
+            color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+    }
+
+    // Bordered panel behind the footer key-hint line (DrawKeyHint draws
+    // shadowed text only, centred at VirtualScreen.Height - 22, HintScale).
+    private void DrawHintPanel(UiRenderContext ctx)
+    {
+        if (string.IsNullOrEmpty(_hint.Text))
+        {
+            return;
+        }
+
+        const int hintY = VirtualScreen.Height - 22;
+        const int padX = 10;
+        const int padY = 2;
+        float textWidth = ctx.Font.MeasureString(_hint.Text).X * HintScale;
+        int panelWidth = (int)Math.Ceiling(textWidth) + 2 * padX;
+        if (panelWidth > VirtualScreen.Width)
+        {
+            panelWidth = VirtualScreen.Width;
+        }
+
+        int panelHeight = (int)Math.Ceiling(ctx.Font.LineSpacing * HintScale) + 2 * padY;
+        int panelX = Math.Clamp((int)Math.Floor((VirtualScreen.Width - textWidth) / 2f) - padX, 0, VirtualScreen.Width - panelWidth);
+        int panelY = Math.Clamp(hintY - padY, 0, Math.Max(0, VirtualScreen.Height - panelHeight));
+        TownChrome.DrawCardPanel(
+            ctx.Batch, ctx.Pixel, _cardArt,
+            new Rectangle(panelX, panelY, panelWidth, panelHeight), inflate: 0);
+    }
+
+    // Bordered panel behind the toast stack (ToastStack draws text only,
+    // with its own Padding inset). Only drawn when there is a toast.
+    private void DrawToastPanel(UiRenderContext ctx)
+    {
+        if (_toasts.Count == 0)
+        {
+            return;
+        }
+
+        TownChrome.DrawCardPanel(ctx.Batch, ctx.Pixel, _cardArt, _toasts.Bounds, inflate: 0);
     }
 
     private CharacterAttributes BaselineAttributes()

@@ -6,11 +6,9 @@ using Microsoft.Xna.Framework.Graphics;
 namespace LlmRpg.Game.Ui;
 
 /// <summary>
-/// The loaded hero-card layer art (shared by the town hub + combat):
-/// the class-based backdrop images and the styled card-border image. All
-/// layers are optional (rule 9): an absent file returns null and the
-/// painter falls back to a class-tinted gradient + procedural gothic
-/// border.
+/// Loaded hero-card layer art: class backdrops + card border. All layers are
+/// optional — an absent file returns null and the painter falls back to a
+/// class-tinted gradient + procedural border.
 /// </summary>
 internal sealed class HeroCardArtSet
 {
@@ -23,7 +21,7 @@ internal sealed class HeroCardArtSet
         _backdrops = backdrops;
     }
 
-    /// <summary>Legacy full border image (`ui/card_border.png`) — fallback when pieces are absent.</summary>
+    /// <summary>Full border image (`ui/card_border.png`) — fallback when pieces are absent.</summary>
     internal Texture2D? Border { get; }
 
     /// <summary>The sliced card-border pieces (4 corners, 4 edges, top flourish).</summary>
@@ -41,11 +39,7 @@ internal sealed class HeroCardArtSet
     }
 }
 
-/// <summary>
-/// The reusable sliced card-border pieces: four corners + four clean edge
-/// tiles + the top-center flourish, cut from <c>ui/card_border.png</c>.
-/// Corners stay square; edges stretch/repeat freely.
-/// </summary>
+/// <summary>Sliced card-border pieces (4 corners, 4 edges, top flourish) cut from <c>ui/card_border.png</c>; corners stay square, edges stretch.</summary>
 internal sealed class CardBorderPieces
 {
     internal Texture2D? TopLeft { get; init; }
@@ -66,13 +60,7 @@ internal sealed class CardBorderPieces
     internal static readonly CardBorderPieces Empty = new();
 }
 
-/// <summary>
-/// Loads + caches the hero-card layer textures in LoadContent only
-/// (the StatusScene static-cache precedent — no Update/Draw file IO).
-/// Asset paths:
-///   ui/card_border.png
-///   ui/class_backdrops/{fighter|mage|acolyte|rogue}.png
-/// </summary>
+/// <summary>Loads + caches hero-card textures in LoadContent only (no Update/Draw file IO).</summary>
 internal static class HeroCardArt
 {
     internal const string BorderPath = "ui/card_border.png";
@@ -146,7 +134,7 @@ internal static class HeroCardArt
         string key = $"{assets.Root}|{path}";
         if (!Cache.TryGetValue(key, out Texture2D? texture))
         {
-            texture = assets.LoadTexture(path); // null + Missing record when absent (rule 9)
+            texture = assets.LoadTexture(path); // null when absent
             Cache[key] = texture;
         }
 

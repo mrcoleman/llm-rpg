@@ -31,17 +31,17 @@ public sealed class CampaignGenerationException : Exception
 }
 
 /// <summary>
-/// Multi-phase pre-generation pipeline: outline → NPC personalities → story
-/// quests + main state machine → NPC dialogue per state → side-quest state
-/// machines + dialogue/points of interest → epilogue. Every model call gets
-/// two attempts (retry once on transport, parse or validation failure); the
-/// second failure throws <see cref="CampaignGenerationException"/>.
+/// Multi-phase pre-generation pipeline (outline, personalities, story quests,
+/// state machine, dialogue, side quests, epilogue). Each model call gets two
+/// attempts; the second failure throws <see cref="CampaignGenerationException"/>.
 /// </summary>
 public sealed class CampaignScriptGenerator
 {
     private const int MaxAttempts = 2;
-    private const int MaxParagraphs = 5;
-    private const int DefaultSideQuestCount = 3;
+
+    private const int MinSideQuestsPerStoryQuest = 2;
+    private const int MaxSideQuestsPerStoryQuest = 8;
+    private const int SideQuestCountSeedSalt = 1009;
     private const int OutlineMaxTokens = 1800;
     private const int PersonalityMaxTokens = 1800;
     private const int QuestMaxTokens = 1200;
@@ -66,29 +66,31 @@ public sealed class CampaignScriptGenerator
 
     private readonly IArcCallClient _client;
     private readonly ThemePack _pack;
-    private readonly int _sideQuestCount;
+    private readonly int? _sideQuestCountOverride;
     private readonly Action<string>? _log;
     private readonly Dictionary<string, string?> _npcLookupCache = new(StringComparer.Ordinal);
 
+    /// <param name="sideQuestCount">Explicit total (tests/probes); null uses a seeded 2–8 side quests per story quest.</param>
     public CampaignScriptGenerator(
         IArcCallClient client,
         ThemePack? pack = null,
-        int sideQuestCount = DefaultSideQuestCount,
+        int? sideQuestCount = null,
         Action<string>? log = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _pack = pack ?? ThemePackRegistry.Current;
-        _sideQuestCount = sideQuestCount;
+        if (sideQuestCount is < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(sideQuestCount), "Side quest count cannot be negative.");
+        }
+
+        _sideQuestCountOverride = sideQuestCount;
         _log = log;
     }
 
     private void Log(string message) => _log?.Invoke($"[script-gen] {message}");
 
-    /// <summary>
-    /// Resolves a model-provided NPC reference to its canonical pack id.
-    /// Accepts the id, display name, or role (case-insensitive) since the
-    /// model often emits display names like "Bran" instead of "guildmaster".
-    /// </summary>
+    /// <summary>Resolves a model-provided NPC reference (id, display name, or role, case-insensitive) to its canonical pack id.</summary>
     private string? ResolveNpcId(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -136,7 +138,9 @@ public sealed class CampaignScriptGenerator
         ArgumentNullException.ThrowIfNull(request);
         long seed = request.Seed;
         int arcLength = ArcLength(seed);
-        Log($"start campaign='{request.Name}' seed={seed} pack={_pack.Id} language={CampaignLanguages.Normalize(request.Language)} arcLength={arcLength} sideQuests={_sideQuestCount}");
+        int[] sideQuestsPerStoryQuest = ResolveSideQuestCounts(seed, arcLength);
+        int sideQuestCount = sideQuestsPerStoryQuest.Sum();
+        Log($"start campaign='{request.Name}' seed={seed} pack={_pack.Id} language={CampaignLanguages.Normalize(request.Language)} arcLength={arcLength} sideQuests={sideQuestCount} perStoryQuest=[{string.Join(",", sideQuestsPerStoryQuest)}]");
         progress?.Invoke("Weaving the plot outline…");
 
         Log("phase 1/6: outline");
@@ -168,14 +172,26 @@ public sealed class CampaignScriptGenerator
         Log("phase 6/6: side quests + epilogue");
         var sideQuests = new List<SideQuestScript>();
         var sideQuestIds = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = 0; i < _sideQuestCount; i++)
+        int sideIndex = 0;
+        for (int storyIndex = 0; storyIndex < arc.Quests.Count; storyIndex++)
         {
-            progress?.Invoke($"Sprinkling side quest {i + 1} of {_sideQuestCount}…");
-            Log($"side quest {i + 1}/{_sideQuestCount}: start");
-            SideQuestScript side = GenerateSideQuest(
-                request, outline, npcs, arc, states, flagsUsed, sideQuestIds, i, seed, progress);
-            sideQuests.Add(side);
-            Log($"side quest {i + 1}/{_sideQuestCount}: complete id={side.Id} states={side.States.Count} dungeons={side.Dungeons.Count} pois={side.Pois.Count}");
+            Quest ownerQuest = arc.Quests[storyIndex];
+            int count = sideQuestsPerStoryQuest.Length > storyIndex
+                ? sideQuestsPerStoryQuest[storyIndex]
+                : 0;
+            string ownerStateId = ResolveStoryQuestStateId(states, ownerQuest.Id, storyIndex);
+            for (int perQuestIndex = 0; perQuestIndex < count; perQuestIndex++)
+            {
+                int sideNumber = sideIndex + 1;
+                progress?.Invoke($"Sprinkling side quest {sideNumber} of {sideQuestCount}…");
+                Log($"side quest {sideNumber}/{sideQuestCount} (story quest {storyIndex + 1} '{ownerQuest.Id}' side {perQuestIndex + 1}/{count}): start");
+                SideQuestScript side = GenerateSideQuest(
+                    request, outline, npcs, arc, states, flagsUsed, sideQuestIds,
+                    sideIndex, ownerQuest, ownerStateId, seed, progress);
+                sideQuests.Add(side);
+                Log($"side quest {sideNumber}/{sideQuestCount}: complete id={side.Id} states={side.States.Count} dungeons={side.Dungeons.Count} pois={side.Pois.Count}");
+                sideIndex++;
+            }
         }
 
         progress?.Invoke("Writing the epilogue…");
@@ -193,10 +209,6 @@ public sealed class CampaignScriptGenerator
             epilogue);
         return new GeneratedCampaign(arc, script);
     }
-
-    // ==================================================================
-    // Phase 1 — outline
-    // ==================================================================
 
     private string GenerateOutline(CampaignGenerationRequest req, long seed, Action<string>? progress)
     {
@@ -261,10 +273,6 @@ public sealed class CampaignScriptGenerator
 
         return list;
     }
-
-    // ==================================================================
-    // Phase 2 — NPC personalities
-    // ==================================================================
 
     private IReadOnlyList<ScriptNpc> GeneratePersonalities(
         CampaignGenerationRequest req, string outline, long seed, Action<string>? progress)
@@ -348,10 +356,6 @@ public sealed class CampaignScriptGenerator
 
         return result;
     }
-
-    // ==================================================================
-    // Phase 3a — story quests
-    // ==================================================================
 
     private StoryArcFile GenerateStoryQuests(
         CampaignGenerationRequest req,
@@ -543,8 +547,7 @@ public sealed class CampaignScriptGenerator
 
         RequireString(q, "title");
         RequireString(q, "description");
-        // theme_id, floors, flags, reward and boss_id are normalized/repaired
-        // during parsing (including when the model hoists them out of `quest`).
+        // Other fields are normalized/repaired during parsing, including when hoisted out of `quest`.
     }
 
     private static bool TryGetStoryQuestField(JsonElement root, JsonElement quest, string name, out JsonElement value)
@@ -573,10 +576,6 @@ public sealed class CampaignScriptGenerator
         return value.ValueKind == JsonValueKind.String ? value.GetString() : null;
     }
 
-    // ==================================================================
-    // Phase 3b — main state machine
-    // ==================================================================
-
     private IReadOnlyList<ScriptState> GenerateStateMachine(
         CampaignGenerationRequest req,
         string outline,
@@ -592,8 +591,7 @@ public sealed class CampaignScriptGenerator
             "state machine", ScriptPrompts.StateMachineSystem, context, seed + 17, StateMachineMaxTokens, progress,
             element => ValidateStateMachineJson(element));
 
-        // Two-pass parse: normalize state ids (models sometimes include
-        // apostrophes/punctuation) and map transition targets to them.
+        // Two-pass parse: normalize state ids, then map transition targets to them.
         var idMap = new Dictionary<string, string>(StringComparer.Ordinal);
         var usedIds = new HashSet<string>(StringComparer.Ordinal);
         var rawActions = new List<(string Id, string Title, string QuestId, bool IsEnding,
@@ -700,9 +698,7 @@ public sealed class CampaignScriptGenerator
                 continue;
             }
 
-            // Titles, ending flags, transition targets and missing story
-            // states are normalized during parsing; only a usable state id is
-            // required here (an empty transition `to` is dropped later).
+            // Only a usable state id is required here; the rest is normalized during parsing.
             JsonElement id = RequireProperty(s, "id");
             if (id.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(id.GetString()))
             {
@@ -727,13 +723,7 @@ public sealed class CampaignScriptGenerator
         public List<ScriptTransition> Transitions { get; } = [];
     }
 
-    /// <summary>
-    /// Repairs a model-authored state machine into a playable one: ensures an
-    /// ending state exists, every story quest has a state and a progress
-    /// transition, the first state is story quest 1, and transition
-    /// conditions only reference known story flags. Missing story quests are
-    /// inserted into the chain instead of aborting generation.
-    /// </summary>
+    /// <summary>Repairs a model-authored state machine into a playable one: ending present, every story quest has a state and progress transition, first state is story quest 1, and conditions reference only known flags.</summary>
     private IReadOnlyList<ScriptState> NormalizeStateMachine(
         IReadOnlyList<ScriptState> rawStates, StoryArcFile arc)
     {
@@ -779,8 +769,7 @@ public sealed class CampaignScriptGenerator
                     .Where(knownFlags.Contains).Distinct(StringComparer.Ordinal).ToList();
                 List<string> whenNot = (transition.WhenNot ?? [])
                     .Where(knownFlags.Contains).Distinct(StringComparer.Ordinal).ToList();
-                // Drop transitions whose required flags don't exist (never fire)
-                // and unconditional transitions (would skip gameplay).
+                // Drop transitions with unknown required flags (never fire) and unconditional ones (would skip gameplay).
                 if ((transition.WhenAll ?? []).Any(f => !knownFlags.Contains(f)))
                 {
                     Log($"normalize: dropping transition {source.Id} -> {transition.To} (unknown when_all flags: {string.Join(",", (transition.WhenAll ?? []).Where(f => !knownFlags.Contains(f)))})");
@@ -799,9 +788,7 @@ public sealed class CampaignScriptGenerator
             builds.Add(state);
         }
 
-        // Normalize story-progress transitions: if a story-quest state has a
-        // transition to a later story state / ending, its when_all must contain
-        // every flag of the current quest (add missing ones).
+        // Progress transitions to a later state/ending must require every flag of the current quest.
         foreach (MachineStateBuild state in builds)
         {
             if (!questIndex.TryGetValue(state.QuestId, out int currentQuestIndex))
@@ -855,7 +842,6 @@ public sealed class CampaignScriptGenerator
             });
         }
 
-        // Ensure an ending state exists.
         if (!builds.Any(s => s.IsEnding))
         {
             string endingId = MakeUniqueStateId(ids, "ending");
@@ -869,7 +855,6 @@ public sealed class CampaignScriptGenerator
             });
         }
 
-        // Ensure every story quest has a state; insert missing ones into the chain.
         for (int k = 0; k < arc.Quests.Count; k++)
         {
             Quest quest = arc.Quests[k];
@@ -947,7 +932,6 @@ public sealed class CampaignScriptGenerator
             builds.Insert(insertPos, inserted);
         }
 
-        // The campaign must start on story quest 1.
         int firstQuestState = builds.FindIndex(s => s.QuestId == arc.Quests[0].Id);
         if (firstQuestState > 0)
         {
@@ -957,8 +941,6 @@ public sealed class CampaignScriptGenerator
             builds.Insert(0, first);
         }
 
-        // Every story-quest state must have a way to progress to the next
-        // chapter (or the ending); add a canonical flag transition if missing.
         for (int k = 0; k < arc.Quests.Count; k++)
         {
             Quest quest = arc.Quests[k];
@@ -992,7 +974,6 @@ public sealed class CampaignScriptGenerator
             }
         }
 
-        // Ending states are terminal.
         foreach (MachineStateBuild ending in builds.Where(s => s.IsEnding))
         {
             ending.Transitions.Clear();
@@ -1016,10 +997,6 @@ public sealed class CampaignScriptGenerator
 
         return candidate;
     }
-
-    // ==================================================================
-    // Phase 4 — dialogue for each state / NPC
-    // ==================================================================
 
     private IReadOnlyList<ScriptState> GenerateMainDialogues(
         CampaignGenerationRequest req,
@@ -1112,10 +1089,6 @@ public sealed class CampaignScriptGenerator
         }
     }
 
-    // ==================================================================
-    // Phase 5 — side quests
-    // ==================================================================
-
     private SideQuestScript GenerateSideQuest(
         CampaignGenerationRequest req,
         string outline,
@@ -1125,12 +1098,15 @@ public sealed class CampaignScriptGenerator
         HashSet<string> flagsUsed,
         HashSet<string> sideQuestIds,
         int sideIndex,
+        Quest ownerQuest,
+        string ownerStateId,
         long seed,
         Action<string>? progress)
     {
         string context = ScriptPrompts.WithLanguageDirective(
             ScriptPrompts.SideQuestStructureContext(
-                outline, npcs, arc, mainStates, flagsUsed, sideIndex, _pack),
+                outline, npcs, arc, mainStates, flagsUsed, sideIndex,
+                ownerQuest, ownerStateId, _pack),
             req.Language);
         string phase = $"side quest {sideIndex + 1} structure";
         Log($"{phase}: requesting");
@@ -1151,11 +1127,12 @@ public sealed class CampaignScriptGenerator
             Log($"side quest {sideIndex + 1}: invalid/missing giver '{rawGiver}' — falling back to '{giver}'");
         }
 
-        string availableFrom = GetSideQuestString(root, sq, "available_from_state") ?? mainStates[0].Id;
-        if (!mainStates.Any(s => s.Id == availableFrom))
+        string availableFrom = ownerStateId;
+        string? modelAvailableFrom = GetSideQuestString(root, sq, "available_from_state");
+        if (!string.IsNullOrWhiteSpace(modelAvailableFrom)
+            && !string.Equals(modelAvailableFrom, availableFrom, StringComparison.Ordinal))
         {
-            Log($"side quest {sideIndex + 1}: available_from_state '{availableFrom}' is not a main state — using '{mainStates[0].Id}'");
-            availableFrom = mainStates[0].Id;
+            Log($"side quest {sideIndex + 1}: available_from_state '{modelAvailableFrom}' tied to owning story quest state '{availableFrom}'");
         }
 
         string idBase = $"sq_{Slug(title)}_{sideIndex + 1}";
@@ -1166,7 +1143,6 @@ public sealed class CampaignScriptGenerator
             sideId = $"{idBase}_{dup++}";
         }
 
-        // Reward: tolerate items as strings or {item_id, qty} objects.
         int gold = 0;
         var rewardItems = new List<InventoryItem>();
         if (TryGetSideQuestField(root, sq, "reward", out JsonElement rewardEl) && rewardEl.ValueKind == JsonValueKind.Object)
@@ -1200,8 +1176,7 @@ public sealed class CampaignScriptGenerator
             }
         }
 
-        // Dungeons + flags. Keep mutable lists so referenced-but-undeclared
-        // transition flags can be synthesized into the first dungeon.
+        // Keep mutable lists so referenced-but-undeclared transition flags can be synthesized into the first dungeon.
         var dungeonDrafts = new List<DungeonDraft>();
         var flagRename = new Dictionary<string, string>(StringComparer.Ordinal);
         var sideFlagNames = new HashSet<string>(StringComparer.Ordinal);
@@ -1417,9 +1392,7 @@ public sealed class CampaignScriptGenerator
             }
         }
 
-        // Repair a quest whose states never reference its dungeon (e.g. only
-        // offer + complete): without an objective state the dungeon/POI can
-        // never be required before completion.
+        // Repair a quest whose states never reference its dungeon: without an objective state the dungeon/POI can never be required before completion.
         if (!stateDrafts.Any(st => !string.IsNullOrEmpty(st.DungeonRef)) && stateDrafts.Count >= 2)
         {
             DungeonDraft firstDungeon = dungeonDrafts[0];
@@ -1442,7 +1415,6 @@ public sealed class CampaignScriptGenerator
         }
 
         var stateIds = stateDrafts.Select(st => st.Id).ToHashSet(StringComparer.Ordinal);
-        // Resolve/filter state references and synthesize undeclared flags.
         foreach (StateDraft state in stateDrafts)
         {
             if (!string.IsNullOrEmpty(state.NextState))
@@ -1489,8 +1461,7 @@ public sealed class CampaignScriptGenerator
             stateDrafts[^1].Complete = true;
         }
 
-        // Repair unreachable non-offer states: prune transitions that cannot
-        // reach a completion state and wire a fallback progress transition.
+        // Repair unreachable non-offer states: prune transitions that cannot reach completion and wire a fallback progress transition.
         var completeIds = stateDrafts
             .Skip(1)
             .Where(st => st.Complete)
@@ -1530,9 +1501,7 @@ public sealed class CampaignScriptGenerator
             .Select(d => new SideQuestDungeon(d.Ref, d.ThemeId, d.Floors, d.Flags.ToList(), null))
             .ToList();
 
-        // Phase 5b — raw-text dialogue with optional fenced JSON system events:
-        // one call per side-quest state and per POI, feeding the previous states,
-        // the current state and the speaker's persona (no JSON wrapper).
+        // Raw-text dialogue with optional fenced JSON system events: one call per side-quest state and per POI.
         var sideAllowedFlags = dungeons.SelectMany(d => d.Flags)
             .Select(f => f.Name)
             .ToList();
@@ -1658,8 +1627,7 @@ public sealed class CampaignScriptGenerator
         HashSet<string> flagsUsed,
         ThemePack pack)
     {
-        // Only require a minimally usable side-quest object; the parser
-        // normalizes/repairs missing dungeons, flags, rewards and state fields.
+        // Only require a minimally usable side-quest object; missing fields are repaired during parsing.
         JsonElement sq = RequireProperty(root, "side_quest");
         if (sq.ValueKind != JsonValueKind.Object)
         {
@@ -1676,8 +1644,7 @@ public sealed class CampaignScriptGenerator
             throw new FormatException("missing side-quest description");
         }
 
-        // Giver, available_from_state, dungeons, flags, rewards and states are
-        // normalized/repaired during parsing (with safe pack/state fallbacks).
+        // Other fields are normalized/repaired during parsing with safe fallbacks.
     }
 
     private void MarkReachablePredecessors(List<StateDraft> states, HashSet<string> reachable)
@@ -1851,9 +1818,7 @@ public sealed class CampaignScriptGenerator
             }
             else if (!sideFlagNames.Contains(flag))
             {
-                // Side-quest transitions must use flags declared by THIS quest;
-                // a referenced story/other flag is synthesized into the quest's
-                // own dungeon instead of depending on external state.
+                // Transitions must use this quest's own flags; referenced external flags are synthesized into its dungeon.
                 string synth = EnsureSynthesizedFlag(flag, sideNumber, dungeons, flagsUsed, sideFlagNames);
                 flagRename[flag] = synth;
                 flag = synth;
@@ -1979,10 +1944,6 @@ public sealed class CampaignScriptGenerator
         }
     }
 
-    // ==================================================================
-    // Phase 6 — epilogue
-    // ==================================================================
-
     private string GenerateEpilogue(
         CampaignGenerationRequest req, string outline, StoryArcFile arc, long seed)
     {
@@ -2000,10 +1961,6 @@ public sealed class CampaignScriptGenerator
             "epilogue", ScriptPrompts.EpilogueSystem, context, seed + 1300, EpilogueMaxTokens, null);
         return string.Join("\n\n", reply.Paragraphs).Trim();
     }
-
-    // ==================================================================
-    // Model call + JSON helpers
-    // ==================================================================
 
     private sealed record DialogueReply(IReadOnlyList<string> Paragraphs, IReadOnlyList<GameAction> Events);
 
@@ -2060,13 +2017,7 @@ public sealed class CampaignScriptGenerator
         throw new CampaignGenerationException(phase, MaxAttempts, lastError ?? "unknown error");
     }
 
-    /// <summary>
-    /// Parses a raw-text dialogue reply: prose paragraphs plus optional JSON
-    /// system events wrapped in markdown code fences. Fenced blocks are
-    /// stripped from the prose and parsed into <see cref="GameAction"/>s;
-    /// malformed/unsupported event blocks are ignored with a log line rather
-    /// than failing the dialogue.
-    /// </summary>
+    /// <summary>Parses prose paragraphs plus optional fenced JSON system events into <see cref="GameAction"/>s; malformed/unsupported event blocks are ignored rather than failing the dialogue.</summary>
     private DialogueReply ParseDialogueReply(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -2110,11 +2061,9 @@ public sealed class CampaignScriptGenerator
             throw new FormatException("dialogue reply contains no prose text");
         }
 
-        if (paragraphs.Count > MaxParagraphs)
-        {
-            paragraphs = paragraphs.GetRange(0, MaxParagraphs);
-        }
-
+        // No paragraph ceiling: length follows the character's persona/voice
+        // (or, for narration, the scene); generation is bounded by the
+        // phase token caps instead.
         return new DialogueReply(paragraphs, events);
     }
 
@@ -2126,8 +2075,7 @@ public sealed class CampaignScriptGenerator
             return;
         }
 
-        // Tolerate a language label on the fence line (```json / ```JSONC /
-        // ``` json) or inline payloads sharing that line.
+        // Tolerate a language label on the fence line or inline payloads sharing it.
         if (trimmed[0] is not ('{' or '['))
         {
             int jsonStart = trimmed.IndexOfAny(['{', '[']);
@@ -2371,7 +2319,8 @@ public sealed class CampaignScriptGenerator
                     context,
                     callSeed,
                     MaxTokens: maxTokens,
-                    AppendActionSchema: false);
+                    AppendActionSchema: false,
+                    RequireJsonObject: true);
                 string raw = _client.Request(request);
                 Log($"call '{phase}' attempt {attempt + 1}: reply received ({raw.Length} chars)");
                 try
@@ -2413,9 +2362,7 @@ public sealed class CampaignScriptGenerator
 
         string text = raw.Trim();
 
-        // Prefer a JSON object inside a markdown fence if one is present:
-        // with the sampler grammar disabled the model may wrap JSON replies
-        // in ```json blocks with prose around them.
+        // Prefer a JSON object inside a markdown fence: the model may wrap JSON replies in ```json blocks with prose around them.
         string source;
         string? fenced = ExtractFirstFencedBlock(text);
         int fencedObjectStart = fenced?.IndexOf('{') ?? -1;
@@ -2433,12 +2380,9 @@ public sealed class CampaignScriptGenerator
 
             source = text[start..];
         }
-        // Fix a missing property-name quote BEFORE balanced extraction: an
-        // unclosed quote otherwise swallows the rest of the reply (including
-        // trailing tool-call markers/commentary) and hides the real object end.
+        // Fix missing property-name quotes before balanced extraction, or an unclosed quote swallows the rest of the reply.
         string preRepaired = RepairMissingKeyQuotes(source);
-        // Prefer the first balanced top-level object so trailing commentary,
-        // tool-call markers or prose containing braces cannot corrupt it.
+        // Prefer the first balanced top-level object so trailing commentary or prose containing braces cannot corrupt it.
         string candidate = ExtractFirstBalancedObject(preRepaired)
             ?? ExtractFirstBalancedObject(source)
             ?? preRepaired;
@@ -2461,7 +2405,6 @@ public sealed class CampaignScriptGenerator
             return closedElement;
         }
 
-        // Surface the parse error from the best repaired candidate.
         using JsonDocument doc = JsonDocument.Parse(repaired);
         if (doc.RootElement.ValueKind != JsonValueKind.Object)
         {
@@ -2550,11 +2493,9 @@ public sealed class CampaignScriptGenerator
 
     private static string RepairModelJson(string text)
     {
-        // Common small-model typo: a missing quote after a property name
-        // (e.g. `"transitions":[]`).
+        // Fix a missing quote after a property name (e.g. `"transitions":[]`).
         text = RepairMissingKeyQuotes(text);
-        // Some replies put an extra paragraph as a bare string after the
-        // paragraphs array: `"paragraphs":["a"],"b"}`. Fold it back in.
+        // Fold a bare string after the paragraphs array back into it.
         text = OrphanParagraphRegex.Replace(text, m =>
         {
             string items = m.Groups["items"].Value.TrimEnd();
@@ -2562,8 +2503,7 @@ public sealed class CampaignScriptGenerator
             string comma = items.Length == 0 || items.EndsWith(",", StringComparison.Ordinal) ? "" : ",";
             return $"{m.Groups["prefix"].Value}{items}{comma}{extra}{m.Groups["close"].Value}";
         });
-        // Some replies put extra paragraphs as bare string values after "text":
-        // {"text":"one","two"} -> {"text":"one\n\ntwo"}.
+        // Fold bare string values after "text" into it as extra paragraphs.
         text = OrphanTextStringRegex.Replace(text, m =>
         {
             string orphans = m.Groups["orphans"].Value;
@@ -2647,9 +2587,7 @@ public sealed class CampaignScriptGenerator
     private static string SanitizeParagraph(string text)
     {
         string trimmed = text.Trim();
-        // Small models occasionally degenerate into repeated markdown code
-        // fences inside an open JSON string ("```json```json..."). A dialogue
-        // line has no legitimate use for fenced code; cut at the first fence.
+        // Cut at the first markdown fence: dialogue lines have no legitimate use for fenced code.
         int fence = trimmed.IndexOf("```", StringComparison.Ordinal);
         return fence >= 0 ? trimmed[..fence].TrimEnd() : trimmed;
     }
@@ -2668,7 +2606,6 @@ public sealed class CampaignScriptGenerator
                 .Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(SanitizeParagraph)
                 .Where(p => p.Length > 0)
-                .Take(MaxParagraphs)
                 .ToList();
         }
 
@@ -2685,11 +2622,6 @@ public sealed class CampaignScriptGenerator
                         paragraphs.Add(text);
                     }
                 }
-            }
-
-            if (paragraphs.Count > MaxParagraphs)
-            {
-                paragraphs = paragraphs.GetRange(0, MaxParagraphs);
             }
 
             return paragraphs;
@@ -2803,16 +2735,57 @@ public sealed class CampaignScriptGenerator
             }
         }
 
-        if (paragraphs.Count > MaxParagraphs)
-        {
-            paragraphs = paragraphs.GetRange(0, MaxParagraphs);
-        }
-
         return paragraphs;
     }
 
     private static int ArcLength(long seed) =>
         new SeededRng(SeededRng.Mix(seed, 999)).NextInt(4, 9);
+
+    /// <summary>Per-story-quest side-quest counts: seeded 2–8 each by default; an explicit override distributes a fixed total round-robin.</summary>
+    private int[] ResolveSideQuestCounts(long seed, int storyQuestCount)
+    {
+        var counts = new int[storyQuestCount];
+        if (storyQuestCount <= 0)
+        {
+            return counts;
+        }
+
+        if (_sideQuestCountOverride is int fixedCount)
+        {
+            for (int i = 0; i < fixedCount; i++)
+            {
+                counts[i % storyQuestCount]++;
+            }
+
+            return counts;
+        }
+
+        var rng = new SeededRng(SeededRng.Mix(seed, SideQuestCountSeedSalt));
+        for (int i = 0; i < storyQuestCount; i++)
+        {
+            counts[i] = rng.NextInt(MinSideQuestsPerStoryQuest, MaxSideQuestsPerStoryQuest + 1);
+        }
+
+        return counts;
+    }
+
+    private static string ResolveStoryQuestStateId(
+        IReadOnlyList<ScriptState> mainStates, string storyQuestId, int storyIndex)
+    {
+        ScriptState? matching = mainStates.FirstOrDefault(
+            state => string.Equals(state.QuestId, storyQuestId, StringComparison.Ordinal));
+        if (matching is not null)
+        {
+            return matching.Id;
+        }
+
+        if (mainStates.Count == 0)
+        {
+            return "";
+        }
+
+        return mainStates[Math.Min(storyIndex, mainStates.Count - 1)].Id;
+    }
 
     private static string NormalizeFlagName(string raw, string fallback)
     {

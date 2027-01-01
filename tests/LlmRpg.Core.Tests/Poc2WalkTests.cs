@@ -7,123 +7,31 @@ using LlmRpg.Core.Story;
 
 namespace LlmRpg.Core.Tests;
 
-// Suite for T4.1 (POC 2 phase 4 — the §21.2 POC-2 acceptance gate, HEADLESS
-// ONLY): the end-to-end acceptance over SEEDED campaigns — CampaignFactory
-// (stub arc, arc: null) into Guid-named temp roots under Path.GetTempPath(),
-// driven through DungeonRunner + WalkTour directly (no CLI invocation, no
-// window — the card's headless-only pin; the real XDG dir, the repo dir and
-// the later playtest fixture are never touched).
-//
-// TWO PROBE-VERIFIED CAMPAIGN SEEDS (the card's pre-verified facts, pinned as
-// checks — every tile coordinate below was scanned and confirmed against the
-// live repo):
-//   - 4242 → campaign_00001092 — quest 1 "the Ossuary Warrens" (dg_crypt_01;
-//     crypt, level 3, 3 floors 24×24). Floor 0: E (23,10) spawn facing South,
-//     M (0,0) crypt_band0_goblins + M (13,14) crypt_band0_skeletons, N (4,18)
-//     → floor 1's first row-major U (18,21), X (1,21). Floor 1: C (13,9)
-//     chalk_of_warding, D (16,14), T (6,17), U (18,21), N (12,22), X (16,23)
-//     + C (11,0) tomb_relic (the T2.2 barkeep side def binds onto this file —
-//     M4 T2.2/D9). Floor 2: C (22,6) bone_dust, D (6,14), M (17,0)
-//     crypt_band0_goblins, T (23,12), U (18,18), X (10,8). The seeded
-//     teleport pairing (D4, Mix(seed, 31)) is ONE cross-floor pair:
-//     (1,6,17) ↔ (2,23,12). The file's 3 flag placements:
-//     slain_crypt_warden + opened_crypt_vault (teleport-purpose, on the two
-//     T cells) + barkeeps_lost_locket (chest-purpose, floor 1 (11,0)).
-//     Full-tour totals (probe, post-T2.2): skips 0, steps 357, chests 3,
-//     doors 2, cleared 3, ChestOpened 3, MonsterMarker 3, SimulatedVictory 3,
-//     ExitReached 3, DoorLocked 2, DoorUnlocked 2, Teleported 2, FlagSet 3
-//     (fire order: slain_crypt_warden, barkeeps_lost_locket,
-//     opened_crypt_vault).
-//   - 5153 → campaign_00001421 — a 2-floor crypt (24×24): floor 0 carries
-//     D (5,21), C (6,19) chalk_of_warding, N (14,13), T (23,12), M (21,7)
-//     crypt_band0_vermin, E (0,11), X (15,14); floor 1 carries D (23,16),
-//     U (11,21), M (23,7) + M (14,15), X (14,19) + C (9,0) crypt_coin_pouch
-//     (the T2.2 barkeep def binds onto this file too — M4 T2.2/D9). ONE 'T'
-//     cell only — (0,23,12): the odd leftover pairs with floor 0's first 'E'
-//     (0,11), DESTINATION-ONLY (D4). The file's 2 flag placements:
-//     recovered_chalice (teleport-purpose, on the pad) +
-//     barkeeps_lost_locket (chest-purpose, floor 1 (9,0)). Full tour (probe,
-//     post-T2.2): skips 0, chests 2, doors 2, cleared 3, Teleported 1,
-//     FlagSet 2 (fire order: recovered_chalice, barkeeps_lost_locket).
-//
-// THE SEVEN §21.2 ACCEPTANCE ITEMS map to the scenarios below:
-// 1. Movement/collision — wall + out-of-bounds blocks with no state change;
-//    locked door blocks until TryUnlockDoor; Facing tracks moves
-//    (MovementAndCollisionOnTheSeededCampaign).
-// 2. Floor transitions — N→U / U→N arrivals exact (D3), facing preserved,
-//    FloorChanged events; a full tour visits every floor
-//    (FloorTransitionsArriveExactAndFullTourVisitsEveryFloor).
-// 3. Tile events — chest opens once + item name; door unlock→cross→flag once
-//    (the seeded campaign carries NO door-purpose placement — the once-only
-//    re-cross stays silent, the flag-placement door path is RunnerTests's
-//    bound-dungeon scenario); teleport warps to the seeded partner + the
-//    teleport flag fires; M/Q marker → SimulateVictory → cleared; X →
-//    ExitReached (TileEventsFireOnceWithPinnedDetails — the seeded campaign's
-//    flag-fire path is the TWO teleport flags, merged into world.json in
-//    scenario 7).
-// 4. Persistence — mid-run Save → fresh Load resumes position/state/flags/
-//    steps exactly; map file bytes unchanged after a full walk (§12.4
-//    immutability); the state file parses via DungeonStateIo
-//    (SaveLoadResumeAndMapImmutability).
-// 5. Determinism — same campaign seed + same greedy-walk policy → identical
-//    final state and identical event transcript, run twice
-//    (DeterminismSameSeedSamePolicy).
-// 6. Travelable rule (D8, refined per M4 T2.1/T2.2 — D2) — the posted side
-//    quests no longer lock their dungeons: quest 1's dungeon + the inline
-//    side dungeons stay travelable; the invisible story quests' dungeons are
-//    excluded (TravelableRuleExcludesHiddenQuestDungeons).
-// 7. world.json merge (D12) — after save + merge, ReadWorld().Flags contains
-//    every fired flag name; the merge is a union, idempotent
-//    (WorldJsonFlagMergeIsUnionAndIdempotent).
-// Plus the seed-5153 campaign's odd-leftover teleport scenario
-// (OddLeftoverTeleportWarpsToTheEntrance): the leftover 'T' fires its flag
-// and warps to the entrance (destination-only), stepping onto 'E' itself
-// fires nothing, and the campaign's full tour walks cleanly too.
-//
-// THE GREEDY-WALK DRIVER is a faithful headless port of the production walk
-// loop (src/LlmRpg.Poc2/Commands/WalkCommand.cs — the card's tour-loop pins
-// 1–4): floor alignment with the leave-and-reenter rule (≤ 16 hops),
-// strict-BFS-first locked-allow-second paths, the D5 simulated key hand-off
-// on BlockedLockedDoor (TryUnlockDoor + re-issue), the D7 monster check after
-// EVERY successful move, the position-based warp rule (a warped step ends the
-// walk — the stepped cell equal to the target → done, else re-path; ≤ 8
-// re-paths then skip), and the flag-bearing teleport target-DONE refinement
-// (a warp arrival visits but never fires — re-approach until every placed
-// flag fired). Every drained event is recorded into an in-memory transcript
-// (no console output — the determinism scenario diffs two runs' transcripts;
-// the lines carry no paths/timestamps, so they are byte-stable across roots).
+// §21.2 POC-2 acceptance gate (T4.1) — headless end-to-end acceptance over
+// seeded campaigns (DungeonRunner + WalkTour). Seed 4242 → campaign_00001092
+// (dg_crypt_01, 3-floor crypt — the primary scenario seed); seed 5153 →
+// campaign_00001421 (2-floor crypt whose lone 'T' is the odd leftover that
+// pairs destination-only with the entrance). Tile data is probe-pinned.
 
 /// <summary>
-/// Suite for the POC 2 acceptance gate (§21.2, T4.1): the headless
-/// end-to-end acceptance over two probe-verified seeded campaigns —
-/// movement/collision, floor transitions + full-tour floor coverage, tile
-/// events (chest / door / teleport / monster / exit) with the pinned detail
-/// formats, save/load resume + map immutability (§12.4), same-seed
-/// determinism (state + transcript), the D8 travelable rule, the D12
-/// world.json flag merge, and the seed-5153 odd-leftover teleport (warp to
-/// the entrance, destination-only).
+/// §21.2 acceptance scenarios: movement/collision, floor transitions, tile
+/// events, save/load + map immutability (§12.4), determinism, the D8
+/// travelable rule, the D12 world.json flag merge, odd-leftover teleport.
 /// </summary>
 public sealed class Poc2WalkTests
 {
-    /// <summary>
-    /// The primary acceptance seed (card probe): campaign_00001092, quest 1's
-    /// dg_crypt_01 — the 3-floor crypt every scenario 1–5 / 7 walks.
-    /// </summary>
+    /// <summary>Primary acceptance seed → campaign_00001092 (dg_crypt_01, 3-floor crypt).</summary>
     private const long WalkSeed = 4242;
 
-    /// <summary>
-    /// The secondary seed (card probe): campaign_00001421, a 2-floor crypt
-    /// whose single 'T' cell is the odd leftover pairing with the entrance.
-    /// </summary>
+    /// <summary>Secondary seed → campaign_00001421: a 2-floor crypt whose
+    /// single 'T' cell is the odd leftover pairing with the entrance.</summary>
     private const long OddLeftoverSeed = 5153;
 
-    /// <summary>The fixed campaign name for the suite's fixtures.</summary>
     private const string CampaignName = "POC 2 Walk Acceptance";
 
     /// <summary>The fixture premise (non-null; unused by the stub generator).</summary>
     private const string Premise = "Headless acceptance-suite campaigns for the POC 2 gate.";
 
-    /// <summary>The number of tour targets the persistence scenario walks before its mid-run save.</summary>
     private const int MidRunTargets = 3;
 
     public static void Run()
@@ -139,21 +47,13 @@ public sealed class Poc2WalkTests
         RefinedTravelableRulePostedSideQuestStaysTravelable();
     }
 
-    // ---- Scenario 1: movement / collision (card item 1) ----
 
     /// <summary>
-    /// Item 1 — movement / collision on the seeded campaign (4242): the
-    /// campaign / dungeon identity is probe-pinned; the first-entry spawn
-    /// (Load without a state file) stands on floor 0's 'E' (23,10) facing
-    /// South with the entrance key the only visited cell; a wall block and an
-    /// out-of-bounds block both return BlockedWall with zero state change
-    /// (field-wise); the locked door blocks with the pinned DoorLocked note
-    /// until TryUnlockDoor hands over the simulated key (DoorUnlocked, the key
-    /// joins UnlockedDoors, NO flag fires — D5), the second unlock returns
-    /// false, then the same move crosses and a re-cross fires nothing; and
-    /// Facing tracks the last successful move (a four-direction walk from the
-    /// spawn — successful moves set Facing, blocked moves leave everything
-    /// untouched).
+    /// Item 1 — movement/collision on seed 4242: probe-pinned identity and
+    /// tile coordinates; spawn is floor 0's 'E' (23,10) facing South; wall and
+    /// out-of-bounds blocks leave state untouched; the locked door blocks
+    /// until TryUnlockDoor hands over the simulated key (D5 — no flag fires,
+    /// no door-purpose placement); Facing tracks the last successful move.
     /// </summary>
     private static void MovementAndCollisionOnTheSeededCampaign()
     {
@@ -163,7 +63,6 @@ public sealed class Poc2WalkTests
             SaveRepository repo = fx.Repo;
             DungeonFile dungeon = repo.ReadDungeon(fx.CampaignId, fx.TravelableDungeonId);
 
-            // The probe-pinned identity (card seed 4242).
             Checks.Equal("campaign_00001092", fx.CampaignId, "the 4242 campaign id is campaign_00001092");
             Checks.Equal("dg_crypt_01", dungeon.Id, "the travelable dungeon is dg_crypt_01");
             Checks.Equal("the Ossuary Warrens", dungeon.Name, "the dungeon name is \"the Ossuary Warrens\"");
@@ -175,8 +74,6 @@ public sealed class Poc2WalkTests
             Checks.Equal(24, floor0.Width, "floor 0 is 24 wide");
             Checks.Equal(24, floor0.Height, "floor 0 is 24 tall");
 
-            // The probe-pinned tile coordinates (sanity: every tile sits where
-            // the probe recorded it).
             Checks.Equal(TileCode.Entrance, floor0.Get(23, 10), "floor 0 'E' at (23,10)");
             Checks.Equal(TileCode.MonsterSpawn, floor0.Get(0, 0), "floor 0 'M' at (0,0)");
             Checks.Equal(TileCode.MonsterSpawn, floor0.Get(13, 14), "floor 0 'M' at (13,14)");
@@ -193,9 +90,7 @@ public sealed class Poc2WalkTests
             Checks.Equal(TileCode.MonsterSpawn, floor2.Get(17, 0), "floor 2 'M' at (17,0)");
             Checks.Equal(TileCode.Teleport, floor2.Get(23, 12), "floor 2 'T' at (23,12)");
 
-            // First entry: Load without a state file falls back to Spawn —
-            // floor 0's 'E' (23,10), facing South (D2 facing 2), zero steps,
-            // the entrance key the only visited entry.
+            // First entry: Load without a state file falls back to Spawn (D2).
             var runner = DungeonRunner.Load(repo, fx.CampaignId, fx.TravelableDungeonId);
             runner.DrainEvents();
             Checks.Equal(23, runner.Position.X, "spawn: X is floor 0's 'E' cell (23,10)");
@@ -207,8 +102,6 @@ public sealed class Poc2WalkTests
             Checks.Equal(DungeonCells.CellKey(0, 23, 10), runner.State.Visited[0],
                 "spawn: the only visited key is the entrance cell key");
 
-            // Wall block: a walkable cell with a Wall 4-neighbor — BlockedWall,
-            // zero state change (field-wise).
             (int x, int y, Direction dir)? wallSpot = FindWalkableCellWithWallNeighbor(floor0);
             Checks.True(wallSpot is not null, "floor 0 holds a walkable cell adjacent to a wall");
             if (wallSpot is not null)
@@ -226,8 +119,6 @@ public sealed class Poc2WalkTests
                     "wall block: Visited unchanged");
             }
 
-            // Out-of-bounds block: a walkable border cell moved outward —
-            // BlockedWall, zero state change.
             (int bx, int by, Direction outDir)? border = FindBorderWalkableCell(floor0);
             Checks.True(border is not null, "floor 0 has a walkable cell on the border");
             if (border is not null)
@@ -246,12 +137,8 @@ public sealed class Poc2WalkTests
                     "out-of-bounds block: Visited unchanged");
             }
 
-            // Locked door (D5): blocks with the pinned DoorLocked note and zero
-            // state change until TryUnlockDoor hands over the simulated key —
-            // the unlock fires DoorUnlocked and joins the key to UnlockedDoors
-            // but fires NO flag (this dungeon carries no door-purpose
-            // placement), a second unlock returns false, then the same move
-            // crosses; re-crossing fires nothing (once-only).
+            // Locked door (D5): blocks until TryUnlockDoor hands over the
+            // simulated key; no flag fires (this dungeon has no door-purpose placement).
             (int fromX, int fromY, int toX, int toY, Direction doorDir)? door = FindLockedDoorApproach(floor1);
             Checks.True(door is not null, "floor 1 holds a locked door with a walkable 4-neighbor");
             if (door is not null)
@@ -306,7 +193,6 @@ public sealed class Poc2WalkTests
                 Checks.True(doorRunner.State.Visited.Contains(doorKey), "the door cell key joins Visited");
                 doorRunner.DrainEvents(); // discard the crossing's events
 
-                // Re-cross: step off and back on — no flag re-fires (D5, once-only).
                 StepResult off = doorRunner.Move(DungeonRunner.Opposite(dir));
                 Checks.Equal(StepResult.Moved, off, "re-cross: stepping off the door moves");
                 doorRunner.DrainEvents();
@@ -316,10 +202,6 @@ public sealed class Poc2WalkTests
                     "re-cross: re-crossing the door fires no FlagSet (once-only)");
             }
 
-            // Facing tracks the last successful move: a four-direction walk
-            // from the spawn — every blocked move leaves Facing (and the rest
-            // of the state) untouched, every successful move sets Facing to
-            // the direction moved.
             var facingRunner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon));
             int successes = 0;
             int blocks = 0;
@@ -386,28 +268,12 @@ public sealed class Poc2WalkTests
         }
     }
 
-    // ---- Scenario 2: floor transitions + full-tour floor coverage (card item 2) ----
 
     /// <summary>
-    /// Item 2 — floor transitions on the seeded campaign (4242), both
-    /// directions pinned to the probe's row-major arrival cells: (a) N→U —
-    /// the runner stands at floor 0's 'N' (4,18) approach cell facing West
-    /// and steps onto the 'N': the D3 transition lands on floor 1's FIRST
-    /// row-major 'U' (18,21), facing preserved, StepsTaken 1 (the move
-    /// counted it once), exactly one FloorChanged "floor 0 -> floor 1", both
-    /// the stepped-on and the arrival cell keys visited, the arrival tile
-    /// reads StairsUp; (b) U→N — the mirror from floor 1's 'U' (18,21)
-    /// approach facing East lands on floor 0's first 'N' (4,18) with the
-    /// pinned "floor 1 -> floor 0" detail; (c) the full tour (fresh Load,
-    /// the ported greedy-walk driver) visits every floor {0,1,2}, covers all
-    /// 15 targets (the T2.2 barkeep chest at floor 1 (11,0) is the 15th —
-    /// M4 T2.2/D9), and the probe-pinned totals hold: skips 0, steps 357,
-    /// chests 3, doors 2, cleared 3, the three flags set (the two teleport
-    /// flags + the barkeep chest flag), ChestOpened
-    /// 3 / MonsterMarker 3 / SimulatedVictory 3 / ExitReached 3 / DoorLocked
-    /// 2 / DoorUnlocked 2 / Teleported 2 / FlagSet 3 / FloorChanged 3 (the
-    /// transcript carries "floor 0 -> floor 1" and "floor 1 -> floor 2"),
-    /// and the three chest display names resolve through ItemCatalog.
+    /// Item 2 — floor transitions pinned to the probe's arrival cells
+    /// (N→U: floor 0 (4,18) → floor 1's first row-major 'U' (18,21); U→N the
+    /// mirror), plus a full greedy tour visiting every floor with the
+    /// probe-pinned totals (357 steps, 15 targets, 3 flags).
     /// </summary>
     private static void FloorTransitionsArriveExactAndFullTourVisitsEveryFloor()
     {
@@ -416,10 +282,7 @@ public sealed class Poc2WalkTests
         {
             DungeonFile dungeon = fx.Repo.ReadDungeon(fx.CampaignId, fx.TravelableDungeonId);
 
-            // (a) N→U: floor 0's 'N' (4,18) → floor 1's first row-major 'U'
-            // (18,21) (probe-pinned). The runner stands at the 'N' cell's
-            // approach (facing West — the move sets the facing, the
-            // transition preserves it) and steps onto the 'N'.
+            // (a) N→U: floor 0's 'N' (4,18) → floor 1's first row-major 'U' (18,21).
             (int floor, int x, int y) stairsDown = (0, 4, 18);
             (int ax, int ay, Direction dir)? approach = FindSafeApproach(ParseFloor(dungeon, 0), stairsDown.x, stairsDown.y);
             Checks.True(approach is not null, "floor 0's 'N' (4,18) has a walkable non-locked-door approach");
@@ -459,8 +322,7 @@ public sealed class Poc2WalkTests
                     "N→U: the arrival tile reads StairsUp");
             }
 
-            // (b) U→N: the mirror from floor 1's 'U' (18,21) → floor 0's
-            // first row-major 'N' (4,18), facing East at rest.
+            // (b) U→N: the mirror — floor 1's 'U' (18,21) → floor 0's first row-major 'N' (4,18).
             (int ax, int ay, Direction dir)? upApproach = FindSafeApproach(ParseFloor(dungeon, 1), 18, 21);
             Checks.True(upApproach is not null, "floor 1's 'U' (18,21) has a walkable non-locked-door approach");
             if (upApproach is not null)
@@ -497,16 +359,12 @@ public sealed class Poc2WalkTests
                     "U→N: the arrival cell key joins Visited");
             }
 
-            // (c) The full tour: a fresh Load (spawn — no state file yet)
-            // walks every target with the ported greedy-walk driver; the
-            // probe-pinned totals must hold.
+            // (c) The full tour: a fresh Load walks every target; the probe-pinned totals must hold.
             var tourRunner = DungeonRunner.Load(fx.Repo, fx.CampaignId, fx.TravelableDungeonId);
             var transcript = new List<string>();
             int skips = WalkAllTargets(tourRunner, transcript);
             Checks.Equal(0, skips, "full tour: no target was skipped");
 
-            // Every floor {0,1,2} visited (the cell keys parse through
-            // DungeonCells.TryParseCellKey).
             var visitedFloors = new SortedSet<int>();
             foreach (string key in tourRunner.State.Visited)
             {
@@ -519,10 +377,8 @@ public sealed class Poc2WalkTests
             Checks.True(visitedFloors.SetEquals(new[] { 0, 1, 2 }),
                 "full tour: the visited floors are {0, 1, 2}");
 
-            // All 15 targets covered (the T2.2 barkeep chest is the 15th):
-            // a flag-bearing teleport target is
-            // covered when every placed flag fired, every other target when
-            // its cell key is visited.
+            // A flag-bearing teleport target is covered when every placed flag
+            // fired; every other target when its cell key is visited.
             IReadOnlyList<(int Floor, int X, int Y)> targets = WalkTour.CollectTargets(tourRunner.Dungeon);
             Checks.Equal(15, targets.Count, "full tour: the tour collects 15 targets");
             int uncovered = 0;
@@ -548,9 +404,7 @@ public sealed class Poc2WalkTests
 
             Checks.Equal(0, uncovered, "full tour: every target is covered");
 
-            // The probe-pinned state totals (post-T2.2 — the barkeep chest
-            // adds a 3rd target/chest/flag; fire order per the probe:
-            // slain_crypt_warden, barkeeps_lost_locket, opened_crypt_vault).
+            // Probe-pinned totals (post-T2.2: the barkeep chest adds a 3rd target/chest/flag).
             Checks.Equal(357, tourRunner.State.StepsTaken, "full tour: StepsTaken is 357");
             Checks.Equal(3, tourRunner.State.OpenedChests.Count, "full tour: OpenedChests holds 3");
             Checks.Equal(2, tourRunner.State.UnlockedDoors.Count, "full tour: UnlockedDoors holds 2");
@@ -566,8 +420,7 @@ public sealed class Poc2WalkTests
             Checks.Equal(1, tourRunner.FloorIndex, "full tour: the run ends on floor 1");
             Checks.Equal((6, 17), tourRunner.Position, "full tour: the run ends at (6,17) — the last warp's arrival");
 
-            // The probe-pinned transcript counts (the in-memory lines carry
-            // no paths/timestamps, so they are byte-stable across roots).
+            // Probe-pinned transcript counts (lines are byte-stable across roots).
             Checks.Equal(3, CountEventLines(transcript, TileEventKind.ChestOpened),
                 "full tour: the transcript holds 3 ChestOpened lines");
             Checks.Equal(3, CountEventLines(transcript, TileEventKind.MonsterMarker),
@@ -591,13 +444,9 @@ public sealed class Poc2WalkTests
             Checks.True(transcript.Any(l => l.Contains("FloorChanged — floor 1 -> floor 2", StringComparison.Ordinal)),
                 "full tour: the transcript carries the \"floor 1 -> floor 2\" transition");
 
-            // The chest display names resolve through ItemCatalog (D6) —
-            // never hardcoded (three chests post-T2.2: the two generator
-            // chests + the barkeep's bound chest at floor 1 (11,0)). The
-            // floor-1 generator chest now draws from the M14 D14-5 merged
-            // pool (ItemPool ++ band gear ladder), so its pin widened to a
-            // gear piece — the owner-approved deviation (the draw ORDER is
-            // unchanged; only the picked value moved).
+            // Chest names resolve through ItemCatalog (D6). The floor-1 chest
+            // pin widened to a gear piece after the M14 D14-5 pool merge
+            // (owner-approved; draw order unchanged).
             Checks.Equal("Wooden Shield", ResolveChestItemName(dungeon, 1, 13, 9),
                 "full tour: floor 1's chest resolves to \"Wooden Shield\"");
             Checks.Equal("Bone Dust", ResolveChestItemName(dungeon, 2, 22, 6),
@@ -620,24 +469,13 @@ public sealed class Poc2WalkTests
         }
     }
 
-    // ---- Scenario 3: tile events fire once with the pinned details (card item 3) ----
 
     /// <summary>
-    /// Item 3 — tile events on the seeded campaign (4242), each scenario
-    /// run from a positioned runner (the tile coordinates are the
-    /// probe-pinned ones): the chest floor 1 (13,9) opens exactly once with
-    /// the ItemCatalog display name and NO flag ((13,9) carries no placement
-    /// — the campaign's only chest-purpose placement, the T2.2 barkeep's,
-    /// sits at floor 1 (11,0); the teleport pair stays the flag-fire path),
-    /// the re-step stays silent; the teleport floor-1 pad (6,17) fires its
-    /// teleport flag and warps to the seeded partner (2,23,12) — exactly
-    /// [FlagSet, Teleported] in that order, facing preserved through the
-    /// warp — and the partner side fires opened_crypt_vault on the way back;
-    /// a pre-fired runner re-steps warp WITHOUT re-firing the flag; the
-    /// monster floor 0 (13,14) emits the pinned MonsterMarker once,
-    /// SimulateVictory clears it (SimulatedVictory, no flag), the re-step
-    /// stays silent and the re-call returns false; the exit floor 0 (1,21)
-    /// emits ExitReached — re-stepping re-fires (no once-only state).
+    /// Item 3 — tile events on seed 4242, each run from a positioned runner
+    /// at probe-pinned coordinates: chest opens once (no flag at (13,9)),
+    /// teleport fires its flag + warps to the seeded partner (2,23,12), the
+    /// monster marker clears via SimulateVictory, the exit re-fires on
+    /// re-step.
     /// </summary>
     private static void TileEventsFireOnceWithPinnedDetails()
     {
@@ -647,7 +485,6 @@ public sealed class Poc2WalkTests
             DungeonFile dungeon = fx.Repo.ReadDungeon(fx.CampaignId, fx.TravelableDungeonId);
             string chalkName = ResolveChestItemName(dungeon, 1, 13, 9);
 
-            // ---- Chest floor 1 (13,9): opens once, no flag, re-step silent ----
             {
                 var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
                 {
@@ -684,7 +521,6 @@ public sealed class Poc2WalkTests
                     "chest re-step: OpenedChests still holds exactly one entry");
             }
 
-            // ---- Teleport floor 1 (6,17) ↔ floor 2 (23,12): flag + warp, both sides ----
             {
                 var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
                 {
@@ -719,8 +555,6 @@ public sealed class Poc2WalkTests
                 Checks.True(runner.State.Flags.Contains("slain_crypt_warden"),
                     "teleport: slain_crypt_warden fired");
 
-                // The partner side: step off the floor-2 pad, step back on —
-                // opened_crypt_vault fires + the warp back to floor 1.
                 StepResult off = runner.Move(Direction.North);
                 Checks.Equal(StepResult.Moved, off, "teleport partner: stepping off the floor-2 pad moves");
                 runner.DrainEvents();
@@ -739,7 +573,6 @@ public sealed class Poc2WalkTests
                 Checks.Equal(2, runner.State.Flags.Count, "teleport partner: both teleport flags fired");
             }
 
-            // ---- Pre-fired re-step: the warp still fires, the flag does NOT re-fire ----
             {
                 var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
                 {
@@ -764,7 +597,6 @@ public sealed class Poc2WalkTests
                     + "(the warp arrival on the partner cell fires nothing)");
             }
 
-            // ---- Monster floor 0 (13,14): marker once, victory clears, re-step silent ----
             {
                 var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
                 {
@@ -796,7 +628,6 @@ public sealed class Poc2WalkTests
                 Checks.True(runner.State.ClearedCells.Contains(DungeonCells.CellKey(0, 13, 14)),
                     "monster: the cell key joins ClearedCells");
 
-                // Re-step: off and back on — the cleared cell is silent.
                 StepResult off = runner.Move(Direction.East);
                 Checks.Equal(StepResult.Moved, off, "monster re-step: stepping off the cleared cell moves");
                 runner.DrainEvents();
@@ -810,7 +641,6 @@ public sealed class Poc2WalkTests
                     "monster re-step: the failed re-call fires no event");
             }
 
-            // ---- Exit floor 0 (1,21): ExitReached — re-stepping re-fires ----
             {
                 var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
                 {
@@ -848,18 +678,12 @@ public sealed class Poc2WalkTests
         }
     }
 
-    // ---- Scenario 4: save / load / resume + map immutability (card item 4) ----
 
     /// <summary>
-    /// Item 4 — persistence on the seeded campaign (4242): the first
-    /// <see cref="MidRunTargets"/> tour targets are walked, the state is
-    /// saved, and a fresh <see cref="DungeonRunner.Load"/> resumes
-    /// field-wise (position / facing / steps / every list) AND
-    /// <see cref="DungeonStateIo"/>-identically; the continued tour skips
-    /// nothing and grows the steps past the mid-run save; the state file
-    /// parses through <see cref="DungeonStateIo.FromJson"/> and round-trips
-    /// byte-identically; and the map file's bytes are unchanged after the
-    /// full walk (§12.4 — runtime state lives alongside, never in the grid).
+    /// Item 4 — persistence on seed 4242: after walking the first
+    /// <see cref="MidRunTargets"/> targets, a fresh Load resumes field-wise
+    /// and <see cref="DungeonStateIo"/>-identically; the map file's bytes are
+    /// unchanged after the full walk (§12.4).
     /// </summary>
     private static void SaveLoadResumeAndMapImmutability()
     {
@@ -871,7 +695,6 @@ public sealed class Poc2WalkTests
 
             var runner = DungeonRunner.Load(fx.Repo, fx.CampaignId, fx.TravelableDungeonId);
 
-            // Walk the first MidRunTargets targets of the tour order.
             IReadOnlyList<(int Floor, int X, int Y)> targets = WalkTour.CollectTargets(runner.Dungeon);
             var midTranscript = new List<string>();
             int walked = 0;
@@ -887,7 +710,6 @@ public sealed class Poc2WalkTests
 
             Checks.Equal(MidRunTargets, walked, "mid-run: all three leading targets were walked");
 
-            // Mid-run save, then a fresh Load resumes the run.
             DungeonState preSave = runner.State;
             runner.Save(fx.Repo, fx.CampaignId);
 
@@ -908,7 +730,6 @@ public sealed class Poc2WalkTests
             Checks.Equal(DungeonStateIo.ToJson(preSave), DungeonStateIo.ToJson(loaded.State),
                 "resume: the rehydrated state serializes byte-identically");
 
-            // The resumed runner finishes the tour — nothing skipped, steps grew.
             var transcript = new List<string>();
             int skips = WalkAllTargets(loaded, transcript);
             Checks.Equal(0, skips, "resume: the continued tour skips nothing");
@@ -917,7 +738,6 @@ public sealed class Poc2WalkTests
 
             loaded.Save(fx.Repo, fx.CampaignId);
 
-            // The state file parses through DungeonStateIo and round-trips.
             string stateJson = File.ReadAllText(StateFilePath(fx.Root, fx.CampaignId, fx.TravelableDungeonId));
             DungeonState parsed = DungeonStateIo.FromJson(stateJson);
             Checks.Equal(DungeonStateIo.ToJson(loaded.State), DungeonStateIo.ToJson(parsed),
@@ -933,15 +753,11 @@ public sealed class Poc2WalkTests
         }
     }
 
-    // ---- Scenario 5: same seed + same policy → identical state + transcript ----
 
     /// <summary>
-    /// Item 5 — determinism: two independent fixtures over the SAME campaign
-    /// seed (4242) and the SAME greedy-walk policy produce byte-identical
-    /// event transcripts, byte-identical state serializations, identical
-    /// spot fields (FloorIndex / Position / Facing / StepsTaken) and
-    /// byte-identical map files across the two roots (the transcript lines
-    /// carry no paths/timestamps, so the diff is root-independent).
+    /// Item 5 — determinism: two fixtures over seed 4242 with the same
+    /// greedy-walk policy produce byte-identical transcripts, state and map
+    /// files (transcript lines carry no paths/timestamps — root-independent).
     /// </summary>
     private static void DeterminismSameSeedSamePolicy()
     {
@@ -979,28 +795,12 @@ public sealed class Poc2WalkTests
         }
     }
 
-    // ---- Scenario 6: the D8 travelable rule (card item 6) ----
 
     /// <summary>
-    /// Item 6 — the travelable rule (D8, refined per M4 T2.1/T2.2 — D2;
-    /// re-pinned per M9 — D-M9-1: <see cref="QuestOps.IsTravelable"/>,
-    /// WalkCommand.SelectTravelableDungeon ported) over both seeded
-    /// campaigns: the quest rows echo the arc — the STORY entries with the
-    /// D10 rule (quest 0 visible + active, the rest invisible + hidden) and
-    /// the 3 posted side entries visible + hidden (D1 — T2.2/D9); the index
-    /// carries the story entries (echoing the arc's story quests in order) +
-    /// the 2 inline side dungeons (the barkeep def reuses quest 1's file —
-    /// no new entry), every entry "accessible". The M9 travelable set is
-    /// [quest 1's dungeon] ONLY — the posted side quests lock their inline
-    /// dungeons until accepted (the M9 posted lock — D2 superseded,
-    /// owner-approved deviation) and the invisible story quests still
-    /// exclude theirs; the first pick (index order) is quest 1's dungeon =
-    /// the fixture's pick. Seed 4242 → [dg_crypt_01]; seed 5153 →
-    /// [dg_crypt_01] (its story quests already consume dg_ember_05/
-    /// dg_frost_04 — the D6 index growth shifts the side ids). M8
-    /// story/dialogue depth: the middle-chapter theme progression reshaped
-    /// the story-quest themes, so the side ids moved to the new per-theme
-    /// maxima (probe values).
+    /// Item 6 — the D8 travelable rule (re-pinned per M9 — D-M9-1) over both
+    /// seeded campaigns: the quest rows echo the arc, the index carries the
+    /// story + 2 inline side dungeons, and the M9 travelable set is quest
+    /// 1's dungeon only (posted side quests lock their inline dungeons).
     /// </summary>
     private static void TravelableRuleExcludesHiddenQuestDungeons()
     {
@@ -1010,9 +810,8 @@ public sealed class Poc2WalkTests
             WorldState world = fx.Repo.ReadWorld(fx.CampaignId);
             int storyCount = fx.Arc.Quests.Count(q => q.Kind == "story");
 
-            // The quest rows echo the arc: story quest 0 visible + active,
-            // the story rest invisible + hidden (D10); the 3 side entries
-            // posted visible + hidden (D1 — T2.2/D9).
+            // Quest rows echo the arc: story quest 0 visible + active (D10),
+            // side entries posted visible + hidden (D1).
             Checks.Equal(fx.Arc.Quests.Count, world.Quests.Count,
                 "the world echoes every arc quest");
             for (int k = 0; k < world.Quests.Count; k++)
@@ -1036,9 +835,8 @@ public sealed class Poc2WalkTests
                 }
             }
 
-            // The index: the story entries (one per story quest, arc order)
-            // + the 2 inline side dungeons (T2.2/D9 — the barkeep def reuses
-            // quest 1's file, no new entry); every entry "accessible".
+            // The index: story entries + the 2 inline side dungeons (the
+            // barkeep def reuses quest 1's file — no new entry).
             Checks.Equal(storyCount + 2, world.Dungeons.Count,
                 "the index carries the story dungeons + the 2 inline side dungeons");
             for (int k = 0; k < storyCount; k++)
@@ -1054,8 +852,6 @@ public sealed class Poc2WalkTests
                     $"index {k} (side) is accessible");
             }
 
-            // The refined rule picks the first admitting entry — quest 1's
-            // dungeon (index order).
             string? travelable = SelectTravelableDungeon(world);
             Checks.Equal("dg_crypt_01", travelable, "the travelable dungeon is dg_crypt_01");
             Checks.Equal(fx.Arc.Quests[0].Dungeon, travelable,
@@ -1063,9 +859,8 @@ public sealed class Poc2WalkTests
             Checks.Equal(fx.TravelableDungeonId, travelable,
                 "the fixture's travelable id matches the rule");
 
-            // The M9 travelable set (probe-pinned — D-M9-1): the posted side
-            // quests lock their inline dungeons until accepted; quest 1's
-            // dungeon is the ONLY entry on a fresh campaign.
+            // M9 travelable set (D-M9-1): quest 1's dungeon is the only entry
+            // on a fresh campaign — posted side quests lock theirs until accepted.
             var refined = new List<string>();
             foreach (DungeonIndexEntry entry in world.Dungeons)
             {
@@ -1078,13 +873,10 @@ public sealed class Poc2WalkTests
                 "the M9 travelable set is [dg_crypt_01] "
                 + "(posted side quests lock their inline dungeons — D-M9-1)");
 
-            // The story entries past quest 0 stay excluded by their invisible
-            // referencing quests; the side dungeon entries are LOCKED by
-            // their posted quests (M9 — D-M9-1) — the LEGACY two-field rule
-            // locked them too (the same outcome for the inline side entries;
-            // the refined-vs-legacy divergence now lives on quest 1's shared
-            // file: legacy locks it via the posted barkeep, M9 keeps it
-            // travelable via the story-gate escape).
+            // Story entries past quest 0 stay excluded by their invisible
+            // quests; side entries are locked by their posted quests (M9 —
+            // D-M9-1). The legacy rule diverges only on quest 1's shared
+            // file (it locks via the posted barkeep; M9 keeps it travelable).
             for (int k = 1; k < storyCount; k++)
             {
                 DungeonIndexEntry entry = world.Dungeons[k];
@@ -1110,10 +902,8 @@ public sealed class Poc2WalkTests
             CleanupTempRoot(fx.Root);
         }
 
-        // The secondary seed (5153): the same M9 rule picks its arc
-        // quest 0's dungeon (the visible/active quest 1) first — and it is
-        // the ONLY entry (its inline side dungeons are locked while posted;
-        // the D6 index growth shifts their ids).
+        // Seed 5153: the same M9 rule picks its arc quest 0's dungeon first —
+        // the only entry (side dungeons locked while posted).
         Fixture fx2 = CreateFixture(OddLeftoverSeed);
         try
         {
@@ -1144,17 +934,11 @@ public sealed class Poc2WalkTests
         }
     }
 
-    // ---- Scenario 7: the D12 world.json flag merge (card item 7) ----
 
     /// <summary>
-    /// Item 7 — the D12 merge on the seeded campaign (4242): after the full
-    /// tour + <see cref="DungeonRunner.Save"/>, WalkCommand's merge snippet
-    /// (ReadWorld → union the fired flags → WriteWorld) puts EVERY fired
-    /// flag name into world.json (the two teleport flags + the barkeep chest
-    /// flag, set-equality),
-    /// leaves the quest rows and the dungeon index untouched, and a second
-    /// merge is idempotent (the fresh world starts flagless — the factory
-    /// writes an empty list, so the merge appends in State.Flags order).
+    /// Item 7 — the D12 world.json flag merge: after the full tour + save,
+    /// WalkCommand's merge snippet unions the fired flags into world.json
+    /// (leaving quests/index untouched) and is idempotent.
     /// </summary>
     private static void WorldJsonFlagMergeIsUnionAndIdempotent()
     {
@@ -1171,9 +955,8 @@ public sealed class Poc2WalkTests
             WorldState before = fx.Repo.ReadWorld(fx.CampaignId);
             Checks.Equal(0, before.Flags.Count, "merge: the fresh world carries no flags");
 
-            // D12 merge — WalkCommand's snippet verbatim: existing world
-            // flags keep their order, new flags append in State.Flags order
-            // (ordinal comparison) — idempotent.
+            // D12 merge — WalkCommand's snippet: existing flags keep order,
+            // new flags append in State.Flags order.
             WorldState finalWorld = fx.Repo.ReadWorld(fx.CampaignId);
             var mergedFlags = new List<string>(finalWorld.Flags);
             foreach (string flag in runner.State.Flags)
@@ -1202,7 +985,6 @@ public sealed class Poc2WalkTests
             Checks.True(after.Dungeons.SequenceEqual(before.Dungeons),
                 "merge: the dungeon index is unchanged");
 
-            // Second merge — idempotent (nothing new to append).
             WorldState secondWorld = fx.Repo.ReadWorld(fx.CampaignId);
             var secondMerged = new List<string>(secondWorld.Flags);
             foreach (string flag in runner.State.Flags)
@@ -1229,23 +1011,13 @@ public sealed class Poc2WalkTests
         }
     }
 
-    // ---- Scenario 8: the odd-leftover teleport warps to the entrance (seed 5153) ----
 
     /// <summary>
-    /// The secondary seed's campaign (5153 → campaign_00001421, a 2-floor
-    /// crypt): its dungeon carries exactly ONE 'T' cell — (0,23,12) — so the
-    /// D4 seeded pairing (reproduced) pairs the odd leftover with floor 0's
-    /// first 'E' (0,11), DESTINATION-ONLY. Identity + every probe-pinned
-    /// tile coordinate are checked; the file carries TWO flag placements
-    /// (T2.2/D9 — the pad's recovered_chalice + the barkeep's chest flag
-    /// bound onto this file at floor 1 (9,0)); the pad keeps
-    /// recovered_chalice (teleport purpose, no party). Mechanics: the
-    /// pad step fires the flag + warps to the entrance (exactly [FlagSet,
-    /// Teleported], facing preserved, one step); stepping onto 'E' itself
-    /// fires NOTHING (the entrance is destination-only); and the campaign's
-    /// full tour walks cleanly (skips 0, floors {0,1}, the probe-pinned
-    /// totals post-T2.2: chests 2, doors 2, cleared 3, Teleported 1, FlagSet 2,
-    /// FloorChanged 1, ending at floor 1 (23,16)).
+    /// Seed 5153 (campaign_00001421): the dungeon carries ONE 'T' cell —
+    /// (0,23,12) — so the D4 pairing makes it the odd leftover warping
+    /// destination-only to floor 0's first 'E' (0,11). Checks identity,
+    /// tile coordinates, the two flag placements (recovered_chalice + the
+    /// barkeep's), the warp mechanics, 'E' inertness, and the full tour.
     /// </summary>
     private static void OddLeftoverTeleportWarpsToTheEntrance()
     {
@@ -1254,7 +1026,6 @@ public sealed class Poc2WalkTests
         {
             DungeonFile dungeon = fx.Repo.ReadDungeon(fx.CampaignId, fx.TravelableDungeonId);
 
-            // The probe-pinned identity (card seed 5153).
             Checks.Equal("campaign_00001421", fx.CampaignId, "the 5153 campaign id is campaign_00001421");
             Checks.Equal("dg_crypt_01", dungeon.Id, "the travelable dungeon is dg_crypt_01");
             Checks.Equal("The Forgotten Crypts", dungeon.Name, "the dungeon name is \"The Forgotten Crypts\"");
@@ -1269,7 +1040,6 @@ public sealed class Poc2WalkTests
             Checks.Equal(24, floor1.Width, "floor 1 is 24 wide");
             Checks.Equal(24, floor1.Height, "floor 1 is 24 tall");
 
-            // The probe-pinned tile coordinates.
             Checks.Equal(TileCode.LockedDoor, floor0.Get(5, 21), "floor 0 'D' at (5,21)");
             Checks.Equal(TileCode.Chest, floor0.Get(6, 19), "floor 0 'C' at (6,19)");
             Checks.Equal(TileCode.StairsDown, floor0.Get(14, 13), "floor 0 'N' at (14,13)");
@@ -1283,8 +1053,7 @@ public sealed class Poc2WalkTests
             Checks.Equal(TileCode.MonsterSpawn, floor1.Get(14, 15), "floor 1 'M' at (14,15)");
             Checks.Equal(TileCode.Exit, floor1.Get(14, 19), "floor 1 'X' at (14,19)");
 
-            // ONE 'T' cell only — the odd leftover; floor 0's first 'E' is
-            // the warp's destination.
+            // ONE 'T' cell only — the odd leftover; floor 0's first 'E' is the destination.
             List<(int Floor, int X, int Y)> cells = CollectTeleportCells(dungeon);
             Checks.Equal(1, cells.Count, "the campaign carries exactly one 'T' cell");
             Checks.True(cells.Count == 1 && cells[0] == (0, 23, 12),
@@ -1293,17 +1062,13 @@ public sealed class Poc2WalkTests
             Checks.True(entrance is not null && entrance.Value == (0, 11),
                 "floor 0's first 'E' (row-major) is (0,11)");
 
-            // The reproduced D4 pairing: the odd leftover ↔ the entrance —
-            // destination-only (no 'E' key lands in the runner's lookup).
+            // The reproduced D4 pairing: leftover ↔ entrance, destination-only.
             var pairs = ReproduceD4Pairs(dungeon);
             Checks.Equal(1, pairs.Count, "the reproduced pairing has exactly one pair");
             Checks.True(pairs.Count == 1 && pairs[0] == ((0, 23, 12), (0, 0, 11)),
                 "the pair is (0,23,12) <-> (0,0,11) — the leftover warps to the entrance");
 
-            // The file carries TWO flag placements (T2.2/D9 — quest 1's pad
-            // flag + the barkeep's chest flag bound onto this file); the pad
-            // keeps its pinned identity, the barkeep placement is the
-            // probe-pinned chest at floor 1 (9,0).
+            // Two flag placements (T2.2/D9): quest 1's pad flag + the barkeep's chest flag.
             Checks.Equal(2, dungeon.Flags.Count, "the campaign file carries exactly two flag placements");
             FlagPlacement pad = dungeon.Flags.First(p => p.Name == "recovered_chalice");
             Checks.Equal("recovered_chalice", pad.Name, "the pad flag is recovered_chalice");
@@ -1319,8 +1084,6 @@ public sealed class Poc2WalkTests
             Checks.Equal(0, barkeep.Y, "the barkeep flag sits at y 0");
             Checks.True(barkeep.PartyId is null, "the barkeep flag carries no party id");
 
-            // Mechanics: the pad step (approach (23,11), moving South,
-            // facing West at rest) fires the flag + warps to the entrance.
             var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
             {
                 FloorIndex = 0,
@@ -1353,8 +1116,8 @@ public sealed class Poc2WalkTests
             Checks.True(runner.State.Flags.Contains("recovered_chalice"),
                 "odd leftover: recovered_chalice fired");
 
-            // E-inertness: stepping onto 'E' itself fires NOTHING — the
-            // entrance is a warp DESTINATION only (D4).
+            // E-inertness: stepping onto 'E' fires nothing — the entrance is
+            // a warp destination only (D4).
             var entranceRunner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
             {
                 FloorIndex = 0,
@@ -1374,7 +1137,6 @@ public sealed class Poc2WalkTests
             Checks.Equal(0, entranceRunner.State.Flags.Count,
                 "E-inertness: no flag fires on 'E'");
 
-            // The campaign's full tour: a fresh Load walks cleanly.
             var tourRunner = DungeonRunner.Load(fx.Repo, fx.CampaignId, fx.TravelableDungeonId);
             var transcript = new List<string>();
             int skips = WalkAllTargets(tourRunner, transcript);
@@ -1411,33 +1173,13 @@ public sealed class Poc2WalkTests
         }
     }
 
-    // ---- Scenario 9: the refined D8 travelable rule (M4 T2.1 — D2) ----
 
     /// <summary>
-    /// M4 T2.1 — the refined D8 travelable rule (<see cref="QuestOps.IsTravelable"/>,
-    /// D2: index status "accessible" AND NO referencing quest
-    /// <c>!Visible</c>), RE-PINNED by M9 (D-M9-1 — a POSTED side quest
-    /// (visible + hidden — D1's birth state; QuestEntry carries no Kind, so
-    /// the visible+hidden state IS the posted-side echo per the D1
-    /// invariant) now LOCKS the dungeon it targets UNLESS another quest
-    /// referencing it is already unlocked) over the seeded campaign (4242),
-    /// the rule the consumers share (WalkCommand.SelectTravelableDungeon +
-    /// LabyrinthScene.BuildTravelableList): (a) a POSTED side quest
-    /// referencing quest 1's dungeon does NOT lock it — quest 1's
-    /// visible+active row is the unlocked reference (the M9 story-gate
-    /// escape; the legacy two-field rule WOULD have locked it via the
-    /// posted barkeep); (b) an invisible story-quest reference excludes the
-    /// dungeon (the stub arc's natural quests 2..N state + a forced
-    /// quest-1-invisible variant); (c) a non-accessible index entry excludes
-    /// the dungeon even with every referencing quest visible; (d) the
-    /// stub-arc default — quest 1's dungeon stays the M9 rule's first pick
-    /// (= the fixture's pick — the fixture mirrors the shipped rule); the
-    /// inline side dungeons are LOCKED while posted (the M9 flip) and
-    /// accept-unlock — with the RECORDED DEVIATION chain: T2.1's "the
-    /// refined first pick equals the legacy two-field pick" agreement NO
-    /// LONGER HOLDS (the LEGACY first pick is NONE on both seeds — its
-    /// "hidden" conjunct locks every side dungeon + quest 1's shared file —
-    /// while the M9 rule picks dg_crypt_01 via the escape).
+    /// The refined D8 travelable rule (D2), re-pinned per M9 (D-M9-1): a
+    /// posted side quest locks its dungeon unless another referencing quest
+    /// is unlocked (the story-gate escape). Records the divergence from the
+    /// legacy two-field rule: once side quests are posted, the legacy first
+    /// pick is NONE while the M9 rule picks dg_crypt_01.
     /// </summary>
     private static void RefinedTravelableRulePostedSideQuestStaysTravelable()
     {
@@ -1447,14 +1189,10 @@ public sealed class Poc2WalkTests
             WorldState world = fx.Repo.ReadWorld(fx.CampaignId);
             string quest1Dungeon = fx.Arc.Quests[0].Dungeon; // dg_crypt_01 (seed 4242)
 
-            // (d) The stub-arc default: quest 1 (visible + active) keeps its
-            // dungeon travelable, the remaining STORY entries stay excluded
-            // by their invisible referencing quests, the INLINE side
-            // dungeons are LOCKED while their quests sit posted (the M9
-            // flip — D-M9-1; the barkeep def bound onto quest 1's dungeon
-            // does not lock it — the story-gate escape), and the M9 rule's
-            // first pick is quest 1's dungeon (= the fixture's pick — the
-            // fixture mirrors the shipped rule).
+            // (d) Stub-arc default: quest 1's dungeon stays travelable via
+            // the story-gate escape, other story entries stay excluded by
+            // their invisible quests, inline side dungeons are locked while
+            // posted (D-M9-1).
             Checks.True(QuestOps.IsTravelable(world, quest1Dungeon),
                 "stub arc: quest 1's dungeon is travelable (the visible+active quest 1)");
             int storyCount = fx.Arc.Quests.Count(q => q.Kind == "story");
@@ -1478,8 +1216,7 @@ public sealed class Poc2WalkTests
                 }
             }
 
-            // The M9 beat: accepting an inline side quest (hidden → active)
-            // unlocks its dungeon (the request-board unlock).
+            // M9: accepting an inline side quest unlocks its dungeon.
             WorldState afterAccept = world;
             foreach (Quest sideQuest in fx.Arc.Quests.Where(q => q.Kind == "side" && q.Dungeon != quest1Dungeon))
             {
@@ -1503,27 +1240,18 @@ public sealed class Poc2WalkTests
             Checks.Equal(fx.TravelableDungeonId, refinedFirstPick,
                 "stub arc: the fixture's pick IS the refined rule's first pick (the fixture mirrors the shipped rule)");
 
-            // DEVIATION chain (recorded): T2.1 pinned that the refined
-            // first pick EQUALS the legacy two-field pick on the stub arc.
+            // Recorded deviation: T2.1 pinned refined == legacy first pick;
             // T2.2's posted side quests flipped that — the legacy "hidden"
-            // conjunct locks every entry a side quest references (quest 1's
-            // shared file included), so the LEGACY first pick is NONE (both
-            // seeds, probe fact) while the refined rule picks dg_crypt_01
-            // first. M9 (D-M9-1) keeps the divergence: the legacy rule still
-            // finds NONE (its conjunct locks the posted inline side
-            // dungeons AND quest 1's shared file via the barkeep), while
-            // the M9 rule picks dg_crypt_01 via the story-gate escape.
+            // conjunct locks every side-referenced entry (quest 1's shared
+            // file included), so the legacy first pick is NONE (both seeds)
+            // while the M9 rule picks dg_crypt_01 via the story-gate escape.
             Checks.True(SelectTravelableDungeonLegacyTwoField(world) is null,
                 "stub arc: the LEGACY two-field first pick is NONE once the posted side quests exist (the recorded T2.2 deviation, still true under M9)");
 
-            // (a) The M9 story-gate escape: a POSTED side quest (visible +
-            // hidden) on quest 1's dungeon does NOT lock it — quest 1's
-            // visible+active row is the unlocked reference (the escape; the
-            // posted lock applies only when NO other reference is unlocked).
-            // The legacy two-field rule WOULD have locked it (its "hidden"
-            // conjunct, no escape) — and with every other entry excluded by
-            // invisible quests, the old rule would find ZERO travelable
-            // dungeons on the campaign (D2's rationale).
+            // (a) Story-gate escape: a posted side quest on quest 1's
+            // dungeon does not lock it — quest 1's visible+active row is the
+            // unlocked reference. The legacy rule would lock it (no escape),
+            // finding zero travelable dungeons (D2's rationale).
             WorldState posted = world with
             {
                 Quests = [.. world.Quests, new QuestEntry("q_posted_side_probe", "hidden", true, quest1Dungeon)],
@@ -1538,20 +1266,17 @@ public sealed class Poc2WalkTests
             Checks.True(SelectTravelableDungeonLegacyTwoField(posted) is null,
                 "posted side quest: under the LEGACY two-field rule the fixture would find NO travelable dungeon (D2's rationale)");
 
-            // (b) An invisible story-quest reference excludes the dungeon —
-            // the stub arc's natural state (quests 2..N, asserted in (d))
-            // plus the forced variant: quest 1's row flipped invisible.
+            // (b) An invisible story-quest reference excludes the dungeon
+            // (forced variant: quest 1's row flipped invisible).
             var rows = new List<QuestEntry>(world.Quests);
             rows[0] = rows[0] with { Visible = false };
             WorldState invisibleQuest1 = world with { Quests = rows };
             Checks.True(!QuestOps.IsTravelable(invisibleQuest1, quest1Dungeon),
                 "invisible story quest: quest 1's dungeon is excluded once its quest row is invisible");
 
-            // (c) A non-accessible index entry excludes the dungeon even
-            // with every referencing quest visible. "accessible" is the only
-            // status the factory writes (the generator assembles every entry
-            // with it), so the sentinel stands in for any future
-            // non-accessible status — the rule keys on != "accessible" only.
+            // (c) "accessible" is the only status the factory writes, so
+            // "locked" stands in for any future non-accessible status — the
+            // rule keys on != "accessible" only.
             var entries = new List<DungeonIndexEntry>(world.Dungeons);
             entries[0] = entries[0] with { Status = "locked" };
             WorldState notAccessible = world with { Dungeons = entries };
@@ -1564,19 +1289,11 @@ public sealed class Poc2WalkTests
         }
     }
 
-    // ---- Fixture plumbing (temp roots, campaign creation, file paths) ----
 
-    /// <summary>
-    /// A Guid-named temp-root path (NOT created — <see cref="CreateFixture"/>
-    /// creates it through the repository). The suite uses its OWN prefix so
-    /// its roots never collide with the other suites' — the card's
-    /// headless-only pin: never the real XDG dir, the repo dir or any shared
-    /// fixture root.
-    /// </summary>
+    /// <summary>A Guid-named temp-root path (NOT created — CreateFixture does).</summary>
     private static string NewTempRoot() =>
         Path.Combine(Path.GetTempPath(), "llm-rpg-poc2walk-" + Guid.NewGuid().ToString("N"));
 
-    /// <summary>Removes the temp root if it exists (the suite never leaks roots).</summary>
     private static void CleanupTempRoot(string root)
     {
         if (Directory.Exists(root))
@@ -1585,17 +1302,8 @@ public sealed class Poc2WalkTests
         }
     }
 
-    /// <summary>
-    /// One seeded-campaign fixture: the temp root, its repository, the
-    /// campaign id, the full generated arc and the D8-selected travelable
-    /// dungeon id (the M9 rule's first pick — M4 T2.1/T2.2, re-pinned by
-    /// M9/D-M9-1).
-    /// </summary>
-    /// <param name="Root">The Guid-named temp root under <see cref="Path.GetTempPath"/>.</param>
-    /// <param name="Repo">The repository writing into <see cref="Root"/>.</param>
-    /// <param name="CampaignId">The campaign id (<c>campaign_&lt;seed:x8&gt;</c>).</param>
-    /// <param name="Arc">The full generated story arc (the factory's stub arc — side quests included, T2.2).</param>
-    /// <param name="TravelableDungeonId">The D8-selected travelable dungeon id (M9 rule, index order).</param>
+    /// <summary>One seeded-campaign fixture: temp root, repository, campaign
+    /// id, generated arc and the M9-rule travelable dungeon id.</summary>
     private sealed record Fixture(
         string Root,
         SaveRepository Repo,
@@ -1603,17 +1311,8 @@ public sealed class Poc2WalkTests
         StoryArcFile Arc,
         string TravelableDungeonId);
 
-    /// <summary>
-    /// Creates one fixture: a Guid-named temp root under
-    /// <see cref="Path.GetTempPath"/> (prefix <c>llm-rpg-poc2walk-</c>), a
-    /// fresh campaign through <see cref="CampaignFactory"/> (stub arc —
-    /// <c>arc: null</c>; the campaign id is <c>campaign_&lt;seed:x8&gt;</c>)
-    /// and the D8 travelable dungeon selection (the M9 rule —
-    /// <see cref="QuestOps.IsTravelable"/>, first index-order pick; on a
-    /// fresh campaign quest 1's dungeon is the ONLY entry — the posted side
-    /// quests lock their inline dungeons, M9/D-M9-1). A failed creation
-    /// cleans the root up before rethrowing.
-    /// </summary>
+    /// <summary>Creates one fixture: temp root, fresh stub-arc campaign and
+    /// the M9 travelable pick. Cleans the root up on failure.</summary>
     private static Fixture CreateFixture(long seed)
     {
         string root = NewTempRoot();
@@ -1636,36 +1335,19 @@ public sealed class Poc2WalkTests
         }
     }
 
-    /// <summary>
-    /// The A.5 map-file path under <paramref name="root"/> for
-    /// <paramref name="dungeonId"/> of <paramref name="campaignId"/> (the
-    /// documented save layout the repository writes to — raw-byte comparison
-    /// convenience for the §12.4 immutability check).
-    /// </summary>
     private static string MapFilePath(string root, string campaignId, string dungeonId) =>
         Path.Combine(root, "campaigns", campaignId, "dungeons", $"{dungeonId}.json");
 
-    /// <summary>
-    /// The A.5 state-file path under <paramref name="root"/> for
-    /// <paramref name="dungeonId"/> of <paramref name="campaignId"/> (the D1
-    /// runtime file, stored alongside — never inside — the map file).
-    /// </summary>
+    /// <summary>The D1 runtime state file, stored alongside — never inside — the map file.</summary>
     private static string StateFilePath(string root, string campaignId, string dungeonId) =>
         Path.Combine(root, "campaigns", campaignId, "dungeons", $"{dungeonId}.state.json");
 
-    /// <summary>
-    /// Parses floor <paramref name="floor"/>'s tile rows into a grid (the
-    /// suite's scan surface — the same parse the runner caches privately).
-    /// </summary>
     private static Grid ParseFloor(DungeonFile dungeon, int floor) =>
         Grid.FromRowStrings(dungeon.Floors[floor].Tiles.Split('\n'));
 
-    // ---- Scan helpers (the RunnerTests patterns, suite-local) ----
 
-    /// <summary>
-    /// Maps an orthogonal (dx, dy) delta to its <see cref="Direction"/> (the
-    /// D2 convention: N = y−1, E = x+1, S = y+1, W = x−1).
-    /// </summary>
+    /// <summary>Maps an orthogonal (dx, dy) delta to its <see cref="Direction"/>
+    /// (D2 convention: N = y−1, E = x+1, S = y+1, W = x−1).</summary>
     private static Direction DirectionFromDelta(int dx, int dy) => (dx, dy) switch
     {
         (0, -1) => Direction.North,
@@ -1675,11 +1357,6 @@ public sealed class Poc2WalkTests
         _ => throw new ArgumentException($"({dx}, {dy}) is not an orthogonal delta."),
     };
 
-    /// <summary>
-    /// Row-major scan (y outer, x inner — the <see cref="DungeonState.Spawn"/>
-    /// convention) for the FIRST cell whose tile is <paramref name="tile"/>;
-    /// null when the grid carries none.
-    /// </summary>
     private static (int x, int y)? FindFirstTile(Grid grid, TileCode tile)
     {
         for (int y = 0; y < grid.Height; y++)
@@ -1696,12 +1373,8 @@ public sealed class Poc2WalkTests
         return null;
     }
 
-    /// <summary>
-    /// The first walkable, non-locked-door 4-neighbor of (tx, ty) — the
-    /// scenario's approach cell; returns the cell plus the direction from it
-    /// toward (tx, ty). The non-locked-door guard keeps the step-off moves of
-    /// the re-cross / re-step scenarios from blocking on another door.
-    /// </summary>
+    /// <summary>First walkable non-locked-door 4-neighbor of (tx, ty) plus the
+    /// direction toward it; the door guard keeps re-cross step-offs unblocked.</summary>
     private static (int fromX, int fromY, Direction dir)? FindSafeApproach(Grid grid, int tx, int ty)
     {
         foreach ((int nx, int ny) in grid.Neighbors4(tx, ty))
@@ -1715,10 +1388,6 @@ public sealed class Poc2WalkTests
         return null;
     }
 
-    /// <summary>
-    /// Row-major scan for the first walkable cell with a Wall 4-neighbor;
-    /// returns the cell plus the direction toward that wall.
-    /// </summary>
     private static (int x, int y, Direction dir)? FindWalkableCellWithWallNeighbor(Grid grid)
     {
         for (int y = 0; y < grid.Height; y++)
@@ -1743,11 +1412,6 @@ public sealed class Poc2WalkTests
         return null;
     }
 
-    /// <summary>
-    /// Row-major scan for the first walkable cell on the floor border
-    /// (x == 0 || y == 0 || x == Width-1 || y == Height-1); returns the cell
-    /// plus the direction leading OUT of the grid from it.
-    /// </summary>
     private static (int x, int y, Direction dir)? FindBorderWalkableCell(Grid grid)
     {
         for (int y = 0; y < grid.Height; y++)
@@ -1771,11 +1435,6 @@ public sealed class Poc2WalkTests
         return null;
     }
 
-    /// <summary>
-    /// Row-major scan for the first LockedDoor with a walkable 4-neighbor;
-    /// returns the approach cell, the door cell, and the direction from the
-    /// approach toward the door.
-    /// </summary>
     private static (int fromX, int fromY, int toX, int toY, Direction dir)? FindLockedDoorApproach(Grid grid)
     {
         for (int y = 0; y < grid.Height; y++)
@@ -1800,10 +1459,8 @@ public sealed class Poc2WalkTests
         return null;
     }
 
-    /// <summary>
-    /// Collects every 'T' cell across all floors in the D4 deterministic
-    /// order (floors 0..N-1, row-major within each floor — y outer, x inner).
-    /// </summary>
+    /// <summary>Every 'T' cell across all floors, in the D4 deterministic order
+    /// (floors 0..N-1, row-major within each).</summary>
     private static List<(int Floor, int X, int Y)> CollectTeleportCells(DungeonFile dungeon)
     {
         var cells = new List<(int Floor, int X, int Y)>();
@@ -1825,17 +1482,10 @@ public sealed class Poc2WalkTests
         return cells;
     }
 
-    /// <summary>
-    /// Mirrors the runner constructor's D4 pairing (spec D4): collects every
-    /// 'T' cell in the deterministic order (floors 0..N-1, row-major within
-    /// each floor — y outer, x inner), shuffles with <c>SeededRng(Mix(seed,
-    /// 31))</c>, pairs consecutive entries ((0,1), (2,3), …) — and an odd
-    /// leftover pairs with floor 0's FIRST 'E' cell (row-major scan — the
-    /// <see cref="DungeonState.Spawn"/> convention; no 'E' → unpaired).
-    /// Direction note: the runner's lookup holds T↔T pairs MUTUAL (both
-    /// cells are Teleport tiles); the leftover → 'E' pairing is
-    /// DESTINATION-ONLY — the entrance never warps.
-    /// </summary>
+    /// <summary>Mirrors the runner's D4 pairing: 'T' cells in deterministic
+    /// order, shuffled with <c>SeededRng(Mix(seed, 31))</c>, paired
+    /// consecutively; an odd leftover pairs with floor 0's first 'E'
+    /// DESTINATION-ONLY (the entrance never warps).</summary>
     private static List<((int Floor, int X, int Y) A, (int Floor, int X, int Y) B)> ReproduceD4Pairs(DungeonFile dungeon)
     {
         List<(int Floor, int X, int Y)> cells = CollectTeleportCells(dungeon);
@@ -1864,13 +1514,8 @@ public sealed class Poc2WalkTests
         return pairs;
     }
 
-    /// <summary>
-    /// Resolves the chest item's display name at (x, y) on
-    /// <paramref name="floor"/> — the suite's mirror of the runner's private
-    /// resolution (D6): the "chest" <see cref="FeatureEntry"/>'s ItemId
-    /// through <see cref="ItemCatalog"/> (an unknown id falls back to the raw
-    /// id — never throws; no entry or a null ItemId → "unknown item").
-    /// </summary>
+    /// <summary>Mirror of the runner's D6 chest-name resolution: an unknown
+    /// id falls back to the raw id; no entry or null ItemId → "unknown item".</summary>
     private static string ResolveChestItemName(DungeonFile dungeon, int floor, int x, int y)
     {
         FeatureEntry? entry = null;
@@ -1891,24 +1536,14 @@ public sealed class Poc2WalkTests
         return ItemCatalog.All.FirstOrDefault(item => item.Id == itemId)?.Name ?? itemId;
     }
 
-    /// <summary>
-    /// Counts the transcript lines carrying a <paramref name="kind"/>'s
-    /// event — the line format is
-    /// <c>floor {F} ({x},{y}) dir {D}: {Kind} — {Detail}</c>, so the count
-    /// keys on the <c>": {Kind} — "</c> segment.
-    /// </summary>
+    /// <summary>Counts transcript lines carrying <paramref name="kind"/>'s
+    /// event, keying on the <c>": {Kind} — "</c> segment.</summary>
     private static int CountEventLines(List<string> transcript, TileEventKind kind) =>
         transcript.Count(line => line.Contains($": {kind} — ", StringComparison.Ordinal));
 
-    /// <summary>
-    /// The D8 travelable rule — the SHIPPED rule (WalkCommand.SelectTravelableDungeon
-    /// ported; M4 T2.1 refined it per D2, M9 re-pinned it per D-M9-1): the
-    /// FIRST world.json dungeon index entry (index order) that
-    /// <see cref="QuestOps.IsTravelable"/> admits — status "accessible", no
-    /// referencing quest <c>!Visible</c> (the story gate) and no POSTED
-    /// (visible+hidden) referencing quest unless another reference is already
-    /// unlocked (the story-gate escape) — or null when none qualifies.
-    /// </summary>
+    /// <summary>The SHIPPED D8 travelable rule (WalkCommand.SelectTravelableDungeon
+    /// ported; re-pinned per M9 — D-M9-1): the first index-order entry
+    /// <see cref="QuestOps.IsTravelable"/> admits, or null.</summary>
     private static string? SelectTravelableDungeon(WorldState world)
     {
         foreach (DungeonIndexEntry entry in world.Dungeons)
@@ -1922,17 +1557,10 @@ public sealed class Poc2WalkTests
         return null;
     }
 
-    /// <summary>
-    /// The LEGACY two-field D8 rule (the pre-T2.1 shipped check: index
-    /// "accessible" AND no referencing quest <c>!Visible</c> OR status
-    /// "hidden") — kept in-suite ONLY to pin the refined-vs-legacy
-    /// divergence the T2.2 side-quest seeding introduced (scenario 9's
-    /// recorded deviation, still true under M9): once posted side quests
-    /// exist, the legacy rule finds NO travelable dungeon (its "hidden"
-    /// conjunct locks every side dungeon + quest 1's shared file via the
-    /// barkeep — no escape), while the M9 rule picks quest 1's dungeon via
-    /// the story-gate escape.
-    /// </summary>
+    /// <summary>The LEGACY two-field D8 rule (pre-T2.1: index "accessible"
+    /// AND no referencing quest <c>!Visible</c> OR status "hidden") — kept
+    /// only to pin the refined-vs-legacy divergence (scenario 9): once side
+    /// quests are posted, the legacy rule finds NO travelable dungeon.</summary>
     private static string? SelectTravelableDungeonLegacyTwoField(WorldState world)
     {
         foreach (DungeonIndexEntry entry in world.Dungeons)
@@ -1962,26 +1590,17 @@ public sealed class Poc2WalkTests
         return null;
     }
 
-    // ---- The greedy-walk driver (a faithful headless port of WalkCommand's tour loop) ----
 
-    /// <summary>
-    /// The per-target alignment budget (WalkCommand pin 5b): at most 16
-    /// completed stairs hops per target before the target is skipped.
-    /// </summary>
+    /// <summary>Per-target alignment budget (WalkCommand pin 5b): stairs hops
+    /// before the target is skipped.</summary>
     private const int MaxAlignmentHops = 16;
 
-    /// <summary>
-    /// The per-target re-path budget (WalkCommand pin 5f): a teleport that
-    /// warps away from an unrelated cell forces a re-path; after more than 8
-    /// re-paths the target is skipped.
-    /// </summary>
+    /// <summary>Per-target re-path budget (WalkCommand pin 5f): warps away
+    /// from an unrelated cell force re-paths; past 8 the target is skipped.</summary>
     private const int MaxRepans = 8;
 
-    /// <summary>
-    /// The outcome of one alignment operation or path step: completed, the
-    /// target reached via a warp, a warp re-path, or a skip (the skip line
-    /// is already recorded into the transcript).
-    /// </summary>
+    /// <summary>Outcome of one alignment operation or path step (a skip's
+    /// line is already recorded into the transcript).</summary>
     private enum OpPhase
     {
         /// <summary>The operation finished normally (no warp interrupted it).</summary>
@@ -1997,13 +1616,9 @@ public sealed class Poc2WalkTests
         Skipped,
     }
 
-    /// <summary>
-    /// Walks the whole target tour (WalkCommand's tour loop, pin 5) over
-    /// <paramref name="runner"/>, recording every drained event into
-    /// <paramref name="transcript"/>; returns the skip count. A done target
-    /// (pin 5a + refinement 1 — the flag-bearing teleport rule) is silently
-    /// skipped (not counted).
-    /// </summary>
+    /// <summary>Walks the whole tour (WalkCommand's loop, pin 5), recording
+    /// drained events; returns the skip count (done targets are silently
+    /// skipped, not counted).</summary>
     private static int WalkAllTargets(DungeonRunner runner, List<string> transcript)
     {
         IReadOnlyList<(int Floor, int X, int Y)> targets = WalkTour.CollectTargets(runner.Dungeon);
@@ -2024,15 +1639,10 @@ public sealed class Poc2WalkTests
         return skips;
     }
 
-    /// <summary>
-    /// Walks ONE tour target (WalkCommand's WalkTarget, pin 5): floor
-    /// alignment, the direct path (strict BFS first, locked-allow second)
-    /// and the step executor, with the warp re-path loop (refinement 2 —
-    /// the position-based warp rule, budget <see cref="MaxRepans"/>) and the
-    /// alignment-hop budget (<see cref="MaxAlignmentHops"/>). Returns true
-    /// when the target is done (reached, visited or warped onto), false when
-    /// it was skipped (the skip line is already recorded).
-    /// </summary>
+    /// <summary>Walks ONE tour target (WalkCommand's WalkTarget, pin 5):
+    /// floor alignment, the direct path (strict BFS first, locked-allow
+    /// second) and the step executor, with the re-path and alignment-hop
+    /// budgets. Returns true when done, false when skipped.</summary>
     private static bool WalkTarget(DungeonRunner runner, (int Floor, int X, int Y) target, List<string> transcript)
     {
         string cellKey = DungeonCells.CellKey(target.Floor, target.X, target.Y);
@@ -2046,8 +1656,8 @@ public sealed class Poc2WalkTests
                 return true;
             }
 
-            // FLOOR ALIGNMENT — cross-floor teleports and stair arrivals can
-            // strand the runner on the wrong floor.
+            // Cross-floor teleports and stair arrivals can strand the runner
+            // on the wrong floor.
             bool alignInterrupted = false;
             while (runner.FloorIndex != target.Floor)
             {
@@ -2089,7 +1699,6 @@ public sealed class Poc2WalkTests
                 continue; // restart from the top with the new position
             }
 
-            // DIRECT PATH — strict BFS first, locked-allow second.
             IReadOnlyList<Direction>? path =
                 WalkTour.FindPath(runner.CurrentGrid, runner.Position, (target.X, target.Y), allowLocked: false)
                 ?? WalkTour.FindPath(runner.CurrentGrid, runner.Position, (target.X, target.Y), allowLocked: true);
@@ -2122,22 +1731,15 @@ public sealed class Poc2WalkTests
                 continue;
             }
 
-            // The path was exhausted without a warp — the last cell IS the
-            // target (its events already recorded).
+            // The path was exhausted without a warp — the last cell IS the target.
             return true;
         }
     }
 
-    /// <summary>
-    /// One floor-alignment hop (WalkCommand's AlignOneHop, pins 5b/5h):
-    /// walks the runner to the stairs cell of the current floor that leads
-    /// toward the target floor (the first row-major cell with the needed
-    /// tile that is NOT the runner's current position), or — when the runner
-    /// stands on the ONLY such cell — applies the leave-and-reenter rule.
-    /// Under refinement 2 the warp rule inside the step executor reports the
-    /// hop's intended warp (and any mid-route N/U crossing or unrelated pad
-    /// warp) as <see cref="OpPhase.RePath"/>.
-    /// </summary>
+    /// <summary>One floor-alignment hop (WalkCommand's AlignOneHop, pins
+    /// 5b/5h): walk to a stairs cell of the current floor leading toward the
+    /// target floor, or apply the leave-and-reenter rule when standing on
+    /// the only one.</summary>
     private static OpPhase AlignOneHop(DungeonRunner runner, (int Floor, int X, int Y) target, List<string> transcript)
     {
         // Toward the target floor: down-stairs when below it, up-stairs when
@@ -2153,7 +1755,6 @@ public sealed class Poc2WalkTests
             return OpPhase.Skipped;
         }
 
-        // Prefer the first cell that is NOT the runner's current position.
         (int X, int Y)? stairsCell = stairsCells.FirstOrDefault(cell => cell != runner.Position);
         if (stairsCell is (int sx, int sy))
         {
@@ -2169,22 +1770,14 @@ public sealed class Poc2WalkTests
             return WalkPath(runner, path, target, transcript);
         }
 
-        // The runner stands on the only stairs cell of this floor —
-        // leave-and-reenter (pin 5h).
+        // Standing on the only stairs cell — leave-and-reenter (pin 5h).
         return LeaveAndReenter(runner, target, transcript);
     }
 
-    /// <summary>
-    /// The leave-and-reenter rule (WalkCommand's LeaveAndReenter, pin 5h +
-    /// refinement 2): the runner stands on the only stairs cell of the
-    /// current floor — try the four directions in N/E/S/W order:
-    /// <c>Move(d)</c> off the cell (the first non-blocked direction), then
-    /// <c>Move(Opposite(d))</c> steps back ONTO the stairs cell so the warp
-    /// fires. Both steps go through the same step-executor treatment (drain
-    /// + record + monster check + the refinement-2 warp rule); a warp
-    /// mid-cycle reports <see cref="OpPhase.RePath"/>. All four directions
-    /// blocked → alignment impossible → skip.
-    /// </summary>
+    /// <summary>The leave-and-reenter rule (WalkCommand's LeaveAndReenter,
+    /// pin 5h): standing on the only stairs cell, try the four directions in
+    /// N/E/S/W order — move off, then step back ONTO the cell so the warp
+    /// fires; all blocked → skip.</summary>
     private static OpPhase LeaveAndReenter(DungeonRunner runner, (int Floor, int X, int Y) target, List<string> transcript)
     {
         Direction[] directions = [Direction.North, Direction.East, Direction.South, Direction.West];
@@ -2196,9 +1789,8 @@ public sealed class Poc2WalkTests
             StepResult result = runner.Move(dir);
             if (result != StepResult.Moved)
             {
-                // Blocked (wall / locked door) — record any event the blocked
-                // move emitted (the D5 DoorLocked note), then try the next
-                // direction.
+                // Blocked — record any event it emitted (the D5 DoorLocked
+                // note), then try the next direction.
                 RecordEvents(runner, runner.DrainEvents(), DirLetter(dir), transcript);
                 continue;
             }
@@ -2233,16 +1825,10 @@ public sealed class Poc2WalkTests
         return OpPhase.Skipped;
     }
 
-    /// <summary>
-    /// The step executor's path walk (WalkCommand's WalkPath, pins 5d–5g +
-    /// refinement 2): for every direction of the path — capture the position
-    /// + floor BEFORE the move, <c>Move(dir)</c>, handle
-    /// <see cref="StepResult.BlockedLockedDoor"/> with the D5 simulated key
-    /// hand-off (<c>TryUnlockDoor</c> + re-issue) and
-    /// <see cref="StepResult.BlockedWall"/> as a defensive skip — then drain
-    /// + record the events, run the D7 monster check (the post-op standing
-    /// cell) after EVERY successful move, and apply the warp rule.
-    /// </summary>
+    /// <summary>The step executor's path walk (WalkCommand's WalkPath, pins
+    /// 5d–5g): move per direction (D5 key hand-off on BlockedLockedDoor,
+    /// defensive skip on BlockedWall), drain + record events, run the D7
+    /// monster check after every successful move, apply the warp rule.</summary>
     private static OpPhase WalkPath(
         DungeonRunner runner, IReadOnlyList<Direction> path, (int Floor, int X, int Y) target, List<string> transcript)
     {
@@ -2255,9 +1841,8 @@ public sealed class Poc2WalkTests
 
             if (result == StepResult.BlockedLockedDoor)
             {
-                // D5: the simulated key hand-off — unlock the adjacent door,
-                // then re-issue the move (the DoorLocked + DoorUnlocked +
-                // crossing events all drain together below).
+                // D5 key hand-off: unlock the adjacent door, then re-issue
+                // the move.
                 if (!runner.TryUnlockDoor(dir))
                 {
                     RecordEvents(runner, runner.DrainEvents(), DirLetter(dir), transcript);
@@ -2281,16 +1866,15 @@ public sealed class Poc2WalkTests
                 return OpPhase.Skipped;
             }
 
-            // Drain + record the move's events (the runner's position is the
-            // post-op one — a stairs/teleport warp already moved it).
+            // The runner's position is post-op — a stairs/teleport warp may
+            // have moved it already.
             RecordEvents(runner, runner.DrainEvents(), DirLetter(dir), transcript);
 
-            // The D7 monster check after EVERY successful move, wherever it
-            // happens (target walk, alignment transit or leave-and-reenter).
+            // D7: the monster check runs after EVERY successful move.
             SimulateVictoryIfNeeded(runner, transcript);
 
-            // The warp rule (refinement 2): a warped step ends the walk —
-            // the target reached (done) or re-path from the new position.
+            // Warp rule: a warped step ends the walk — done (target reached)
+            // or re-path from the new position.
             OpPhase? phase = WarpCheck(runner, target, floorBefore, posBefore, dir);
             if (phase.HasValue)
             {
@@ -2302,17 +1886,11 @@ public sealed class Poc2WalkTests
         return OpPhase.Completed;
     }
 
-    /// <summary>
-    /// The warp rule (WalkCommand's WarpCheck, refinement 2 — position-based):
-    /// <c>expected = posBefore + Delta(dir)</c> on <paramref
-    /// name="floorBefore"/> (both captured BEFORE the step). When the
-    /// runner's floor/position differ from expected, the step warped
-    /// somewhere (a stairs transition, a teleport warp): the stepped cell
-    /// (<paramref name="floorBefore"/>, expected) equal to the current tour
-    /// target → <see cref="OpPhase.TargetDone"/>, else →
-    /// <see cref="OpPhase.RePath"/>. A step that did not warp — including a
-    /// "no pair — stay" teleport — returns null: the path continues.
-    /// </summary>
+    /// <summary>The warp rule (WalkCommand's WarpCheck — position-based):
+    /// compare the post-step floor/position against
+    /// <c>posBefore + Delta(dir)</c>; a warp onto the target cell →
+    /// <see cref="OpPhase.TargetDone"/>, elsewhere →
+    /// <see cref="OpPhase.RePath"/>, no warp → null (path continues).</summary>
     private static OpPhase? WarpCheck(
         DungeonRunner runner, (int Floor, int X, int Y) target, int floorBefore, (int X, int Y) posBefore, Direction dir)
     {
@@ -2327,14 +1905,9 @@ public sealed class Poc2WalkTests
         return stepped == target ? OpPhase.TargetDone : OpPhase.RePath;
     }
 
-    /// <summary>
-    /// The D7 monster check (WalkCommand's SimulateVictoryIfNeeded, pin 5d):
-    /// when the runner stands on an uncleared <see
-    /// cref="TileCode.MonsterSpawn"/> / <see cref="TileCode.QuestTrigger"/>
-    /// cell, <c>SimulateVictory()</c> fires (it guards the tile + cleared
-    /// checks itself) and its events drain + record with the Facing letter
-    /// (the op has no move direction).
-    /// </summary>
+    /// <summary>The D7 monster check (WalkCommand's SimulateVictoryIfNeeded,
+    /// pin 5d): fires <c>SimulateVictory()</c> on an uncleared MonsterSpawn /
+    /// QuestTrigger cell and records its events with the Facing letter.</summary>
     private static void SimulateVictoryIfNeeded(DungeonRunner runner, List<string> transcript)
     {
         TileCode tile = runner.CurrentGrid.Get(runner.Position.X, runner.Position.Y);
@@ -2344,16 +1917,11 @@ public sealed class Poc2WalkTests
         }
     }
 
-    /// <summary>
-    /// The target-DONE rule (WalkCommand's IsTargetDone, pin 5a + refinement
-    /// 1): a teleport target that carries ≥1 <see cref="FlagPlacement"/> is
-    /// done ONLY when EVERY flag placed there has fired
-    /// (<see cref="DungeonState.Flags"/>) — a warp arrival VISITS the cell
-    /// but fires nothing (D4), so a visited-but-unfired flag-bearing "T"
-    /// target is NOT done: the caller re-approaches it. Every other target —
-    /// including "T" targets WITHOUT flag placements — is done when its cell
-    /// key is in <see cref="DungeonState.Visited"/>.
-    /// </summary>
+    /// <summary>The target-DONE rule (WalkCommand's IsTargetDone, pin 5a +
+    /// refinement 1): a flag-bearing teleport target is done only when EVERY
+    /// placed flag fired (a warp arrival visits but fires nothing — D4, so
+    /// the caller re-approaches); every other target is done when its cell
+    /// key is visited.</summary>
     private static bool IsTargetDone(DungeonRunner runner, (int Floor, int X, int Y) target, string cellKey)
     {
         if (IsFlagBearingTeleportTarget(runner.Dungeon, target))
@@ -2373,13 +1941,9 @@ public sealed class Poc2WalkTests
         return runner.State.Visited.Contains(cellKey);
     }
 
-    /// <summary>
-    /// True when <paramref name="target"/>'s tile is <see
-    /// cref="TileCode.Teleport"/> AND at least one <see
-    /// cref="FlagPlacement"/> sits on the cell — the refinement-1 trigger
-    /// (the cheap flag-scan runs first; the tile check parses the target
-    /// floor's grid only for flag-bearing cells).
-    /// </summary>
+    /// <summary>True when <paramref name="target"/>'s tile is Teleport AND
+    /// at least one flag sits on it (the cheap flag-scan runs first; the grid
+    /// parse only runs for flag-bearing cells).</summary>
     private static bool IsFlagBearingTeleportTarget(DungeonFile dungeon, (int Floor, int X, int Y) target)
     {
         bool hasFlag = false;
@@ -2400,12 +1964,6 @@ public sealed class Poc2WalkTests
         return ParseFloor(dungeon, target.Floor).Get(target.X, target.Y) == TileCode.Teleport;
     }
 
-    /// <summary>
-    /// The stairs-cell scan for one alignment hop (WalkCommand's
-    /// FindStairsCells): every cell of <paramref name="tile"/> on the
-    /// runner's current floor in row-major order (y outer, x inner — the
-    /// <see cref="DungeonState.Spawn"/> convention).
-    /// </summary>
     private static IReadOnlyList<(int X, int Y)> FindStairsCells(DungeonRunner runner, TileCode tile)
     {
         Grid grid = runner.CurrentGrid;
@@ -2424,15 +1982,9 @@ public sealed class Poc2WalkTests
         return cells;
     }
 
-    /// <summary>
-    /// Records one drained event per transcript line (WalkCommand's
-    /// PrintEvents, pin 5e — minus the console prefix):
-    /// <c>floor {F} ({x},{y}) dir {D}: {Kind} — {Detail}</c> — the runner's
-    /// post-op floor/position, the move's direction letter (or the Facing
-    /// letter for the SimulateVictory ops) and the pinned Detail string
-    /// verbatim. No paths, no timestamps — the lines are byte-stable across
-    /// roots (the determinism scenario diffs two runs' transcripts).
-    /// </summary>
+    /// <summary>Records one drained event per transcript line (WalkCommand's
+    /// PrintEvents, pin 5e): <c>floor {F} ({x},{y}) dir {D}: {Kind} — {Detail}</c>.
+    /// No paths/timestamps — the lines are byte-stable across roots.</summary>
     private static void RecordEvents(
         DungeonRunner runner, IReadOnlyList<TileEvent> events, char dirLetter, List<string> transcript)
     {
@@ -2454,11 +2006,8 @@ public sealed class Poc2WalkTests
         _ => '?',
     };
 
-    /// <summary>
-    /// Records the skip line for an unreachable / capped / blocked target
-    /// (WalkCommand's PrintSkip, pin 5 — minus the console prefix):
-    /// <c>skip: floor {F} ({x},{y}) {reason}</c>. The caller counts the skip.
-    /// </summary>
+    /// <summary>Records the skip line <c>skip: floor {F} ({x},{y}) {reason}</c>
+    /// (WalkCommand's PrintSkip, pin 5); the caller counts the skip.</summary>
     private static void RecordSkip((int Floor, int X, int Y) target, string reason, List<string> transcript) =>
         transcript.Add($"skip: floor {target.Floor} ({target.X},{target.Y}) {reason}");
 }

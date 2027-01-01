@@ -4,10 +4,7 @@ using LlmRpg.Core.Themes;
 namespace LlmRpg.Core.Story;
 
 /// <summary>
-/// Deterministic script builder used by unit tests and legacy stub campaigns:
-/// one main state per story quest plus an ending state, every NPC speaks the
-/// pack's canned line, and each pack side quest becomes a three-state side
-/// quest (offer → active dungeon objective → completion dialogue).
+/// Deterministic script builder for unit tests and stub campaigns: one state per story quest plus an ending, every NPC speaks the pack's canned line, and each side quest becomes a three-state offer → active → done script.
 /// </summary>
 public static class StubScriptGenerator
 {

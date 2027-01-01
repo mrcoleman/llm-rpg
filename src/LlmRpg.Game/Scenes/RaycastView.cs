@@ -5,55 +5,15 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace LlmRpg.Game.Scenes;
 
-// M13 T13.1 — the smooth first-person raycast renderer for DiveScene
-// (replacing the M5/T4.2 three-quad first-person view). Owner feedback
-// (post-M14): BattleScene borrows the DiveScene instance as its full-bleed
-// combat backdrop — combat happens INSIDE the dungeon, so the fight stands
-// in the corridor the encounter triggered in. Prototype reference:
-// `renderFrame` in docs/reference/crypts-of-valoria-prototype.html — a DDA
-// wall raycast with distance fog + side shading, textured floor/ceiling,
-// z-buffered billboard sprites, floating dust motes, and a smoothly
-// interpolated camera with a step head-bob.
-//
-// MONOGAME DESIGN (R13.1):
-//  * Walls: one DDA ray per 2-px screen column; the wall layer is
-//    TileRules.IsWallLayer (walls, doors, locked doors and entrances). Each hit
-//    draws one textured column quad from the theme tileset's individual
-//    wall/door textures. Multiple variants per surface role are picked
-//    deterministically per world cell. Locked doors use the door texture with
-//    the palette's goldenrod tint; side walls are shaded (0.78×) and every
-//    column is fogged toward the prototype's dark teal (12,22,26).
-//  * Floor/ceiling: exact per-pixel floor-casting is CPU-rendered into a
-//    reusable 384×240 texture (one SetData per frame in PrepareFrame, BEFORE
-//    the scene's single SpriteBatch.Begin) and stretched over the viewport.
-//    The individual floor/ceiling textures tile in true world space,
-//    including during smooth rotation, and blend toward the fog colour.
-//    Floor-layer tiles get their own floor-cast look: stairs are step-pattern
-//    floors (never billboards), and impassable floors — water (~), sewage (%),
-//    pits (^), lava (=), mire (:) and void (_) — use the theme's generated
-//    hazard floor textures when present, with animated procedural fallbacks
-//    otherwise (never walls).
-//  * Entities/billboards: room entities only — chests, monsters/bosses,
-//    quest triggers, POIs, teleports, exits and decor — using theme monster
-//    art, decor sprites and generated pixel-art fallbacks. Doors/entrances are
-//    wall geometry, stairs are floor tiles and hazards are floor surfaces, so
-//    none of them become billboards. Sprites are sorted far→near and split
-//    into screen runs that pass the per-column z-buffer, so walls occlude
-//    them correctly.
-//  * Camera: logical `DungeonRunner` position/facing stay the ONLY source of
-//    truth; the renderer eases camera x/y/angle toward them (0.20/frame,
-//    prototype 0.18) with a decaying step head-bob and blocked-move shake.
-//    Floor/teleport jumps snap (floor change or >2.5-tile jump).
-//  * Placeholder tier (rule 9): no tileset → flat-colour wall columns +
-//    flat-colour floor/ceiling (still raycast, fogged and smooth); generated
-//    billboards still draw. No file IO in Update/Draw; no per-frame texture
-//    creation; all textures load once in LoadContent.
+// First-person raycast renderer for DiveScene (BattleScene borrows the
+// same instance as its combat backdrop). DDA wall columns, CPU-rendered
+// floor/ceiling into a reusable texture (before SpriteBatch.Begin),
+// z-buffered billboards, dust motes, and a camera that eases toward the
+// DungeonRunner's logical pose — snapping on floor change or a >2.5-tile
+// jump. No tileset degrades to flat-colour placeholder tiers. No file IO
+// or per-frame texture creation in Update/Draw.
 
-/// <summary>
-/// One tileset's loaded individual surface textures (each list may hold
-/// multiple variants). Missing files are null entries and degrade to the
-/// renderer's placeholder tier.
-/// </summary>
+/// <summary>One tileset's loaded surface textures; missing files are null.</summary>
 public sealed record TilesetTextureSet(
     IReadOnlyList<Texture2D?> Walls,
     IReadOnlyList<Texture2D?> Floors,
@@ -62,18 +22,11 @@ public sealed record TilesetTextureSet(
     IReadOnlyDictionary<TileCode, Texture2D?>? HazardFloors = null);
 
 /// <summary>
-/// M13 T13.1 — the smooth raycast 3D dungeon view (walls, floor/ceiling,
-/// billboards, motes, camera interpolation + step bob). A shared scene
-/// component: DiveScene owns the instance (the navigation view); BattleScene
-/// borrows the same instance as its full-bleed combat backdrop (owner
-/// feedback — combat happens INSIDE the dungeon, so the fight stands in the
-/// corridor the encounter triggered in; the paused DiveScene underneath the
-/// stack top never touches the view while the battle owns the frame).
+/// Raycast 3D dungeon view. DiveScene owns the instance; BattleScene
+/// borrows it as its full-bleed combat backdrop.
 /// </summary>
 public sealed class RaycastView
 {
-    // ═══ Tunable constants (ONE block) ═════════════════════════════════
-
     // Camera / projection (prototype fov = π / 2.6).
     private static readonly float TanHalfFov = MathF.Tan(MathF.PI / 2.6f / 2f);
     private const float CameraLerp = 0.20f;
@@ -90,7 +43,6 @@ public sealed class RaycastView
     // Pointer-sized buffer guard — 1024-px window viewport is the ceiling.
     private const int MaxZBufferWidth = 1024;
 
-    // Atmosphere.
     private const float MaxFog = 0.84f;
     private const float FogPerTile = 0.12f;
     private const float SideShade = 0.78f;
@@ -108,8 +60,7 @@ public sealed class RaycastView
     private static readonly Color DoorFallbackColor = new(197, 155, 79);
     private static readonly Color LockedFallbackColor = new(184, 134, 11);
 
-    // Floor-layer hazard and stair palette (procedural floor-cast detail —
-    // works with or without theme floor textures).
+    // Floor-layer hazard and stair palette (procedural floor-cast detail).
     private static readonly Color WaterDeepColor = new(14, 55, 86);
     private static readonly Color WaterShallowColor = new(47, 122, 158);
     private static readonly Color SewageDeepColor = new(38, 46, 22);
@@ -166,8 +117,7 @@ public sealed class RaycastView
     private Texture2D? _poiMarkerTexture;
     private Texture2D _decorFallbackTexture = null!;
 
-    // Camera pose (tile coordinates with the y axis growing south, angle in
-    // radians: North = −π/2, East = 0, South = π/2, West = π).
+    // Camera pose: tile coordinates, y growing south; North = −π/2, East = 0, South = π/2, West = π.
     private float _camX;
     private float _camY;
     private float _camAngle;
@@ -204,16 +154,9 @@ public sealed class RaycastView
     /// <summary>The current interpolated camera angle (used by the chart arrow + compass).</summary>
     public float CameraAngle => _camAngle;
 
-    // ---- Load / camera lifecycle ----
-
     /// <summary>
-    /// Loads the renderer's assets once, in the scene's LoadContent: each
-    /// tileset's individual wall/floor/ceiling/door textures (empty/null for
-    /// the flat-colour placeholder tier), decor sprites, monster art
-    /// dictionary, plus the dynamic floor/ceiling texture, generated entity
-    /// billboard fallbacks and deterministic mote field. No file IO happens here
-    /// directly (the scene's AssetLoader already did the reads) and nothing is
-    /// allocated per frame.
+    /// Loads assets once: tileset surfaces, decor, monster art, the dynamic
+    /// floor/ceiling texture, generated billboard fallbacks and motes.
     /// </summary>
     public void LoadContent(
         GraphicsDevice graphicsDevice,
@@ -274,11 +217,8 @@ public sealed class RaycastView
     public void OnBlocked() => _bump = 1f;
 
     /// <summary>
-    /// One frame of camera smoothing (called every Update, independent of
-    /// input): ease x/y/angle toward the runner's logical pose, snap on a
-    /// floor change or a jump larger than <see cref="CameraSnapDistance"/>
-    /// (stairs/teleport), decay the step bob + bump, advance the mote field
-    /// and breathing phase. Deterministic per call sequence — no wall clock.
+    /// Camera smoothing: ease toward the runner's pose, snap on floor change
+    /// or a jump over <see cref="CameraSnapDistance"/>; decay bob/bump.
     /// </summary>
     public void UpdateCamera(DungeonRunner runner)
     {
@@ -343,10 +283,8 @@ public sealed class RaycastView
     }
 
     /// <summary>
-    /// Pre-batch per-frame preparation: renders the textured floor/ceiling
-    /// (or flat-colour placeholder gradient with fog) into the reusable
-    /// dynamic texture. MUST be called before the scene's single
-    /// <c>SpriteBatch.Begin</c>. No allocations, no file IO.
+    /// Renders floor/ceiling into the reusable dynamic texture. MUST be
+    /// called before the scene's single <c>SpriteBatch.Begin</c>.
     /// </summary>
     public void PrepareFrame(DungeonRunner runner, Rectangle view)
     {
@@ -462,13 +400,7 @@ public sealed class RaycastView
         _floorTexture.SetData(_floorPixels);
     }
 
-    /// <summary>
-    /// Procedural floor-cast appearance for floor-layer features: impassable
-    /// floors (water, sewage, pits, lava, mire, void — used when the theme's
-    /// hazard floor texture is absent) plus up/down stairs. Blends with the
-    /// theme's floor texture when present so both the textured tier and the
-    /// flat-colour placeholder tier stay readable.
-    /// </summary>
+    /// <summary>Procedural floor-cast appearance for stairs and impassable-floor hazards without theme textures.</summary>
     private static Color FloorFeatureColor(
         TileCode tile, Color baseFloor, float localX, float localY, float wx, float wy, float phase)
     {
@@ -614,9 +546,8 @@ public sealed class RaycastView
     }
 
     /// <summary>
-    /// Deterministic variant choice for a world cell: the same cell always
-    /// picks the same texture within a surface role, while neighbouring cells
-    /// mix all available variants.
+    /// Deterministic variant choice: the same cell always picks the same
+    /// texture, neighbouring cells mix variants.
     /// </summary>
     private static SurfaceArt? PickSurface(SurfaceArt[] surfaces, int cellX, int cellY)
     {
@@ -635,13 +566,7 @@ public sealed class RaycastView
     private TilesetArt TilesetAt(int index) =>
         _tilesets.Length == 0 ? EmptyTileset : _tilesets[Math.Clamp(index, 0, _tilesets.Length - 1)];
 
-    // ---- 3D view rendering ----
-
-    /// <summary>
-    /// Draws the full 3D view inside <paramref name="view"/> using the
-    /// scene's already-Begun SpriteBatch: floor/ceiling texture, raycast
-    /// wall columns, z-buffered billboards, dust motes and a soft vignette.
-    /// </summary>
+    /// <summary>Draws the full 3D view in <paramref name="view"/> on the already-Begun batch.</summary>
     public void DrawView(SpriteBatch batch, DungeonRunner runner, Rectangle view)
     {
         if (view.Width <= 0 || view.Height <= 0)
@@ -651,7 +576,6 @@ public sealed class RaycastView
 
         int zbufWidth = Math.Min(view.Width, MaxZBufferWidth);
 
-        // 1 — floor + ceiling (the dynamic texture already covers both).
         batch.Draw(_floorTexture, view, Color.White);
 
         float dirX = MathF.Cos(_camAngle);
@@ -659,13 +583,10 @@ public sealed class RaycastView
         float planeX = -dirY * TanHalfFov;
         float planeY = dirX * TanHalfFov;
 
-        // 2 — raycast wall columns.
         DrawWalls(batch, runner, view, zbufWidth, dirX, dirY, planeX, planeY);
 
-        // 3 — billboards (far → near, clipped by walls + the z-buffer).
         DrawBillboards(batch, runner, view, zbufWidth, dirX, dirY, planeX, planeY);
 
-        // 4 — floating dust motes + subtle vignette.
         DrawMotes(batch, view);
         DrawVignette(batch, view);
     }
@@ -854,9 +775,7 @@ public sealed class RaycastView
                 Color tint = Color.White;
                 bool breathing = false;
 
-                // Only room entities become billboards here. Stairs are floor
-                // tiles (drawn by the floor cast) and impassable floor hazards
-                // are floor surfaces — neither is an entity.
+                // Only room entities become billboards; stairs and hazards are floor surfaces.
                 switch (tile)
                 {
                     case TileCode.Chest:
@@ -1088,8 +1007,6 @@ public sealed class RaycastView
         }
     }
 
-    // ---- State-aware helpers (shared with the old view contract) ----
-
     private static TileCode RenderedTile(TileCode tile, string cellKey, DungeonState state) => tile switch
     {
         TileCode.LockedDoor when state.UnlockedDoors.Contains(cellKey) => TileCode.Door,
@@ -1124,7 +1041,7 @@ public sealed class RaycastView
         }
         catch (Exception)
         {
-            // Fall through to the theme's first art key / generated fallback.
+        // Fall through to the theme's first art key / generated fallback.
         }
 
         return _fallbackMonsterArt;
@@ -1180,10 +1097,8 @@ public sealed class RaycastView
         float fr = FogColor.R / 255f;
         float fg = FogColor.G / 255f;
         float fb = FogColor.B / 255f;
-        // Multiplicative tint approximation of the prototype's fog overlay:
-        // distant textured columns fade toward the dark teal (the texture
-        // detail darkens with them rather than receiving a per-column overlay
-        // draw, keeping wall cost to ONE draw per column).
+        // Multiplicative fog approximation: distant columns fade toward the
+        // dark teal in one draw per column, with no per-column overlay draw.
         r = r * inv + fr * fog;
         g = g * inv + fg * fog;
         b = b * inv + fb * fog;
@@ -1209,7 +1124,6 @@ public sealed class RaycastView
     private static Color BillboardFogTint(float dist)
     {
         float fog = MathF.Min(0.78f, dist * FogPerTile);
-        // Gently darken/cool the sprite with distance while keeping detail.
         float r = 1f * (1f - fog) + 0.28f * fog;
         float g = 1f * (1f - fog) + 0.40f * fog;
         float b = 1f * (1f - fog) + 0.46f * fog;
@@ -1225,8 +1139,6 @@ public sealed class RaycastView
             (byte)(a.G * b.G / 255),
             (byte)(a.B * b.B / 255),
             (byte)(a.A * b.A / 255));
-
-    // ---- Deterministic motes ----
 
     private void InitMotes()
     {
@@ -1254,8 +1166,6 @@ public sealed class RaycastView
             };
         }
     }
-
-    // ---- Generated billboard fallback textures (LoadContent only) ----
 
     private void CreateBillboardFallbacks(GraphicsDevice graphicsDevice)
     {
@@ -1336,7 +1246,7 @@ public sealed class RaycastView
         FillRect(px, size, 7, 8, 18, 20, inner);
         FillRect(px, size, 15, 10, 2, 18, beam);
         FillRect(px, size, 12, 8, 8, 2, beam);
-        // Cut the top corners to give the doorway an arch silhouette.
+        // Cut the top corners for an arch silhouette.
         for (int i = 0; i < 4; i++)
         {
             for (int j = 0; j < 4 - i; j++)

@@ -3,37 +3,12 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace LlmRpg.Game.Ui;
 
-// M11 T11.1 — the shared gothic UI kit (prototype reference:
-// docs/reference/crypts-of-valoria-prototype.html :root palette + .gothic-panel
-// / .meter-track / .meter-trail / .meter-fill / .portrait-frame / .btn /
-// .status-badge). M13 first shipped three chrome helpers inside DiveChart
-// (DrawPanelChrome / DrawBorder / DrawChip); M11 moves those primitives here so
-// every screen (M11 combat now, M13 chart via delegation, future screens) uses
-// ONE gothic kit.
-//
-// RENDER CONTRACT: pure SpriteBatch primitives. The scene owns the batch/font
-// and ONE 1×1 white pixel texture; the batch is already Begun (one Begin/End
-// per frame — the scene contract). No file IO, no per-frame texture creation
-// (the optional radial glow texture is created once in the scene's
-// LoadContent via CreateRadialGlowTexture). Every op is deterministic.
-//
-// PLACEHOLDER TIER (rule 9): the kit draws geometry/text/gradients only. Art
-// is optional input (DrawPortraitFrame falls back to a tinted frame + initial);
-// absence of PNG binaries never breaks a primitive.
-//
-// PALETTE (prototype :root CSS):
-//   --obsidian #0a0c10, --slate-deep #11151d, --gold-bright #ecd29a,
-//   --gold-mid #c59b4f, --gold-dim #73592a, --ivory #f1ece1, --muted #98a2b3,
-//   --emerald-fog #122126, --hp-start #9e2a2b → --hp-end #e75a5a,
-//   --tp-start #1d5b8c → --tp-end #4bb0e8, --active-glow #e8c77b;
-//   log classes: normal #dce1ea, damage #ff9c9e, heal #7ce6b3, spell #7fd1fa,
-//   loot #f6d57f, system #9ec5be.
-//
-// FONT LIMITS (recorded deviation): the Dialogue SpriteFont is DejaVu Sans
-// Mono 18 (Latin-1 + selected punctuation only) — there is no serif face / web
-// font / SVG / shader. Headings are uppercase + scaled + shadowed monospace;
-// button "glyphs" are the supported punctuation glyphs († ‡ * ¤ + «), not the
-// prototype's unsupported emoji/SVG icons.
+// Shared gothic UI kit (prototype: docs/reference/crypts-of-valoria-prototype.html).
+// Pure SpriteBatch primitives: the scene owns the batch/font and one 1×1 pixel
+// texture, already Begun; no file IO and no per-frame texture creation.
+// Art is optional — primitives fall back to tinted frames + initials.
+// Font is DejaVu Sans Mono 18 (Latin-1 only): headings are uppercase/scaled,
+// button glyphs use supported punctuation, not prototype emoji/SVG.
 
 /// <summary>The command-button colour families (.btn.danger/.arcane/.gold/neutral).</summary>
 internal enum GothicButtonStyle
@@ -44,15 +19,9 @@ internal enum GothicButtonStyle
     Arcane,
 }
 
-/// <summary>
-/// M11 T11.1 — the shared gothic primitives (prototype palette + panel chrome,
-/// gradients, meters with delayed-damage trail, portrait/sprite frames,
-/// status badges, command buttons, key hint line, generated radial glow).
-/// </summary>
+/// <summary>Shared gothic primitives: palette, panel chrome, gradients, meters, frames, badges, buttons, key hints, radial glow.</summary>
 internal static class GothicUi
 {
-    // ═══ Tunable palette (prototype :root — ONE block) ═══════════════════
-
     internal static readonly Color Obsidian = new(7, 9, 13);
     internal static readonly Color SlateDeep = new(13, 17, 24);
     internal static readonly Color SlateGlass = new(16, 20, 28);
@@ -65,8 +34,7 @@ internal static class GothicUi
     internal static readonly Color EmeraldFog = new(18, 33, 38);
     internal static readonly Color ActiveGlow = new(232, 199, 123);
 
-    // Panel chrome (identical constants to M13's DiveChart primitives — the
-    // delegation keeps the dive chrome byte-identical).
+    // Panel chrome: identical constants to DiveChart's, so delegation stays byte-identical.
     internal static readonly Color PanelFill = new(16, 18, 24);
     internal static readonly Color PanelHeaderRule = new(197, 155, 79);
     internal static readonly Color PanelOuterBorder = new(92, 72, 42);
@@ -74,7 +42,6 @@ internal static class GothicUi
     internal static readonly Color ChipFill = new(34, 27, 17);
     internal static readonly Color ChipBorder = new(197, 155, 79);
 
-    // Card / portrait / meter chrome.
     internal static readonly Color CardBorder = new(88, 74, 48);
     internal static readonly Color PortraitBorder = new(151, 122, 64);
     internal static readonly Color MeterLabelColor = new(203, 213, 225);
@@ -91,7 +58,6 @@ internal static class GothicUi
     internal static readonly Color EnemyHpEnd = new(231, 90, 90);
     internal static readonly Color HitRing = new(239, 68, 68);
 
-    // Log line classes (.log-line.*).
     internal static readonly Color LogNormal = new(220, 225, 234);
     internal static readonly Color LogDamage = new(255, 156, 158);
     internal static readonly Color LogHeal = new(124, 230, 179);
@@ -100,13 +66,7 @@ internal static class GothicUi
     internal static readonly Color LogSystem = new(158, 197, 190);
     internal static readonly Color StatusTickColor = new(245, 140, 60);
 
-    // ═══ Chrome primitives (M13 DiveChart delegates these) ═══════════════
-
-    /// <summary>
-    /// The gothic panel chrome (M13 prototype-faithful floating panel): soft
-    /// drop shadow + translucent dark fill, 2 px bronze outer border, inset
-    /// 1 px gold inner border, and four small gold corner ticks.
-    /// </summary>
+    /// <summary>Panel chrome: drop shadow + translucent fill, 2 px bronze outer border, inset 1 px gold inner border, four gold corner ticks.</summary>
     internal static void DrawPanelChrome(SpriteBatch batch, Texture2D pixel, Rectangle panel)
     {
         batch.Draw(pixel, new Rectangle(panel.X + 5, panel.Y + 5, panel.Width, panel.Height), Color.Black * 0.45f);
@@ -157,17 +117,10 @@ internal static class GothicUi
         return rect;
     }
 
-    // ═══ M11 combat primitives ═══════════════════════════════════════════
-
     /// <summary>
-    /// Vertical 2-stop gradient (smooth per-row interpolation; prototype
-    /// button/card linear-gradients). One 1 px slice per row — the step
-    /// count equals the rect height, so the ramp never shows flat color
-    /// bands — tiling rows exactly [Y+i, Y+i+1) with no overlap or gap
-    /// seams, on the same batch.Draw path (and blend state) as every other
-    /// UI primitive. Row 0 takes the exact top color, the last row the
-    /// exact bottom color; H == 1 collapses to the top color. The batch
-    /// auto-batches the slices, so even a full-window rect stays cheap.
+    /// Vertical 2-stop gradient, one 1 px slice per row so the ramp has no
+    /// flat bands. Row 0 takes the exact top color, the last row the exact
+    /// bottom color; height 1 collapses to the top color.
     /// </summary>
     internal static void DrawVerticalGradient(
         SpriteBatch batch, Texture2D pixel, Rectangle rect, Color top, Color bottom)
@@ -208,10 +161,9 @@ internal static class GothicUi
     }
 
     /// <summary>
-    /// One prototype meter: dark rounded-look track (#0a0d12 + 1 px subtle
-    /// border), an optional delayed-damage trail block (rgba(247,178,103,.65)),
-    /// then a horizontal gradient fill (HP red / TP blue / boss gold). Ratios
-    /// are clamped 0–1; a trail ≤ fill draws nothing.
+    /// One meter: dark track + 1 px border, optional delayed-damage trail
+    /// (drawn only when trail exceeds fill), then a horizontal gradient fill.
+    /// Ratios are clamped 0–1.
     /// </summary>
     internal static void DrawMeter(
         SpriteBatch batch,
@@ -255,12 +207,7 @@ internal static class GothicUi
         DrawBorder(batch, pixel, track, 1, TrackBorder);
     }
 
-    /// <summary>
-    /// The gothic panel chrome rendered with the sliced character-card border
-    /// system: same drop shadow + translucent dark fill as
-    /// <see cref="DrawPanelChrome"/>, with the reusable corner/edge/flourish
-    /// border over it (procedural chrome fallback when border art is absent).
-    /// </summary>
+    /// <summary>Panel chrome with the sliced card-border art; falls back to <see cref="DrawPanelChrome"/> when border art is absent.</summary>
     internal static void DrawCardPanelChrome(
         SpriteBatch batch,
         Texture2D pixel,
@@ -281,11 +228,9 @@ internal static class GothicUi
     }
 
     /// <summary>
-    /// Draws the reusable card-border frame for a destination rectangle.
-    /// Prefers the sliced assets (4 corners kept square, 4 edge tiles
-    /// stretched to any length, top-center flourish overlaid at scale);
-    /// falls back to the legacy full border 9-slice or a procedural frame
-    /// when the pieces are absent (rule 9 placeholder tier).
+    /// Card-border frame: sliced assets (square corners, stretched edges,
+    /// top flourish), falling back to the full-border 9-slice or a
+    /// procedural frame when the pieces are absent.
     /// </summary>
     internal static void DrawCardBorder(
         SpriteBatch batch,
@@ -330,7 +275,6 @@ internal static class GothicUi
             batch.Draw(pieces.BottomLeft!, new Rectangle(dest.X, dest.Bottom - corner, corner, corner), Color.White);
             batch.Draw(pieces.BottomRight!, new Rectangle(dest.Right - corner, dest.Bottom - corner, corner, corner), Color.White);
 
-            // Top-center flourish: native aspect, centered over the top edge.
             float scale = corner / 128f;
             int fw = Math.Max(1, (int)MathF.Round(pieces.TopFlourish!.Width * scale));
             int fh = Math.Max(1, (int)MathF.Round(pieces.TopFlourish!.Height * scale));
@@ -360,12 +304,9 @@ internal static class GothicUi
     }
 
     /// <summary>
-    /// Draws a styled frame texture (e.g. <c>ui/card_border.png</c>) as a
-    /// 9-slice around <paramref name="dest"/>: the four corner flourishes keep
-    /// their aspect (scaled by the destination height), the edge strips
-    /// stretch, and the transparent center is skipped so the backdrop/panel
-    /// fill underneath stays visible. Used by the hero cards and the status
-    /// screen panels/portrait so both share the same card-border look.
+    /// 9-slice frame around <paramref name="dest"/>: corners keep their aspect
+    /// (scaled by destination height), edges stretch, and the transparent
+    /// center is skipped so the fill underneath stays visible.
     /// </summary>
     internal static void DrawNineSliceFrame(
         SpriteBatch batch, Texture2D border, Rectangle dest, int? cornerSize = null)
@@ -394,12 +335,10 @@ internal static class GothicUi
             batch.Draw(border, dst, src, Color.White);
         }
 
-        // Corners.
         DrawPart(new Rectangle(0, 0, sliceX, sliceY), new Rectangle(dest.X, dest.Y, cornerW, cornerH));
         DrawPart(new Rectangle(sw - sliceX, 0, sliceX, sliceY), new Rectangle(dest.Right - cornerW, dest.Y, cornerW, cornerH));
         DrawPart(new Rectangle(0, sh - sliceY, sliceX, sliceY), new Rectangle(dest.X, dest.Bottom - cornerH, cornerW, cornerH));
         DrawPart(new Rectangle(sw - sliceX, sh - sliceY, sliceX, sliceY), new Rectangle(dest.Right - cornerW, dest.Bottom - cornerH, cornerW, cornerH));
-        // Edges.
         DrawPart(new Rectangle(sliceX, 0, midSrcW, sliceY), new Rectangle(dest.X + cornerW, dest.Y, midDestW, cornerH));
         DrawPart(new Rectangle(sliceX, sh - sliceY, midSrcW, sliceY), new Rectangle(dest.X + cornerW, dest.Bottom - cornerH, midDestW, cornerH));
         DrawPart(new Rectangle(0, sliceY, sliceX, midSrcH), new Rectangle(dest.X, dest.Y + cornerH, cornerW, midDestH));
@@ -407,9 +346,8 @@ internal static class GothicUi
     }
 
     /// <summary>
-    /// A framed portrait/sprite square: dark slate fill + optional art
-    /// (cover-cropped, no distortion) or the rule-9 placeholder (tinted fill +
-    /// centered initial) + 1 px frame border. The caller draws status badges
+    /// Framed portrait: dark fill + cover-cropped art, or a tinted
+    /// placeholder + initial, with a 1 px frame border. Callers draw badges
     /// afterwards so they sit above the frame.
     /// </summary>
     internal static void DrawPortraitFrame(
@@ -430,9 +368,7 @@ internal static class GothicUi
         batch.Draw(pixel, frame, new Color(13, 17, 24));
         if (art is not null)
         {
-            // Hero-card portrait slots are wide strips; bias the square-art
-            // crop toward the top so a bust portrait keeps the face/head in
-            // frame (the transparent qwen-image portraits sit top-centered).
+            // Wide portrait slots: bias the crop to the top so busts keep the face/head in frame.
             DrawCovered(batch, art, frame, Color.White, verticalAnchor: 0.28f);
         }
         else
@@ -450,11 +386,7 @@ internal static class GothicUi
         DrawBorder(batch, pixel, frame, 1, borderColor);
     }
 
-    /// <summary>
-    /// Cover-fill (the StatusScene/DialogScene convention): scales the texture
-    /// uniformly so it covers the destination and center-crops the overflow via
-    /// the source rect — no letterboxing, no distortion. Optional tint multiplies.
-    /// </summary>
+    /// <summary>Cover-fill: uniform scale to cover the destination, center-cropping overflow via the source rect; no letterboxing or distortion.</summary>
     internal static void DrawCovered(
         SpriteBatch batch,
         Texture2D texture,
@@ -480,12 +412,7 @@ internal static class GothicUi
         batch.Draw(texture, destination, new Rectangle(sourceX, sourceY, sourceWidth, sourceHeight), tint);
     }
 
-    /// <summary>
-    /// A small status/affix badge (prototype .status-badge): dark translucent
-    /// fill, 1 px coloured border, coloured uppercase text, right-anchored at
-    /// <paramref name="rightX"/> and top-anchored at <paramref name="topY"/>.
-    /// Returns the drawn bounds so callers can stack badges downward.
-    /// </summary>
+    /// <summary>Status badge, right-anchored at <paramref name="rightX"/> and top-anchored at <paramref name="topY"/>; returns bounds for stacking.</summary>
     internal static Rectangle DrawBadge(
         SpriteBatch batch,
         SpriteFont font,
@@ -530,12 +457,7 @@ internal static class GothicUi
     internal static int BadgeHeight(SpriteFont font, float scale) =>
         (int)MathF.Ceiling(font.LineSpacing * scale) + 2;
 
-    /// <summary>
-    /// One prototype command-grid button (.btn + .danger/.arcane/.gold/neutral):
-    /// vertical gradient fill, 1 px coloured border (or 2 px GoldBright +
-    /// outer ActiveGlow halo when selected), top inner highlight, centered
-    /// label. Disabled buttons dim to the muted palette.
-    /// </summary>
+    /// <summary>Command button: gradient fill, centered label; selected gets a 2 px gold border + glow halo, disabled dims to muted.</summary>
     internal static void DrawButton(
         SpriteBatch batch,
         SpriteFont font,
@@ -599,11 +521,7 @@ internal static class GothicUi
         batch.DrawString(font, text, new Vector2(x, y), MutedText, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
     }
 
-    /// <summary>
-    /// Creates the soft radial glow texture once in LoadContent (used as a
-    /// translucent backdrop wash; white RGB + smoothstep radial alpha — tint
-    /// per draw). No file IO, no per-frame creation.
-    /// </summary>
+    /// <summary>Creates the radial glow texture once in LoadContent: white RGB + smoothstep radial alpha, tinted per draw.</summary>
     internal static Texture2D CreateRadialGlowTexture(GraphicsDevice device, int size = 32)
     {
         var texture = new Texture2D(device, size, size);
@@ -626,7 +544,7 @@ internal static class GothicUi
         return texture;
     }
 
-    /// <summary>The rule-9 placeholder tint (dim a slot colour to ~45% brightness).</summary>
+    /// <summary>Placeholder tint: dim a slot colour to ~45% brightness.</summary>
     internal static Color DimColor(Color c) =>
         new((int)(c.R * 0.45f), (int)(c.G * 0.45f), (int)(c.B * 0.45f));
 

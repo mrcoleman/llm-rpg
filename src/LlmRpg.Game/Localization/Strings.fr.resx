@@ -987,6 +987,12 @@
   <data name="Settings_GpuLabel" xml:space="preserve">
     <value>Couches GPU</value>
   </data>
+  <data name="Settings_ModelFileLabel" xml:space="preserve">
+    <value>Modèle de campagne</value>
+  </data>
+  <data name="Settings_NoModels" xml:space="preserve">
+    <value>(aucun modèle GGUF trouvé)</value>
+  </data>
   <data name="Settings_ConfigTitle" xml:space="preserve">
     <value>CONFIGURATION RÉSOLUE (LECTURE SEULE)</value>
   </data>
@@ -1016,6 +1022,12 @@
   </data>
   <data name="Settings_GpuAllLayers" xml:space="preserve">
     <value>99 — toutes les couches</value>
+  </data>
+  <data name="Settings_GpuDeviceLabel" xml:space="preserve">
+    <value>Périphérique GPU</value>
+  </data>
+  <data name="Settings_GpuAuto" xml:space="preserve">
+    <value>Auto — toutes les couches</value>
   </data>
   <data name="Settings_SaveFailed" xml:space="preserve">
     <value>échec de l'enregistrement des paramètres</value>
@@ -1361,6 +1373,9 @@
   </data>
   <data name="Title_ChronicleBeat" xml:space="preserve">
     <value>La chronique s'écrit… le château prend forme</value>
+  </data>
+  <data name="Title_BuildTimeWarning" xml:space="preserve">
+    <value>Créer une campagne peut prendre 10 minutes ou plus.</value>
   </data>
   <data name="Title_ContinueCompletedSuffix" xml:space="preserve">
     <value> · terminée</value>

@@ -5,54 +5,35 @@ using Microsoft.Xna.Framework.Graphics;
 namespace LlmRpg.Game.Ui;
 
 /// <summary>
-/// The shared bottom-row Guild Party hero-card geometry + painter (M11
-/// combat + town hub). One implementation keeps the town party cards
-/// positioned exactly like the navigation/combat screen (the owner
-/// directive: characters belong in the bottom row, not a text band).
-///
-/// RENDER CONTRACT: the scene owns the batch/font/pixel (the batch is
-/// already Begun — one Begin/End per frame). Deterministic geometry; no
-/// file IO, no per-frame texture creation. Art is optional (rule 9): a
-/// missing portrait falls back to a tinted placeholder + initial.
+/// Shared bottom-row hero-card painter (combat + town hub); one
+/// implementation keeps town cards positioned like combat. The scene owns
+/// the batch/font/pixel, already Begun; no file IO or per-frame texture
+/// creation. A missing portrait falls back to a tinted placeholder + initial.
 /// </summary>
 internal static class PartyCardPainter
 {
-    // ═══ Tunable placeholder constants (ONE block per file) ══════════════
-
-    /// <summary>The bottom hero-card row's top edge on the 1024×576 virtual canvas.</summary>
     internal const int HeroCardsY = 406;
 
-    /// <summary>The hero-card height (matches the combat navigation screen).</summary>
     internal const int HeroCardsHeight = 148;
 
-    /// <summary>The gap between adjacent hero cards.</summary>
     internal const int HeroCardGap = 8;
 
-    /// <summary>The hero-card width cap; narrower rosters keep cards centered.</summary>
+    /// <summary>Width cap; narrower rosters keep cards centered.</summary>
     internal const int MaxHeroCardWidth = 250;
 
-    /// <summary>Card inner padding (around the portrait + text block).</summary>
     internal const int HeroCardPadding = 5;
 
-    /// <summary>The horizontal screen margin (hero row spans width − 2×Margin).</summary>
     internal const int Margin = 12;
 
-    /// <summary>The "Guild Party" label row's top edge (retained for row spacing).</summary>
     internal const int PartyLabelY = 390;
 
-    /// <summary>How far the portrait bust rises ABOVE the card background box
-    /// (the prototype look: the portrait image is larger than its framed
-    /// background and overlaps the top border).</summary>
+    /// <summary>Portrait bust rises above the card top border (prototype look).</summary>
     internal const int PortraitTopOverflow = 12;
 
-    /// <summary>How far the portrait bust extends past the card's left/right
-    /// edges on each side.</summary>
+    /// <summary>Portrait extends past the card's left/right edges.</summary>
     internal const int PortraitSideOverflow = 2;
 
-    /// <summary>The HP/TP meter track height.</summary>
     internal const int MeterTrackHeight = 8;
-
-    /// <summary>The placeholder tints used when no portrait art is present.</summary>
     internal static readonly Color[] PlaceholderPalette =
     [
         new(125, 206, 250),
@@ -84,11 +65,7 @@ internal static class PartyCardPainter
         internal bool Highlighted => Targeted || ActiveTurn;
     }
 
-    /// <summary>
-    /// Draws the "Guild Party" label row (centered at <paramref name="centerX"/>
-    /// or, when null, vertically unchanged) and the full-width row of hero
-    /// cards. Returns the card rectangles in member order.
-    /// </summary>
+    /// <summary>Draws the hero-card row and returns the card rectangles in member order.</summary>
     internal static Rectangle[] DrawRow(
         SpriteBatch batch,
         SpriteFont font,
@@ -123,11 +100,7 @@ internal static class PartyCardPainter
         return rects;
     }
 
-    /// <summary>
-    /// Draws the row using explicit card rectangles (the battle scene keeps
-    /// its row-rect map for floating-number anchors). When
-    /// <paramref name="drawLabel"/> is false the caller owns the label row.
-    /// </summary>
+    /// <summary>Draws cards at explicit rectangles (the battle scene keeps its rect map for floating-number anchors).</summary>
     internal static void DrawCards(
         SpriteBatch batch,
         SpriteFont font,
@@ -183,8 +156,7 @@ internal static class PartyCardPainter
         shadow.Offset(4, 4);
         batch.Draw(pixel, shadow, Color.Black * 0.38f);
 
-        // LAYER 1 (bottom): class-based backdrop image, or a class-tinted
-        // fallback gradient when the image is absent (rule 9).
+        // Backdrop image, or a class-tinted fallback gradient when absent.
         Texture2D? classBackdrop = cardArt.BackdropFor(data.ClassId);
         if (classBackdrop is not null)
         {
@@ -199,8 +171,7 @@ internal static class PartyCardPainter
             GothicUi.DrawVerticalGradient(batch, pixel, card, fallbackTop, fallbackBottom);
         }
 
-        // LAYER 2 (middle): sliced card-border pieces (corners + stretched
-        // edges + top flourish), or legacy/procedural fallback (rule 9).
+        // Sliced card-border pieces, or a full-border/procedural fallback.
         GothicUi.DrawCardBorder(batch, pixel, cardArt, card);
 
         int pad = HeroCardPadding;
@@ -215,11 +186,9 @@ internal static class PartyCardPainter
         Rectangle portrait = new(card.X + pad, card.Y + pad, Math.Max(1, card.Width - (2 * pad)), portraitH);
         float metaY = portrait.Bottom + 3f;
 
-        // Portrait: the transparent bust is drawn LARGER than the card's
-        // framed background box (overflowing its top/side borders like the
-        // prototype); a dark gradient scrim keeps the name/class/HP/TP rows
-        // legible over the artwork. No art → the tinted-initial placeholder
-        // inside the same styled card box (rule 9).
+        // Portrait drawn larger than the framed box, overflowing its
+        // top/side borders; a dark scrim keeps the text rows legible.
+        // No art → tinted-initial placeholder in the same box.
         if (data.Art is not null)
         {
             Rectangle artRect = new(

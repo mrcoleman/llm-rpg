@@ -7,74 +7,39 @@ using LlmRpg.Core.Story;
 
 namespace LlmRpg.Core.Tests;
 
-// Suite for QuestDungeons (M4 T1.4, D6): the inline new_dungeon creation +
-// the existing-bind entry. Card a — the id scheme (dg_{theme}_{NN}, NN =
-// max+1 per theme across BOTH id sources — hand-built fixtures per source,
-// the mixed case, malformed-id skips, the fresh-theme 01 start — plus the
-// card's no-collision check against a factory-created fixture's ids and the
-// sequential-growth case). Card b — determinism (same seed → byte-identical
-// files via the T3.1 serializer; the D6 carve-seed echo). Card c — the
-// bound-file invariants (every flag has a FlagPlacement on a WALKABLE tile;
-// chest placements on degree-1 cells — the QuestBinderTests per-purpose
-// pattern). Card d — the index entry fields (id/theme/floors/level/
-// "accessible"). Card e — the level clamp (0→1, 200→100, in-range pass).
-// Card f — BindExisting appends (original placements preserved, scalars
-// echo). Card g — purity (inputs never mutated — world/arc/quest for the
-// inline path, the input file for the bind path). Card h — floors 1–4
-// honored. Card i — unknown theme throws KeyNotFoundException (the
-// generator precedent — the inline path and the bind path's propagation).
-//
-// The factory-fixture part of card a runs on a Guid-named temp root under
-// Path.GetTempPath()/opencode (created/cleaned per test) — the real data
-// dir is NEVER touched (the CampaignFactoryTests pattern).
+// QuestDungeons suite (M4 T1.4, D6): inline new_dungeon creation + the
+// existing-bind entry — id scheme (dg_{theme}_{NN}, max+1 over BOTH id
+// sources), seed determinism, bound-file invariants, index entry, level
+// clamp, append semantics, purity, floors 1–4, unknown-theme guard. The
+// factory-fixture part runs on a Guid-named temp root (real data dir untouched).
 
-/// <summary>
-/// Suite for <see cref="QuestDungeons"/> (T1.4): the D6 id scheme, the
-/// seed-stream determinism, the bound-file invariants, the index entry, the
-/// level clamp, the append semantics of the bind path, purity and the
-/// guards.
-/// </summary>
 public static class QuestDungeonsTests
 {
     /// <summary>The fixture campaign seed (the CampaignFactoryTests precedent — 12345 = 0x3039).</summary>
     private const long FixtureSeed = 12345;
 
-    /// <summary>
-    /// The dungeon-id shape with the NN capture — the CampaignFactory
-    /// contract plus the 2-digit NN group the D6 scan parses (the production
-    /// pattern's test-side mirror).
-    /// </summary>
+    /// <summary>The dungeon-id shape with the NN capture — the test-side
+    /// mirror of the production pattern the D6 scan parses.</summary>
     private static readonly Regex DungeonIdPattern = new(@"^dg_(\w+)_(\d{2})$", RegexOptions.Compiled);
 
     public static void Run()
     {
-        IdSchemeAssignsMaxPlusOneWithoutCollision(); // card a
-        CreationIsDeterministicPerSeed();            // card b
-        BoundFileHoldsQuestInvariants();             // card c
-        IndexEntryCarriesAssignedFields();           // card d
-        LevelClampsToOneHundred();                   // card e
-        BindExistingAppendsAndPreserves();           // card f
-        PurityLeavesInputsUntouched();               // card g
-        FloorsOneThroughFourAreHonored();            // card h
-        UnknownThemeThrowsKeyNotFound();             // card i
+        IdSchemeAssignsMaxPlusOneWithoutCollision();
+        CreationIsDeterministicPerSeed();
+        BoundFileHoldsQuestInvariants();
+        IndexEntryCarriesAssignedFields();
+        LevelClampsToOneHundred();
+        BindExistingAppendsAndPreserves();
+        PurityLeavesInputsUntouched();
+        FloorsOneThroughFourAreHonored();
+        UnknownThemeThrowsKeyNotFound();
     }
 
-    /// <summary>
-    /// Card a — the id scheme: NN = the 2-digit max existing NN for the
-    /// theme across world.json's index + arc.json's quest dungeon ids, +1.
-    /// Hand-built fixtures pin each source in isolation (arc-only,
-    /// world-only), the mixed case (both contribute — 05 + 09 → 10), the
-    /// malformed-id skips (a non-shape id counts for no theme) and the
-    /// fresh-theme 01 start (the stub's 1-based precedent). The card's
-    /// no-collision check runs against a factory-created fixture (seed
-    /// 12345): for EVERY v1 theme the assigned id is max+1 over the
-    /// fixture's ids and collides with none of them; appending the first
-    /// result's index entry (the caller's job) grows the next NN by one.
-    /// </summary>
+    /// <summary>The id scheme: NN = the 2-digit max existing NN for the theme
+    /// across world.json's index + arc.json's quest dungeon ids, +1; malformed
+    /// ids are skipped; a fresh theme starts at 01.</summary>
     private static void IdSchemeAssignsMaxPlusOneWithoutCollision()
     {
-        // (1) Hand-built fixtures — the arc source in isolation (a malformed
-        // id in the arc is skipped by the scan).
         StoryArcFile arcWithIds = new("royal",
         [
             MakeArcQuest("dg_frost_07"),
@@ -94,7 +59,6 @@ public static class QuestDungeonsTests
             QuestDungeons.CreateForQuest(MakeQuest("ember", 1, SingleChest()), 5, 4242, emptyWorld, arcWithIds).DungeonId,
             $"{arcCtx}: a theme with no existing id starts at 01");
 
-        // (2) The world source in isolation (a malformed index id is skipped).
         WorldState worldWithIds = new([], [],
         [
             new DungeonIndexEntry("dg_crypt_05", "crypt", 2, 3, "accessible"),
@@ -111,16 +75,12 @@ public static class QuestDungeonsTests
             QuestDungeons.CreateForQuest(MakeQuest("ember", 1, SingleChest()), 5, 4242, worldWithIds, emptyArc).DungeonId,
             $"{worldCtx}: ember max 01 → 02");
 
-        // (3) The mixed case — BOTH sources contribute (world 05 + arc 09 → 10).
         WorldState mixedWorld = new([], [], [new DungeonIndexEntry("dg_crypt_05", "crypt", 2, 3, "accessible")]);
         StoryArcFile mixedArc = new("royal", [MakeArcQuest("dg_crypt_09")]);
         Checks.Equal("dg_crypt_10",
             QuestDungeons.CreateForQuest(MakeQuest("crypt", 1, SingleChest()), 5, 4242, mixedWorld, mixedArc).DungeonId,
             "id scheme, mixed sources: max(05, 09) + 1 → 10");
 
-        // (4) The card's no-collision check — against a factory-created
-        // fixture's ids (every v1 theme: max+1 over the fixture, colliding
-        // with none; sequential creation grows NN by one).
         string root = NewTempRoot();
         try
         {
@@ -148,9 +108,8 @@ public static class QuestDungeonsTests
                     $"{ctx}: the assigned id collides with no fixture id");
             }
 
-            // Sequential growth: append the first crypt result's index entry
-            // (the caller's job — the op is pure) → the next crypt creation
-            // takes NN+1 and still collides with nothing.
+            // Sequential growth: append the entry (the caller's job — the op is
+            // pure), then the next crypt creation takes NN+1.
             QuestDungeonResult first = QuestDungeons.CreateForQuest(
                 MakeQuest("crypt", 2, SingleChest()), 5, FixtureSeed, fixtureWorld, summary.Arc);
             int cryptMax = MaxNNForTheme(fixtureIds, "crypt");
@@ -173,15 +132,9 @@ public static class QuestDungeonsTests
         }
     }
 
-    /// <summary>
-    /// Card b — determinism: identical inputs (quest, level, campaign seed,
-    /// world, arc) → BYTE-IDENTICAL bound files (ToJson via the T3.1
-    /// serializer) and identical ids/index entries; the D6 carve-seed echo
-    /// (the file's seed field IS Mix(campaignSeed, 3000 + dungeonCountBefore));
-    /// BindExisting likewise (same dungeon/quest/seed/count → identical
-    /// bytes). A different campaign seed: no assertion (the house pattern) —
-    /// the run itself must not throw.
-    /// </summary>
+    /// <summary>Determinism: identical inputs → byte-identical bound files;
+    /// the D6 carve-seed echo — the file's seed field IS
+    /// Mix(campaignSeed, 3000 + dungeonCountBefore).</summary>
     private static void CreationIsDeterministicPerSeed()
     {
         long seed = 4242;
@@ -198,12 +151,9 @@ public static class QuestDungeonsTests
         Checks.Equal(a.DungeonId, b.DungeonId, $"{ctx}: the assigned id is identical");
         Checks.Equal(a.NewIndexEntry, b.NewIndexEntry, $"{ctx}: the index entry is identical");
 
-        // The D6 carve-stream echo: the file's seed field is the documented
-        // stream (dungeonCountBefore = the empty index's 0).
         Checks.Equal(SeededRng.Mix(seed, 3000 + world.Dungeons.Count), a.Bound.Seed,
             $"{ctx}: the carve seed is Mix(campaignSeed, 3000 + dungeonCountBefore)");
 
-        // BindExisting determinism (same inputs → identical bytes).
         DungeonFile dungeon = GenerateDungeon(31337);
         Quest bindQuest = MakeQuest("dg_bind_probe", 2, AllPurposeDecls());
         DungeonFile b1 = QuestDungeons.BindExisting(dungeon, bindQuest, seed, 0);
@@ -211,21 +161,14 @@ public static class QuestDungeonsTests
         Checks.True(DungeonFileIo.ToJson(b1) == DungeonFileIo.ToJson(b2),
             $"{ctx}: BindExisting — identical (dungeon, quest, seed, count) → byte-identical file");
 
-        // A different campaign seed: no assertion (the card) — the run
-        // itself must not throw.
+        // A different campaign seed: no assertion — the run itself must not throw.
         QuestDungeons.CreateForQuest(quest, 7, seed + 1, world, arc);
         QuestDungeons.BindExisting(dungeon, bindQuest, seed + 1, 0);
     }
 
-    /// <summary>
-    /// Card c — the bound-file invariants: one FlagPlacement per quest flag
-    /// (declaration order, distinct cells); EVERY placement's cell is a
-    /// WALKABLE tile; chest placements sit on degree-1 cells; the
-    /// per-purpose tile/feature/degree/party invariants (the
-    /// QuestBinderTests pattern — chest 'C' + theme-pool entry, door 'D'
-    /// corridor degree ≥ 2, teleport 'T', monster 'Q' + monster_party in the
-    /// clamped band).
-    /// </summary>
+    /// <summary>The bound-file invariants: one FlagPlacement per quest flag
+    /// (declaration order, distinct cells) on WALKABLE tiles; the
+    /// per-purpose tile/feature/degree/party rules (the QuestBinderTests pattern).</summary>
     private static void BoundFileHoldsQuestInvariants()
     {
         Quest quest = MakeQuest("ember", 2, AllPurposeDecls());
@@ -234,7 +177,6 @@ public static class QuestDungeonsTests
         DungeonFile bound = result.Bound;
         string ctx = "bound invariants";
 
-        // One placement per declaration, in declaration order; distinct cells.
         Checks.Equal(quest.Flags.Count, bound.Flags.Count,
             $"{ctx}: one placement per quest flag");
         var triples = new HashSet<(int Floor, int X, int Y)>();
@@ -253,8 +195,6 @@ public static class QuestDungeonsTests
         Checks.Equal(quest.Flags.Count, triples.Count,
             $"{ctx}: all placements sit on distinct cells (no reuse within the bind)");
 
-        // The card's two named checks (walkable tile; chest degree-1) inside
-        // the full per-purpose pattern.
         foreach (FlagPlacement p in bound.Flags)
         {
             Grid grid = Parse(bound.Floors[p.Floor]);
@@ -264,12 +204,8 @@ public static class QuestDungeonsTests
         }
     }
 
-    /// <summary>
-    /// Card d — the index entry fields: id == the assigned id, theme, floors
-    /// == quest.Floors == the bound file's count, level == the
-    /// caller-passed dungeonLevel, status "accessible"; the bound file echoes
-    /// the scheme (id/theme/level) and the D6 carve seed.
-    /// </summary>
+    /// <summary>The index entry fields: id/theme/floors/level/status echo
+    /// the assignment; the bound file echoes the scheme + the D6 carve seed.</summary>
     private static void IndexEntryCarriesAssignedFields()
     {
         Quest quest = MakeQuest("frost", 3, SingleChest("entry_chest_relic"));
@@ -297,10 +233,6 @@ public static class QuestDungeonsTests
             $"{ctx}: the D6 carve-seed echo (empty index → 3000 + 0)");
     }
 
-    /// <summary>
-    /// Card e — the level clamp (D6): 0 → 1, 200 → 100 (bound file AND
-    /// index entry); an in-range level passes through unchanged.
-    /// </summary>
     private static void LevelClampsToOneHundred()
     {
         WorldState emptyWorld = new([], [], []);
@@ -319,13 +251,9 @@ public static class QuestDungeonsTests
         Checks.Equal(55, mid.Bound.Level, "the clamp: an in-range level passes through");
     }
 
-    /// <summary>
-    /// Card f — BindExisting appends: the first bind lands the quest's
-    /// placements; a second bind on the bound result ACCUMULATES (the
-    /// original placements preserved — record equality, order — followed by
-    /// the new ones); the file scalars echo (the binder's <c>with</c> keeps
-    /// them — seed/id/theme/level/floor count).
-    /// </summary>
+    /// <summary>BindExisting appends: a second bind on the bound result
+    /// ACCUMULATES (original placements preserved — record equality, order);
+    /// the file scalars echo.</summary>
     private static void BindExistingAppendsAndPreserves()
     {
         DungeonFile dungeon = GenerateDungeon(6060);
@@ -348,14 +276,12 @@ public static class QuestDungeonsTests
         Checks.Equal(4, bound2.Flags.Count,
             $"{ctx}: the second bind accumulates (original + 2)");
 
-        // The original placements preserved (record equality, same order).
         for (int i = 0; i < 2; i++)
         {
             Checks.Equal(bound1.Flags[i], bound2.Flags[i],
                 $"{ctx}: the original placement {i} is preserved");
         }
 
-        // The new placements appended, echoing q2's declarations.
         for (int i = 0; i < 2; i++)
         {
             FlagPlacement p = bound2.Flags[2 + i];
@@ -365,7 +291,6 @@ public static class QuestDungeonsTests
                 $"{ctx}: the appended placement {i} keeps the purpose");
         }
 
-        // The scalars echo (the binder's `with` preserves them).
         Checks.Equal(dungeon.Seed, bound2.Seed, $"{ctx}: the seed echoes");
         Checks.Equal(dungeon.Id, bound2.Id, $"{ctx}: the id echoes");
         Checks.Equal(dungeon.ThemeId, bound2.ThemeId, $"{ctx}: the theme echoes");
@@ -373,16 +298,11 @@ public static class QuestDungeonsTests
         Checks.Equal(dungeon.Floors.Count, bound2.Floors.Count, $"{ctx}: the floor count echoes");
     }
 
-    /// <summary>
-    /// Card g — purity: CreateForQuest leaves world/arc/quest untouched (the
-    /// index count + entries unchanged, the arc ids unchanged, the quest's
-    /// Dungeon placeholder intact, the assigned id appended NOWHERE);
-    /// BindExisting leaves the input file untouched (tiles/features/flags —
-    /// the QuestBinderTests pattern) and returns a NEW record.
-    /// </summary>
+    /// <summary>Purity: CreateForQuest leaves world/arc/quest untouched (the
+    /// index entry is appended by the CALLER); BindExisting leaves the input
+    /// file untouched and returns a NEW record.</summary>
     private static void PurityLeavesInputsUntouched()
     {
-        // (1) CreateForQuest — the records are inputs, never outputs.
         Quest quest = MakeQuest("crypt", 2, AllPurposeDecls());
         WorldState world = new([], [], [new DungeonIndexEntry("dg_crypt_01", "crypt", 2, 3, "accessible")]);
         StoryArcFile arc = new("royal", [MakeArcQuest("dg_crypt_02")]);
@@ -404,7 +324,6 @@ public static class QuestDungeonsTests
         Checks.True(!world.Dungeons.Any(d => d.Id == result.DungeonId),
             $"{ctx}: the assigned id is appended nowhere (pure)");
 
-        // (2) BindExisting — the input file is untouched.
         DungeonFile dungeon = GenerateDungeon(7070);
         string[] tilesBefore = dungeon.Floors.Select(f => f.Tiles).ToArray();
         List<FeatureEntry>[] featuresBefore = dungeon.Floors.Select(f => f.Features.ToList()).ToArray();
@@ -426,12 +345,6 @@ public static class QuestDungeonsTests
             $"{ctx}: the bound file is a NEW record");
     }
 
-    /// <summary>
-    /// Card h — floors 1–4 honored: for each count in [1..4] the bound file
-    /// holds exactly quest.Floors floors (indices 0..floors-1 echoing), the
-    /// index entry carries the same count, and every placement's floor
-    /// index lies in range.
-    /// </summary>
     private static void FloorsOneThroughFourAreHonored()
     {
         for (int floors = 1; floors <= 4; floors++)
@@ -458,13 +371,9 @@ public static class QuestDungeonsTests
         }
     }
 
-    /// <summary>
-    /// Card i — unknown theme throws: the inline path (quest.Dungeon is not
-    /// a ThemeCatalog id — "lava", and the "new" protocol sentinel) throws
-    /// KeyNotFoundException (the generator precedent); the bind path
-    /// propagates it from QuestBinder's up-front theme resolution (a
-    /// hand-built lava-theme dungeon).
-    /// </summary>
+    /// <summary>Unknown theme throws KeyNotFoundException: the inline path
+    /// ("lava", the "new" sentinel) and the bind path (QuestBinder resolves
+    /// the theme up front, so it propagates).</summary>
     private static void UnknownThemeThrowsKeyNotFound()
     {
         WorldState emptyWorld = new([], [], []);
@@ -500,17 +409,10 @@ public static class QuestDungeonsTests
             "BindExisting propagates the unknown-theme KeyNotFoundException");
     }
 
-    // ---- Shared invariant helpers (the QuestBinderTests pattern) ----
-
-    /// <summary>
-    /// Asserts one placement's invariants per purpose: the tile; the degree
-    /// rule (chest: degree-1 dead end; door: corridor degree ≥ 2); the
-    /// feature entry (chest: a theme-pool item, no level/party; monster:
-    /// monster_party at the dungeon level with the placement's party id);
-    /// the PartyId rule (non-null only for monster); the tile-only rule for
-    /// door/teleport (§12.7); and the monster party id (the quest's boss
-    /// party when set, else the clamped band's parties).
-    /// </summary>
+    /// <summary>One placement's per-purpose invariants: tile, degree rule
+    /// (chest: degree-1 dead end; door: corridor ≥ 2), feature entry,
+    /// PartyId (monster only), and the monster party id (boss party when
+    /// set, else the clamped band).</summary>
     private static void AssertPlacementInvariants(DungeonFile bound, Quest quest, FlagPlacement p, string ctx)
     {
         Grid grid = Parse(bound.Floors[p.Floor]);
@@ -567,8 +469,6 @@ public static class QuestDungeonsTests
                         $"{pctx}: the feature carries the placement's party id");
                 }
 
-                // The party id itself: the quest's boss party when set (no
-                // draw), else the clamped band's parties (POC convention).
                 if (quest.BossId is not null)
                 {
                     Checks.Equal("boss_" + quest.BossId, p.PartyId,
@@ -586,8 +486,6 @@ public static class QuestDungeonsTests
                 break;
         }
     }
-
-    // ---- Fixture builders ----
 
     /// <summary>
     /// A synthetic inline quest (D9's inline giver; the binder reads only
@@ -623,9 +521,6 @@ public static class QuestDungeonsTests
     private static DungeonFile GenerateDungeon(long seed) =>
         DungeonGenerator.Generate(new DungeonRequest("dg_bind_probe", "crypt", 2, 12, seed, Name: "The Bind Probe"));
 
-    // ---- Helpers ----
-
-    /// <summary>Parses a floor's Tiles string into a grid.</summary>
     private static Grid Parse(FloorFile floor) => Grid.FromRowStrings(floor.Tiles.Split('\n'));
 
     /// <summary>The first feature entry at <paramref name="cell"/>, or null.</summary>
@@ -666,7 +561,6 @@ public static class QuestDungeonsTests
     private static string NewTempRoot() =>
         Path.Combine(Path.GetTempPath(), "opencode", "llm-rpg-questdungeons-" + Guid.NewGuid().ToString("N"));
 
-    /// <summary>Removes the temp root if it exists.</summary>
     private static void CleanupTempRoot(string root)
     {
         if (Directory.Exists(root))

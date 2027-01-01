@@ -1,13 +1,11 @@
+using LlmRpg.Core.Settings;
 using LlmRpg.Inference;
 
 namespace LlmRpg.Game;
 
 /// <summary>
 /// Resolves dialogue-runtime paths and modes from environment variables,
-/// falling back to this machine's dev locations (the session-1 spike's stable
-/// data dir: <c>$XDG_DATA_HOME/llm-rpg/</c> — see README "Dev machine setup").
-/// M3 (D9): env-var configuration is the knob; a settings UI is deferred to
-/// M7.
+/// falling back to <c>$XDG_DATA_HOME/llm-rpg/</c> (see README "Dev machine setup").
 /// </summary>
 /// <remarks>
 /// <list type="table">
@@ -16,21 +14,15 @@ namespace LlmRpg.Game;
 /// <item><term>LLMRPG_NATIVE</term><description>Fork libllama path (in-process backend).</description></item>
 /// <item><term>LLMRPG_SERVER</term><description>Sidecar llama-server path.</description></item>
 /// <item><term>LLMRPG_BACKEND</term><description>auto | inprocess | sidecar | canned (default auto).</description></item>
-/// <item><term>LLMRPG_ARC</term><description>auto | chronicler | stub (default auto) — the D3 campaign-generation path: auto uses chronicler behind the loading screen unless the backend is canned (then the synchronous stub fast path), chronicler/stub force their path.</description></item>
-/// <item><term>LLMRPG_GPU</term><description>GPU layer count: 0 = CPU, 99 = all (default 99 — Vulkan offload).</description></item>
+/// <item><term>LLMRPG_ARC</term><description>auto | chronicler | stub (default auto): auto uses the chronicler behind the loading screen unless the backend is canned (then the synchronous stub fast path); chronicler/stub force their path.</description></item>
+/// <item><term>LLMRPG_GPU</term><description>GPU layer count: 0 = CPU, 99 = all (default 99 — Vulkan offload). Overrides the persisted <c>gpu_layers</c> setting.</description></item>
 /// <item><term>LLMRPG_THREADS</term><description>CPU thread count for the engine (default 8).</description></item>
-/// <item><term>LLMRPG_VULKAN_DEVICE</term><description>Vulkan device name to pin (e.g. Vulkan1).</description></item>
+/// <item><term>LLMRPG_VULKAN_DEVICE</term><description>Vulkan device name to pin (e.g. Vulkan1). Overrides the persisted <c>vulkan_device</c> setting.</description></item>
+/// <item><term>LLMRPG_INFERENCE_TYPE</term><description>vulkan | cuda12 | cuda13 | cpu — native backend for the in-process load. Overrides the session override and the persisted <c>inference_type</c> setting; unknown values log a warning and fall back to the next source. Takes effect on the next engine start / process restart (native library is process-global).</description></item>
 /// <item><term>LLMRPG_CONTEXT</term><description>Context window in tokens for both backends (default 32768 — at least 32k for the story/dialogue context + rolling history).</description></item>
 /// </list>
 /// </remarks>
-/// <summary>
-/// D3 — the campaign-generation path chosen at the chronicle beat's Enter
-/// (<see cref="RaonRuntimeConfig.ResolveArcMode"/> reads
-/// <c>LLMRPG_ARC</c>): <see cref="Auto"/> runs the Chronicler behind the
-/// loading screen unless the backend is canned (then the synchronous stub
-/// fast path); <see cref="Chronicler"/> and <see cref="Stub"/> force their
-/// path.
-/// </summary>
+/// <summary>LLMRPG_ARC path: Auto (chronicler unless canned), Chronicler, or Stub.</summary>
 internal enum ArcMode
 {
     /// <summary>Stub fast path when <c>LLMRPG_BACKEND=canned</c>, else chronicler.</summary>
@@ -39,110 +31,160 @@ internal enum ArcMode
     /// <summary>Force the Chronicler path behind the loading screen.</summary>
     Chronicler,
 
-    /// <summary>Force the synchronous M2 stub-arc fast path.</summary>
+    /// <summary>Force the synchronous stub-arc fast path.</summary>
     Stub,
 }
 
 internal static class RaonRuntimeConfig
 {
-    // ==================================================================
-    // Tunables — ONE constants block (D12/§13.1 sampling baseline).
-    // ==================================================================
+    // Tunables.
 
     /// <summary>
-    /// The game path's sampling temperature (M8 story/dialogue depth: owner
-    /// tuning — 0.2 was too low and collapsed different topics into the same
-    /// wording; tried 0.4, now set to 0.6 for more varied, personality-rich
-    /// conversations while the grammar keeps the action protocol coherent).
-    /// <see cref="RaonOptions.Temperature"/>'s 0.1 default stays for the spike
-    /// harness (the golden harness + POC build their OWN
-    /// <see cref="RaonOptions"/> — they never call <see cref="Build"/>).
+    /// Sampling temperature: 0.7 (0.2 collapsed topics into identical
+    /// wording; the grammar keeps the action protocol coherent). The 0.1
+    /// default stays for harnesses that build their own RaonOptions.
     /// </summary>
-    private const float GameTemperature = 0.6f;
+    private const float GameTemperature = 0.7f;
 
     /// <summary>
-    /// The default context window for the game path (M8 story/dialogue
-    /// depth: owner directive — at least 32k so the sidecar has room for the
-    /// system prompt, the richer story/dialogue context, quest descriptions
-    /// and the rolling history; 4k was not enough). 32768 matches the
-    /// <see cref="RaonOptions.ContextSize"/> default; <c>LLMRPG_CONTEXT</c>
-    /// overrides it if ever needed.
+    /// Default context window: 32768 (at least 32k for the system prompt,
+    /// story/dialogue context, quest descriptions and rolling history;
+    /// <c>LLMRPG_CONTEXT</c> overrides it).
     /// </summary>
     private const int GameContextSize = 32768;
 
     /// <summary>
-    /// The sidecar reasoning budget in tokens: 64 — the §20 gate-CLOSED value
-    /// (T2.9; the golden harness's <c>--reasoning-budget 64</c> flag). §13.1
-    /// keeps thinking ON, so this CAPS the think block — it never disables it.
-    /// Without it the model sometimes leaves <c>&lt;/think&gt;</c> unclosed and
-    /// the stripper emits nothing → an EMPTY reply → the per-turn canned
-    /// fallback (observed in-game at the T4.2 playtest:
-    /// <c>[actions] '…': empty reply — canned fallback.</c>). M8 (D-M8-1):
-    /// the in-process think-cap gap this flag could not cover is now closed
-    /// in the GRAMMAR (<see cref="ActionGrammar.ThinkBudgetChars"/>'s bounded
-    /// think-body chain — both backends, no native hook); this sidecar flag
-    /// remains the token-exact safety net (the grammar's char budget usually
-    /// binds first; the identical
-    /// <see cref="ActionGrammar.ThinkBudgetMessage"/> rides both paths).
-    /// SidecarRaonBackend skips this launch flag whenever a grammar is set
-    /// (the forced special end-of-thinking token conflicts with the grammar
-    /// sampler), so the grammar's think-budget chain is the active cap.
+    /// Sidecar reasoning budget (tokens): 64. Thinking stays ON, so this
+    /// caps the think block instead of disabling it — an unclosed
+    /// <c>&lt;/think&gt;</c> otherwise yields an empty reply and the canned
+    /// fallback. The grammar's think-budget chain is the active cap; this
+    /// flag is the token-exact safety net.
     /// </summary>
     private const int SidecarReasoningBudget = 64;
 
     /// <summary>
-    /// Builds the game path's <see cref="RaonOptions"/>: the <c>LLMRPG_*</c>
-    /// env resolution (the table above — untouched) plus D12's sampling
-    /// constant and the roster-gated action grammar. The golden harness +
-    /// spike build their OWN options and keep prose — they never call this.
+    /// Builds the game path's <see cref="RaonOptions"/> from the
+    /// <c>LLMRPG_*</c> env vars, the sampling constant and the roster-gated
+    /// action grammar.
     /// </summary>
-    /// <param name="rosterLoaded">
-    /// True when the NPC roster resolved (TownGame passes
-    /// <c>roster is not null</c>): the game path then constrains replies
-    /// with <see cref="ActionGrammar.DialogArray"/> (§13.6 — the think-aware
-    /// action array). The grammar is GAME-PATH-ONLY; an unresolved roster →
-    /// null is harmless (dialog cannot run without registered profiles
-    /// anyway — graceful degradation).
-    /// </param>
+    /// <param name="rosterLoaded">True when the NPC roster resolved; then replies are constrained with the think-aware <see cref="ActionGrammar.DialogArray"/> (unresolved → no grammar).</param>
+    /// <param name="modelsDirectory">Optional <c>&lt;save-root&gt;/models</c> override; null falls back to the XDG data dir.</param>
+    /// <param name="selectedModelFile">Persisted GGUF file name (<see cref="GameSettings.ModelFile"/>); ignored when <c>LLMRPG_MODEL</c> is set.</param>
+    /// <param name="vulkanDeviceOverride">Session GPU pick (Settings → Save); wins over the persisted <c>vulkan_device</c> but not over <c>LLMRPG_VULKAN_DEVICE</c>.</param>
+    /// <param name="selectedVulkanDevice">Persisted Vulkan device (<see cref="GameSettings.VulkanDevice"/>); ignored when <c>LLMRPG_VULKAN_DEVICE</c> is set.</param>
+    /// <param name="selectedGpuLayers">Persisted layer count (<see cref="GameSettings.GpuLayers"/>); ignored when <c>LLMRPG_GPU</c> is set.</param>
+    /// <param name="inferenceTypeOverride">Session inference-type pick (Settings → Save); wins over the persisted <c>inference_type</c> but not over <c>LLMRPG_INFERENCE_TYPE</c>.</param>
+    /// <param name="selectedInferenceType">Persisted inference type (<see cref="GameSettings.InferenceType"/>); ignored when <c>LLMRPG_INFERENCE_TYPE</c> is set.</param>
     /// <returns>The options the host's engine is built with.</returns>
+    /// <remarks>
+    /// Precedence (highest first): <c>LLMRPG_BACKEND</c>/<c>LLMRPG_NATIVE</c>
+    /// pick the transport/custom library and bypass native selection
+    /// entirely (canned/sidecar never load LLamaSharp natives);
+    /// <c>LLMRPG_INFERENCE_TYPE</c> &gt; session override &gt; persisted
+    /// <c>inference_type</c> picks the in-process native family;
+    /// <c>LLMRPG_GPU</c> &gt; session override &gt; persisted
+    /// <c>gpu_layers</c> picks layers, except that a CPU inference type
+    /// forces 0 layers; <c>LLMRPG_VULKAN_DEVICE</c> &gt; session override
+    /// &gt; persisted <c>vulkan_device</c> pins a Vulkan device, and only
+    /// for Vulkan with layers &gt; 0. The native candidate order (forced
+    /// CUDA major → detected major → CPU/AVX) is resolved later, in
+    /// <c>InProcessRaonBackend</c>, where the real toolkit/Vulkan
+    /// detection is available.
+    /// </remarks>
     public static RaonOptions Build(
         bool rosterLoaded,
         bool jsonGrammar = false,
         RaonBackendMode? backendOverride = null,
         int? gpuOverride = null,
-        Action<string>? log = null)
+        Action<string>? log = null,
+        string? modelsDirectory = null,
+        string? selectedModelFile = null,
+        string? vulkanDeviceOverride = null,
+        string? selectedVulkanDevice = null,
+        int? selectedGpuLayers = null,
+        InferenceType? inferenceTypeOverride = null,
+        InferenceType? selectedInferenceType = null)
     {
-        var gpu = gpuOverride ?? EnvInt("LLMRPG_GPU") ?? 99;
-        string modelPath = ResolveModelPath();
-        bool isGemma = Path.GetFileName(modelPath)
-            .Contains("gemma", StringComparison.OrdinalIgnoreCase);
+        Action<string> effectiveLog = log ?? (msg => Console.WriteLine(msg));
+        InferenceType inferenceType = ResolveInferenceType(inferenceTypeOverride, selectedInferenceType, effectiveLog);
+        int gpu = gpuOverride ?? EnvInt("LLMRPG_GPU") ?? selectedGpuLayers ?? GameSettings.DefaultGpuLayers;
+        // CPU inference has no GPU offload, whatever the layer sources say.
+        if (inferenceType == InferenceType.Cpu)
+        {
+            gpu = GameSettings.GpuCpuOnly;
+        }
+
+        // The Vulkan device pin only applies to Vulkan with layers; CUDA
+        // devices are enumerated by the backend, CPU has no device.
+        string? device = inferenceType != InferenceType.Vulkan || gpu <= 0
+            ? null
+            : GameSettings.NormalizeVulkanDevice(
+                Env("LLMRPG_VULKAN_DEVICE") ?? vulkanDeviceOverride ?? selectedVulkanDevice);
+        string modelPath = ResolveModelPath(modelsDirectory, selectedModelFile);
+        ModelChatFamily family = ModelChatFamilies.DetectFromPath(modelPath);
+        bool noThink = ModelChatFamilies.UsesNoThinkProtocol(family);
         return new RaonOptions
         {
             ModelPath = modelPath,
             NativeLibraryPath = ResolveNativeLibraryPath(),
             SidecarServerPath = ResolveSidecarPath(),
             BackendMode = backendOverride ?? ResolveBackendMode(),
+            InferenceType = inferenceType,
             GpuLayerCount = gpu,
-            VulkanDeviceName = Env("LLMRPG_VULKAN_DEVICE"),
+            VulkanDeviceName = device,
             Threads = EnvInt("LLMRPG_THREADS") ?? 8,
             ContextSize = EnvInt("LLMRPG_CONTEXT") ?? GameContextSize,
             Temperature = GameTemperature,
-            DeriveTurnSeed = true, // §13.1: per-turn seed = campaign seed + turn index
-            ReasoningBudget = SidecarReasoningBudget, // the gate-closed cap (the field doc)
+            DeriveTurnSeed = true, // per-turn seed = campaign seed + turn index
+            ReasoningBudget = SidecarReasoningBudget,
             Grammar = jsonGrammar
-                ? (isGemma ? ActionGrammar.JsonObjectNoThink : ActionGrammar.JsonObject)
+                ? (noThink ? ActionGrammar.JsonObjectNoThink : ActionGrammar.JsonObject)
                 : rosterLoaded
-                    ? (isGemma ? ActionGrammar.DialogArrayNoThink : ActionGrammar.DialogArray)
+                    ? (noThink ? ActionGrammar.DialogArrayNoThink : ActionGrammar.DialogArray)
                     : null,
-            Log = log ?? (msg => Console.WriteLine(msg)),
+            Log = effectiveLog,
         };
     }
 
     /// <summary>
-    /// D3 — resolves <c>LLMRPG_ARC</c>: null/empty or <c>auto</c> →
-    /// <see cref="ArcMode.Auto"/>; <c>chronicler</c> → <see cref="ArcMode.Chronicler"/>;
-    /// <c>stub</c> → <see cref="ArcMode.Stub"/> (case-insensitive); any other
-    /// value logs and falls back to <see cref="ArcMode.Auto"/>.
+    /// Resolves the inference type: <c>LLMRPG_INFERENCE_TYPE</c> (strict —
+    /// an unknown value logs a warning and falls through, it must not
+    /// silently become Vulkan), then the session override, then the
+    /// persisted value, then the Vulkan default. Undefined enum values
+    /// from callers normalize to Vulkan.
+    /// </summary>
+    private static InferenceType ResolveInferenceType(
+        InferenceType? sessionOverride, InferenceType? persisted, Action<string> log)
+    {
+        if (Env("LLMRPG_INFERENCE_TYPE") is { } raw)
+        {
+            string normalized = raw.Trim().ToLowerInvariant()
+                .Replace("-", string.Empty).Replace("_", string.Empty).Replace(" ", string.Empty);
+            if (normalized is "vulkan" or "cuda12" or "cuda13" or "cpu")
+            {
+                return InferenceTypes.Parse(raw);
+            }
+
+            log($"[config] unknown LLMRPG_INFERENCE_TYPE '{raw}' — falling back to the session/persisted inference type.");
+        }
+
+        if (sessionOverride is { } session)
+        {
+            return InferenceTypes.Normalize(session);
+        }
+
+        if (persisted is { } stored)
+        {
+            return InferenceTypes.Normalize(stored);
+        }
+
+        return InferenceTypes.Default;
+    }
+
+    /// <summary>
+    /// Resolves <c>LLMRPG_ARC</c> (case-insensitive): null/empty or
+    /// <c>auto</c> → Auto; <c>chronicler</c> → Chronicler; <c>stub</c> → Stub;
+    /// anything else logs and falls back to Auto.
     /// </summary>
     public static ArcMode ResolveArcMode()
     {
@@ -162,8 +204,8 @@ internal static class RaonRuntimeConfig
     }
 
     /// <summary>
-    /// True when <c>LLMRPG_BACKEND=canned</c> — D3's <c>auto</c> rule picks
-    /// the synchronous stub fast path then (no model can ever load).
+    /// True when <c>LLMRPG_BACKEND=canned</c> — the Auto rule then picks the
+    /// synchronous stub fast path (no model can load).
     /// </summary>
     public static bool IsCannedBackend => ResolveBackendMode() == RaonBackendMode.CannedOnly;
 
@@ -181,28 +223,29 @@ internal static class RaonRuntimeConfig
         _ => RaonBackendMode.Auto,
     };
 
-    private static string ResolveModelPath()
+    /// <summary>
+    /// Resolves the campaign-generation model path: the explicit
+    /// <c>LLMRPG_MODEL</c> env override, otherwise the selected file in
+    /// <paramref name="modelsDirectory"/> (default
+    /// <c>$XDG_DATA_HOME/llm-rpg/models</c>), otherwise the default Gemma
+    /// path (falling back to Raon when Gemma is absent).
+    /// </summary>
+    internal static string ResolveModelPath(string? modelsDirectory = null, string? selectedModelFile = null)
     {
         if (Env("LLMRPG_MODEL") is { } explicitModel)
         {
             return explicitModel;
         }
 
-        string modelsDir = Path.Combine(GameDataDir, "models");
-        string gemma = Path.Combine(modelsDir, "gemma-4-E2B_q4_0-it.gguf");
-        if (File.Exists(gemma))
-        {
-            return gemma;
-        }
-
-        return Path.Combine(modelsDir, "raon-1-nano-Q4_K_M.gguf");
+        string modelsDir = modelsDirectory ?? Path.Combine(GameDataDir, ModelCatalog.ModelsDirectoryName);
+        return ModelCatalog.ResolvePath(modelsDir, selectedModelFile);
     }
 
     private static string? ResolveNativeLibraryPath()
     {
         // The NuGet LLamaSharp.Backend.Vulkan package supplies mainline
-        // llama.cpp natives automatically. Only an explicit LLMRPG_NATIVE
-        // override loads a custom library (legacy fork path).
+        // natives automatically; only an explicit LLMRPG_NATIVE override
+        // loads a custom library.
         return Env("LLMRPG_NATIVE") is { } explicitNative && File.Exists(explicitNative)
             ? explicitNative
             : null;

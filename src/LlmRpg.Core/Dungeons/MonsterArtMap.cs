@@ -2,18 +2,13 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Core.Dungeons;
 
-// Monster battle-art key map facade (spec §15.8 species pools + shared-art
-// overlap, §15.5 reuse): the active theme pack owns species -> art-key data
-// and precomputed per-theme/all-key lists (order rules unchanged from the
-// original static catalog).
-
 /// <summary>Species → battle-art key lookup for the active theme pack.</summary>
 public static class MonsterArtMap
 {
     public static string ArtKeyForSpecies(string themeId, string speciesId)
     {
         ThemePack pack = ThemePackRegistry.Current;
-        ThemeDef theme = pack.ThemeById(themeId); // unknown theme id → KeyNotFoundException
+        ThemeDef theme = pack.ThemeById(themeId);
 
         if (pack.MonsterArtKeyBySpecies.TryGetValue(speciesId, out string? artKey)
             && SpeciesInTheme(theme, speciesId))

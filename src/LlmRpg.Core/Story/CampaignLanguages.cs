@@ -1,23 +1,16 @@
 namespace LlmRpg.Core.Story;
 
 /// <summary>
-/// One selectable language for generated campaign content. <see cref="Id"/>
-/// is the stable persistence/prompt id (snake_case), <see cref="DisplayName"/>
-/// is the exact UI label, and <see cref="PromptName"/> is how the language is
-/// named in the generator instruction.
+/// One selectable campaign-content language. <see cref="Id"/> is the stable
+/// snake_case persistence/prompt id, <see cref="DisplayName"/> the UI label,
+/// and <see cref="PromptName"/> how it is named in generator instructions.
 /// </summary>
-/// <param name="Id">Stable snake_case identifier stored in campaign.json.</param>
-/// <param name="DisplayName">Player-facing label shown in the creation flow.</param>
-/// <param name="PromptName">Language name written into the generation prompt.</param>
 public sealed record CampaignLanguage(string Id, string DisplayName, string PromptName);
 
 /// <summary>
-/// The language choices offered when creating a new campaign/dungeon:
-/// English, Japanese, Chinese Simplified, Spanish, French and German. The
-/// selected language is persisted on <see cref="Models.CampaignMeta"/> and
-/// appended to every campaign-generation prompt so prose, titles, dialogue
-/// and the epilogue are written in that language while JSON keys and ids
-/// stay in English for parsing and catalog lookups.
+/// Languages offered at campaign creation. The selection is persisted and
+/// appended to every generation prompt: prose is written in that language
+/// while JSON keys and ids stay in English for parsing and catalog lookups.
 /// </summary>
 public static class CampaignLanguages
 {
@@ -28,7 +21,7 @@ public static class CampaignLanguages
     public const string French = "french";
     public const string German = "german";
 
-    /// <summary>The ordered language picker list (English is the default).</summary>
+    /// <summary>Ordered language picker list (English first).</summary>
     public static IReadOnlyList<CampaignLanguage> All { get; } =
     [
         new(English, "English", "English"),
@@ -41,10 +34,7 @@ public static class CampaignLanguages
 
     public static CampaignLanguage Default => All[0];
 
-    /// <summary>
-    /// Normalizes a persisted or user-supplied language id; null, blank or
-    /// unknown values fall back to English so old saves remain readable.
-    /// </summary>
+    /// <summary>Normalizes a language id; null, blank or unknown values fall back to English.</summary>
     public static string Normalize(string? id)
     {
         if (string.IsNullOrWhiteSpace(id))
@@ -66,7 +56,7 @@ public static class CampaignLanguages
         return Default.Id;
     }
 
-    /// <summary>Resolves <paramref name="id"/> to its catalog entry (unknown → English).</summary>
+    /// <summary>Resolves an id to its catalog entry (unknown → English).</summary>
     public static CampaignLanguage ById(string? id)
     {
         string normalized = Normalize(id);
@@ -81,11 +71,7 @@ public static class CampaignLanguages
         return Default;
     }
 
-    /// <summary>
-    /// The prompt instruction appended to every generation context: write
-    /// all player-facing text in the chosen language, keep schema keys/ids in
-    /// English.
-    /// </summary>
+    /// <summary>Prompt instruction appended to generation contexts: player-facing text in the chosen language, schema keys/ids in English.</summary>
     public static string PromptInstruction(string? id)
     {
         CampaignLanguage language = ById(id);

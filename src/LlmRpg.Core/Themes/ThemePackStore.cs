@@ -2,7 +2,6 @@ using System.IO.Compression;
 
 namespace LlmRpg.Core.Themes;
 
-/// <summary>Discovery metadata for one installed theme pack.</summary>
 public record ThemePackInfo(
     string Id,
     string Name,
@@ -13,12 +12,7 @@ public record ThemePackInfo(
     string AssetsRoot,
     bool IsBuiltIn);
 
-/// <summary>
-/// Discovers, loads, validates and installs theme packs from two roots:
-/// built-in packs in the repo/app <c>themes/</c> directory and user-installed
-/// packs under <c>&lt;save-root&gt;/themes/</c> (override via
-/// <c>LLMRPG_THEMES_DIR</c>). User packs take precedence when ids collide.
-/// </summary>
+/// <summary>Discovers, loads, and installs packs from built-in <c>themes/</c> and user <c>&lt;save-root&gt;/themes/</c> (<c>LLMRPG_THEMES_DIR</c> override); user packs win id collisions.</summary>
 public sealed class ThemePackStore
 {
     private const string ThemesDirName = "themes";
@@ -36,20 +30,10 @@ public sealed class ThemePackStore
         UserRoot = string.IsNullOrWhiteSpace(userRoot) ? null : Path.GetFullPath(userRoot);
     }
 
-    /// <summary>
-    /// The default store: built-ins from the app/repo <c>themes/</c> tree and
-    /// user packs from <c>&lt;save-root&gt;/themes</c> (or
-    /// <c>LLMRPG_THEMES_DIR</c>).
-    /// </summary>
     public static ThemePackStore Default(string? saveRootOverride = null) =>
         new(ResolveDefaultBuiltInRoot(), ResolveUserRoot(saveRootOverride));
 
-    /// <summary>
-    /// Resolves user themes root: <c>LLMRPG_THEMES_DIR</c> env override, else
-    /// <c>&lt;dataRoot&gt;/themes</c>, else XDG save-root <c>themes/</c>
-    /// (<c>$XDG_DATA_HOME/llm-rpg/themes</c> or
-    /// <c>$HOME/.local/share/llm-rpg/themes</c>). Null when it cannot resolve.
-    /// </summary>
+    /// <summary>Resolves user themes root: <c>LLMRPG_THEMES_DIR</c>, else <c>&lt;dataRoot&gt;/themes</c>, else XDG save-root <c>themes/</c>; null when unresolvable.</summary>
     public static string? ResolveUserRoot(string? dataRootOverride = null)
     {
         string? envDir = Environment.GetEnvironmentVariable("LLMRPG_THEMES_DIR");
@@ -75,8 +59,7 @@ public sealed class ThemePackStore
             return Path.Combine(home, ".local", "share", "llm-rpg", ThemesDirName);
         }
 
-        // Windows shells launched from Explorer set neither XDG_DATA_HOME nor
-        // HOME; fall back to %LOCALAPPDATA%\llm-rpg\themes there.
+        // Explorer-launched Windows shells set neither XDG_DATA_HOME nor HOME.
         if (OperatingSystem.IsWindows())
         {
             string localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA")
@@ -90,11 +73,7 @@ public sealed class ThemePackStore
         return null;
     }
 
-    /// <summary>
-    /// Finds the built-in themes root: beside the binary first (staged build
-    /// layout <c>&lt;out&gt;/themes</c>), then walking up from the binary and
-    /// cwd for a repo <c>themes/</c> directory containing pack dirs.
-    /// </summary>
+    /// <summary>Finds the built-in themes root: beside the binary first, then walking up from the binary and cwd for a repo <c>themes/</c> with pack dirs.</summary>
     public static string ResolveDefaultBuiltInRoot()
     {
         string? envDir = Environment.GetEnvironmentVariable("LLMRPG_BUILTIN_THEMES_DIR");
@@ -103,14 +82,12 @@ public sealed class ThemePackStore
             return Path.GetFullPath(envDir);
         }
 
-        // Staged layout beside the binary / harness output.
         string beside = Path.Combine(AppContext.BaseDirectory, ThemesDirName);
         if (Directory.Exists(beside) && HasThemeSubdir(beside))
         {
             return Path.GetFullPath(beside);
         }
 
-        // Walk up from the binary and then cwd.
         foreach (string start in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
         {
             DirectoryInfo? dir = new(start);
@@ -126,7 +103,6 @@ public sealed class ThemePackStore
             }
         }
 
-        // Last resort: a themes dir beside the binary even if empty.
         return Path.GetFullPath(beside);
     }
 
@@ -134,12 +110,7 @@ public sealed class ThemePackStore
         Directory.EnumerateDirectories(themesRoot)
             .Any(HasManifestFile);
 
-    /// <summary>
-    /// Enumerates valid installed packs (user overrides built-in by id).
-    /// Corrupt/invalid packs are skipped silently here — use
-    /// <see cref="Validate"/> or <see cref="Load(string)"/> for diagnostics.
-    /// Ordered by id ordinal.
-    /// </summary>
+    /// <summary>Valid installed packs (user overrides built-in by id), ordered by id. Invalid packs are skipped; use <see cref="Validate"/> or <see cref="Load(string)"/> for diagnostics.</summary>
     public IReadOnlyList<ThemePackInfo> List()
     {
         var byId = new Dictionary<string, ThemePackInfo>(StringComparer.Ordinal);
@@ -171,12 +142,10 @@ public sealed class ThemePackStore
             }
             catch (Exception)
             {
-                // Invalid pack dirs are skipped in discovery; validate/<id> reports them.
             }
         }
     }
 
-    /// <summary>Returns the pack directory for <paramref name="id"/> (user first), or null.</summary>
     public string? FindPackDirectory(string id)
     {
         if (string.IsNullOrWhiteSpace(id) || id.Contains('/') || id.Contains('\\') || id.Contains("..", StringComparison.Ordinal))
@@ -197,7 +166,6 @@ public sealed class ThemePackStore
         return null;
     }
 
-    /// <summary>Loads a pack by id (user overrides built-in).</summary>
     public ThemePack Load(string id)
     {
         string? dir = FindPackDirectory(id)
@@ -205,7 +173,6 @@ public sealed class ThemePackStore
         return ThemePackLoader.Load(dir);
     }
 
-    /// <summary>Loads a pack by id or path, capturing errors.</summary>
     public bool TryLoad(string idOrPath, out ThemePack? pack, out string? error)
     {
         try
@@ -224,23 +191,13 @@ public sealed class ThemePackStore
         }
     }
 
-    /// <summary>Loads the default pack (<c>high_fantasy</c>).</summary>
     public ThemePack LoadDefault() => Load("high_fantasy");
-
-    /// <summary>
-    /// Validates a pack at a path or by id (same lookup as <see cref="TryLoad"/>).
-    /// Returns the loaded pack or throws.
-    /// </summary>
     public ThemePack Validate(string idOrPath) =>
         Directory.Exists(idOrPath) || File.Exists(idOrPath)
             ? ThemePackLoader.Load(idOrPath)
             : Load(idOrPath);
 
-    /// <summary>
-    /// Installs a theme pack directory or .zip into the user themes root.
-    /// Validates the source first; refuses to overwrite unless
-    /// <paramref name="force"/> is true. Returns the installed path.
-    /// </summary>
+    /// <summary>Installs a directory or .zip into the user themes root; validates first and refuses overwrite unless <paramref name="force"/>.</summary>
     public string Install(string sourcePath, bool force = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
@@ -325,10 +282,7 @@ public sealed class ThemePackStore
         }
     }
 
-    /// <summary>
-    /// Removes a user-installed theme pack. Built-in packs and missing packs
-    /// throw.
-    /// </summary>
+    /// <summary>Removes a user-installed pack; built-in and missing packs throw.</summary>
     public void Uninstall(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
@@ -349,12 +303,7 @@ public sealed class ThemePackStore
     }
 }
 
-/// <summary>
-/// The active theme pack for the current logical execution flow
-/// (<see cref="AsyncLocal{T}"/>, so background campaign-generation tasks carry
-/// the pack selected when they were started). Static catalog facades read
-/// this; when unset, the built-in <c>high_fantasy</c> default pack is used.
-/// </summary>
+/// <summary>Active pack for the current async flow (<see cref="AsyncLocal{T}"/>), so background tasks keep the pack selected when started; unset falls back to the default pack.</summary>
 public static class ThemePackRegistry
 {
     private static readonly AsyncLocal<ThemePack?> CurrentSlot = new();
@@ -364,19 +313,14 @@ public static class ThemePackRegistry
         return store.LoadDefault();
     }, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    /// <summary>The active pack for this async flow, or the default built-in pack.</summary>
     public static ThemePack Current => CurrentSlot.Value ?? DefaultPack.Value;
 
-    /// <summary>The built-in default pack (<c>high_fantasy</c>).</summary>
     public static ThemePack Default => DefaultPack.Value;
 
-    /// <summary>True when an explicit pack override is set in this flow.</summary>
     public static bool HasOverride => CurrentSlot.Value is not null;
 
-    /// <summary>Sets the active pack for the current async flow (null resets to default).</summary>
     public static void Set(ThemePack? pack) => CurrentSlot.Value = pack;
 
-    /// <summary>Restores the previous active pack on dispose (scope helper for tests/tools).</summary>
     public static IDisposable Use(ThemePack? pack)
     {
         ThemePack? previous = CurrentSlot.Value;

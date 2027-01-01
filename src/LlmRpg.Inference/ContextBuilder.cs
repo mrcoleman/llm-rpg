@@ -4,43 +4,38 @@ using LlmRpg.Core.Models;
 
 namespace LlmRpg.Inference;
 
-// ContextBuilder (M3 T2.2, spec §13.4 / §13.5 / §5.2): renders the per-turn
-// CONTEXT block the dialogue engine passes alongside the §13.3 system prompt.
-// Every conversation turn carries the triggered flags, the active quests, the
-// dungeon list + selectable themes, the focused quest's description and the
-// last few dialogs between this NPC and the player about that quest (§13.4) —
-// built from the LIVE save-state records (§5.2: campaign/party/inventory/
-// world/story-arc), so the NPC can only cite what the context passes (D13/R6).
+// ContextBuilder (spec §13.4 / §13.5 / §5.2): renders the per-turn CONTEXT
+// block the dialogue engine passes alongside the §13.3 system prompt —
+// triggered flags, active quests, the dungeon list + selectable themes,
+// the focused quest's description and the last few dialogs about it,
+// built from the LIVE save-state records (§5.2), so the NPC can only cite
+// what the context passes.
 //
-// Block order: world → story (M8 story/dialogue depth: chapter progress +
-// dialogue stage) → flags → quests → dungeons → themes → quest_focus (when
-// applicable) → player → progress (when applicable). The §13.4 example shows
-// no <story>/<progress> block — <story> is the campaign's book-progress
-// summary and <progress> is the focused dungeon's runtime summary (D13);
-// <progress> stays appended LAST after <player>, the one placement choice the
-// example leaves open.
+// Block order: world → story (chapter progress + dialogue stage) → flags
+// → quests → dungeons → themes → quest_focus (when applicable) → player
+// → progress (when applicable; stays appended LAST after <player>).
 //
-// PURE + DETERMINISTIC (the InventoryOps / DialogMemory precedent): Build
-// never mutates the input records, touches no RNG/clock/IO, and logs NOTHING
-// — the caller (T2.7/T3.3) warns via the engine log when EstimateTokens
-// exceeds the ~600-token budget (§18's alert). Same input → same string.
+// PURE + DETERMINISTIC: Build never mutates the input records, touches no
+// RNG/clock/IO, and logs NOTHING — the caller warns via the engine log
+// when EstimateTokens exceeds the ~600-token budget (§18's alert). Same
+// input → same string.
 
 /// <summary>
-/// The input of one <see cref="ContextBuilder.Build"/> call: the live
-/// campaign state (§5.2 save model — the records <c>SaveRepository</c> reads)
-/// plus this turn's dialog focus (topic id D7, optional free text, optional
-/// focused-quest dialog, optional focused-dungeon runtime state D13).
+/// The input of one ContextBuilder.Build call: the live campaign state
+/// (§5.2 save model — the records SaveRepository reads) plus this turn's
+/// dialog focus (topic id, optional free text, optional focused-quest
+/// dialog, optional focused-dungeon runtime state).
 /// </summary>
 /// <param name="Meta">The campaign metadata (<c>campaign.json</c>) — day/time for <c>&lt;world&gt;</c>.</param>
 /// <param name="Party">The party roster (<c>party.json</c>) — <c>Active</c> levels feed <c>party_avg_level</c>.</param>
 /// <param name="Inventory">The inventory (<c>inventory.json</c>) — gold/shards for <c>&lt;world&gt;</c>.</param>
 /// <param name="World">The world state (<c>world.json</c>) — flags, quest entries and the dungeon index.</param>
-/// <param name="Arc">The story arc (<c>story/arc.json</c>), or null — quest titles/descriptions/flag names degrade gracefully without it (documented per block).</param>
-/// <param name="RecentQuestDialog">The quest-scoped dialog turns (§13.5's second store) for the focused quest — the caller passes the excerpt store's turns; Build renders the LAST <see cref="ContextBuilder.MaxRecentDialog"/> as-is (no QuestId re-filtering).</param>
-/// <param name="TopicId">The dialog topic id (D7) — one of "greet", "ask_dungeon_hint", "ask_quest", "request_work", "rumors", "farewell", "free". An unknown id is a PROGRAMMER error (throws), never model input.</param>
-/// <param name="FreeText">The player's free text (the §7 "Say something…" row), or null — <c>&lt;player&gt;</c> then renders an empty element (the topic's fixed message is the caller's concern, D7/T2.3+/T3.3).</param>
-/// <param name="FocusDungeonId">The focused dungeon's id (the <c>ask_dungeon_hint</c> topic), or null — <c>&lt;progress&gt;</c> falls back to <see cref="DungeonState.DungeonId"/> when this is null.</param>
-/// <param name="FocusDungeonState">The focused dungeon's runtime state (<c>dungeons/&lt;id&gt;.state.json</c>, D13), or null — no <c>&lt;progress&gt;</c> block is rendered (the scene guards the missing file).</param>
+/// <param name="Arc">The story arc (<c>story/arc.json</c>), or null — quest titles/descriptions/flag names degrade gracefully without it.</param>
+/// <param name="RecentQuestDialog">The quest-scoped dialog turns (§13.5's second store) for the focused quest — Build renders the LAST MaxRecentDialog as-is (no QuestId re-filtering).</param>
+/// <param name="TopicId">The dialog topic id — one of the seven D7 topic ids. An unknown id is a PROGRAMMER error (throws), never model input.</param>
+/// <param name="FreeText">The player's free text, or null — <c>&lt;player&gt;</c> then renders an empty element (the topic's fixed message is the caller's concern).</param>
+/// <param name="FocusDungeonId">The focused dungeon's id (the <c>ask_dungeon_hint</c> topic), or null — <c>&lt;progress&gt;</c> falls back to DungeonState.DungeonId.</param>
+/// <param name="FocusDungeonState">The focused dungeon's runtime state, or null — no <c>&lt;progress&gt;</c> block is rendered (the scene guards the missing file).</param>
 public sealed record DialogContextInput(
     CampaignMeta Meta,
     PartyFile Party,
@@ -55,8 +50,8 @@ public sealed record DialogContextInput(
 
 /// <summary>
 /// The §13.4 context-block builder: renders the XML context every dialogue
-/// turn passes — <c>&lt;world&gt;</c>, <c>&lt;story&gt;</c> (M8 story/dialogue
-/// depth: chapter progress + stage), <c>&lt;flags&gt;</c>, <c>&lt;quests&gt;</c>,
+/// turn passes — <c>&lt;world&gt;</c>, <c>&lt;story&gt;</c> (chapter
+/// progress + stage), <c>&lt;flags&gt;</c>, <c>&lt;quests&gt;</c>,
 /// <c>&lt;dungeons&gt;</c>, <c>&lt;themes&gt;</c>, <c>&lt;quest_focus&gt;</c>
 /// (quest topics only), <c>&lt;player&gt;</c> and <c>&lt;progress&gt;</c>
 /// (focused-dungeon runtime state only) — from the live save-state records.
@@ -65,49 +60,39 @@ public sealed record DialogContextInput(
 /// <para>
 /// <b>Format</b>: LF line endings, two-space indent per nesting level, one
 /// element per line (the §13.4 example's wrapped attribute lines are NOT
-/// reproduced — the format is deterministic and simple, not prettified).
-/// Leaf rows (<c>&lt;world/&gt;</c>, <c>&lt;f/&gt;</c>, <c>&lt;d/&gt;</c>,
-/// <c>&lt;t/&gt;</c>, <c>&lt;progress/&gt;</c>) are self-closing; containers
-/// (<c>&lt;flags&gt;</c>, <c>&lt;quests&gt;</c>, <c>&lt;dungeons&gt;</c>,
-/// <c>&lt;themes&gt;</c>, <c>&lt;quest_focus&gt;</c>,
-/// <c>&lt;recent_dialog&gt;</c>, <c>&lt;player&gt;</c>) use start/end pairs —
-/// empty <c>&lt;flags&gt;</c>/<c>&lt;quests&gt;</c>/<c>&lt;dungeons&gt;</c>/
+/// reproduced). Leaf rows (<c>&lt;world/&gt;</c>, <c>&lt;f/&gt;</c>,
+/// <c>&lt;d/&gt;</c>, <c>&lt;t/&gt;</c>, <c>&lt;progress/&gt;</c>) are
+/// self-closing; containers use start/end pairs — empty
+/// <c>&lt;flags&gt;</c>/<c>&lt;quests&gt;</c>/<c>&lt;dungeons&gt;</c>/
 /// <c>&lt;themes&gt;</c> still render (the block's presence tells the model
-/// "this section exists, it is empty"), while <c>&lt;quest_focus&gt;</c> and
-/// its <c>&lt;recent_dialog&gt;</c> are OMITTED when there is nothing to
-/// carry (documented per block). <see cref="Build"/> emits a trailing
-/// newline after the last block.
+/// "this section exists, it is empty"), while <c>&lt;quest_focus&gt;</c>
+/// and its <c>&lt;recent_dialog&gt;</c> are OMITTED when there is nothing
+/// to carry. Build emits a trailing newline after the last block.
 /// </para>
 /// <para>
 /// <b>Truncation</b> (the caps are §13.4's budget lever): <c>&lt;flags&gt;</c>
-/// keeps the LAST <see cref="MaxFlags"/> entries — flags append in firing
-/// order (set_flag/runner/D12-merge all append), so the list TAIL is the
-/// newest; rendering the tail window closest honours §13.4's "newest first"
-/// intent (kept rows render in list order — newest-FIRST is not knowable from
-/// a plain list). <c>&lt;quests&gt;</c> and <c>&lt;dungeons&gt;</c> keep the
-/// FIRST <see cref="MaxQuests"/> / <see cref="MaxDungeons"/> entries (world/
-/// index order ≈ story order). <c>&lt;recent_dialog&gt;</c> keeps the LAST
-/// <see cref="MaxRecentDialog"/> turns (§13.5's last-5 excerpts), in list
-/// order. <c>&lt;themes&gt;</c> is NEVER capped — the full
-/// <see cref="ThemeCatalog.V1"/>.
+/// keeps the LAST MaxFlags entries — flags append in firing order (the tail
+/// is the newest; kept rows render in list order — newest-FIRST is not
+/// knowable from a plain list). <c>&lt;quests&gt;</c> and
+/// <c>&lt;dungeons&gt;</c> keep the FIRST MaxQuests / MaxDungeons entries
+/// (world/index order ≈ story order). <c>&lt;recent_dialog&gt;</c> keeps
+/// the LAST MaxRecentDialog turns, in list order. <c>&lt;themes&gt;</c> is
+/// NEVER capped — the full ThemeCatalog.V1.
 /// </para>
 /// <para>
 /// <b>Escaping</b>: attribute values AND text content escape <c>&amp; &lt; &gt;
-/// "</c> (plus <c>'</c> in attributes) — one helper pair, <c>&amp;</c> always
-/// replaced first.
+/// "</c> (plus <c>'</c> in attributes) — <c>&amp;</c> always replaced first.
 /// </para>
 /// <para>
-/// <b>Logging</b>: Build logs NOTHING. The caller (T2.7/T3.3) compares
-/// <see cref="EstimateTokens"/> against the ~600-token dialog budget and
-/// warns via the engine log (§18's alert).
+/// <b>Logging</b>: Build logs NOTHING. The caller compares EstimateTokens
+/// against the ~600-token dialog budget and warns via the engine log
+/// (§18's alert).
 /// </para>
 /// </remarks>
 public static class ContextBuilder
 {
-    // ==================================================================
     // §13.4 caps + format tunables — ONE constants block ("the caps above
     // are the lever", §13.4's budget note).
-    // ==================================================================
 
     /// <summary>Max <c>&lt;f&gt;</c> rows in <c>&lt;flags&gt;</c> (§13.4) — the LAST entries survive (firing order: the tail is the newest).</summary>
     public const int MaxFlags = 40;
@@ -128,44 +113,36 @@ public static class ContextBuilder
     ];
 
     /// <summary>
-    /// The quest statuses the D7 focus rule accepts (M4 T4.2 extension —
-    /// memory-only, no quest-state coupling): <c>active</c> plus
-    /// <c>ready_to_turn_in</c>. <c>QuestOps.EvaluateQuests</c>
-    /// promotes the current story quest to <c>ready_to_turn_in</c> once its
-    /// flags fire (M4 T1.2/T3.1), and §11.3 step 4's Ruler conversation
-    /// happens in exactly that state — the M3 rule ("active" only) would
-    /// drop <c>&lt;quest_focus&gt;</c>, <c>&lt;recent_dialog&gt;</c> and
-    /// the §13.5 tag for that turn. The two mirrors
-    /// (<c>RaonDialogueEngine.FocusedQuestId</c> and
-    /// <c>DialogScene.FindFocusQuest</c>) carry the IDENTICAL predicate —
-    /// change all three together.
+    /// The quest statuses the D7 focus rule accepts (memory-only, no
+    /// quest-state coupling): <c>active</c> plus <c>ready_to_turn_in</c> —
+    /// QuestOps.EvaluateQuests promotes the current story quest to
+    /// <c>ready_to_turn_in</c> once its flags fire, and §11.3 step 4's
+    /// Ruler conversation happens in exactly that state. The mirrors
+    /// (RaonDialogueEngine.FocusedQuestId and DialogScene.FindFocusQuest)
+    /// carry the IDENTICAL predicate — change all three together.
     /// </summary>
     private static readonly string[] FocusStatuses = ["active", "ready_to_turn_in"];
 
     /// <summary>
-    /// The topics that pass <c>&lt;quest_focus&gt;</c> (D12's quest-heavy
-    /// set): asking about a quest and requesting work. <c>ask_dungeon_hint</c>
-    /// does NOT — its focus is the DUNGEON (<c>&lt;progress&gt;</c>; §7's hint
-    /// flow rides <c>&lt;dungeons&gt;</c>/<c>&lt;quests&gt;</c>/pending flags).
+    /// The topics that pass <c>&lt;quest_focus&gt;</c> (the quest-heavy
+    /// set): asking about a quest and requesting work.
+    /// <c>ask_dungeon_hint</c> does NOT — its focus is the DUNGEON
+    /// (<c>&lt;progress&gt;</c>).
     /// </summary>
     private static readonly string[] QuestFocusTopics = ["ask_quest", "request_work"];
 
-    // ==================================================================
     // Public surface.
-    // ==================================================================
 
     /// <summary>
     /// Builds the §13.4 context block for one dialogue turn. PURE and
-    /// DETERMINISTIC: the input records are never mutated, no IO/RNG/clock is
-    /// touched, nothing is logged, and the same input always produces the
-    /// same string. Block order: world → story → flags → quests → dungeons →
-    /// themes → quest_focus (quest topics only) → player → progress
-    /// (focused-dungeon runtime state only).
+    /// DETERMINISTIC: the input records are never mutated, no IO/RNG/clock
+    /// is touched, nothing is logged, and the same input always produces
+    /// the same string. Block order: world → story → flags → quests →
+    /// dungeons → themes → quest_focus (quest topics only) → player →
+    /// progress (focused-dungeon runtime state only).
     /// </summary>
-    /// <param name="input">The turn's context input — see <see cref="DialogContextInput"/>.</param>
-    /// <returns>The context block text (ends with a trailing newline).</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="input"/> or one of its required members (Meta/Party/Inventory/World/RecentQuestDialog/TopicId) is null — a programmer error, never model input.</exception>
-    /// <exception cref="ArgumentException"><paramref name="input.TopicId"/> is not one of the seven D7 topic ids — a programmer error, named in the message.</exception>
+    /// <exception cref="ArgumentNullException">The input or one of its required members is null — a programmer error, never model input.</exception>
+    /// <exception cref="ArgumentException">The TopicId is not one of the seven D7 topic ids — a programmer error, named in the message.</exception>
     public static string Build(DialogContextInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -205,9 +182,9 @@ public static class ContextBuilder
             AppendProgress(sb, input, input.FocusDungeonState);
         }
 
-        // M8 story/dialogue depth: the last line is a plain-language reminder
-        // right before generation (after the XML) — the small model otherwise
-        // mirrors its previous assistant reply or answers with a generic line.
+        // The last line is a plain-language reminder right before
+        // generation (after the XML) — the small model otherwise mirrors
+        // its previous assistant reply or answers with a generic line.
         // The <player> element above carries the exact question/topic.
         sb.Append("Answer the <player> question above in character, in fresh wording, directly addressing that question and topic; do not repeat your previous reply.\n");
 
@@ -217,22 +194,16 @@ public static class ContextBuilder
     /// <summary>
     /// The documented token estimate: <c>ceil(chars / 4)</c> — a heuristic
     /// (≈4 characters per token), NOT a real tokenizer count. The caller
-    /// (T2.7/T3.3) warns via the engine log when the estimate exceeds the
-    /// ~600-token dialog budget (§18's alert). Monotone non-decreasing in the
-    /// input length.
+    /// warns via the engine log when the estimate exceeds the ~600-token
+    /// dialog budget (§18's alert).
     /// </summary>
-    /// <param name="context">The context text to estimate.</param>
-    /// <returns>The estimated token count.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="context"/> is null — a programmer error.</exception>
     public static int EstimateTokens(string context)
     {
         ArgumentNullException.ThrowIfNull(context);
         return (context.Length + 3) / 4; // ceil(chars / 4)
     }
 
-    // ==================================================================
     // Block appenders — one per §13.4 block, in example order.
-    // ==================================================================
 
     /// <summary>
     /// <c>&lt;world day time gold shards party_avg_level/&gt;</c> — day/time
@@ -270,11 +241,8 @@ public static class ContextBuilder
 
     /// <summary>
     /// Resolves the campaign's dialogue stage from a context input (the
-    /// dialog engine's path; equivalent to <see cref="ResolveStage(StoryArcFile?, WorldState)"/>).
+    /// dialog engine's path; equivalent to ResolveStage(arc, world)).
     /// </summary>
-    /// <param name="input">The turn's context input.</param>
-    /// <returns>The resolved <see cref="CampaignStage"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="input"/> or its World is null.</exception>
     public static CampaignStage ResolveStage(DialogContextInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -383,13 +351,13 @@ public static class ContextBuilder
 
     /// <summary>
     /// <c>&lt;story chapter="…" chapters="…" completed="…" stage="…"&gt;</c>
-    /// — the campaign's book-progress block (M8 story/dialogue depth): the
-    /// current chapter number, the total story chapters, how many chapters
-    /// the party has completed and the dialogue stage (<c>opening</c> /
-    /// <c>early</c> / <c>late</c> / <c>final</c> / <c>complete</c>), plus
-    /// one <c>&lt;done&gt;</c> row per completed chapter and a
-    /// <c>&lt;current&gt;</c> row for the chapter in play. Lets every NPC
-    /// color their answer by the party's actual place in the story.
+    /// — the campaign's book-progress block: the current chapter number,
+    /// the total story chapters, how many chapters the party has completed
+    /// and the dialogue stage (<c>opening</c> / <c>early</c> / <c>late</c> /
+    /// <c>final</c> / <c>complete</c>), plus one <c>&lt;done&gt;</c> row per
+    /// completed chapter and a <c>&lt;current&gt;</c> row for the chapter
+    /// in play. Lets every NPC color their answer by the party's actual
+    /// place in the story.
     /// </summary>
     private static void AppendStory(StringBuilder sb, DialogContextInput input)
     {
@@ -656,23 +624,17 @@ public static class ContextBuilder
     }
 
     /// <summary>
-    /// <c>&lt;quest_focus&gt;</c> — ONLY for the D12 quest-heavy topics
-    /// (<see cref="QuestFocusTopics"/>). The focused quest is the FIRST
-    /// VISIBLE quest in world order whose status is in
-    /// <see cref="FocusStatuses"/> — <c>active</c> (D7 — the M3 reading) or
-    /// <c>ready_to_turn_in</c> (the M4 T4.2 extension, memory-only: the
-    /// §11.3 step 4 Ruler turn runs with the story quest
-    /// <c>ready_to_turn_in</c>, so the M3 "active" filter alone would drop
-    /// the focus block and its <c>&lt;recent_dialog&gt;</c> for that turn).
-    /// Content joins from the arc. When none exists the block is OMITTED
-    /// entirely (the documented degradation — there is nothing to focus
-    /// on). Inside: the focused quest's description (self-closing
-    /// <c>&lt;quest&gt;</c> when the arc carries none) +
-    /// <c>&lt;recent_dialog&gt;</c> — the LAST
-    /// <see cref="MaxRecentDialog"/> entries of the input's quest-scoped
-    /// turns, in list order (who = "player" | npc_id per
-    /// <see cref="DialogTurn.Who"/>); the element is OMITTED when there are
-    /// no turns.
+    /// <c>&lt;quest_focus&gt;</c> — ONLY for the quest-heavy topics
+    /// (QuestFocusTopics). The focused quest is the FIRST VISIBLE quest in
+    /// world order whose status is in FocusStatuses (<c>active</c> or
+    /// <c>ready_to_turn_in</c> — §11.3 step 4's Ruler turn runs with the
+    /// story quest <c>ready_to_turn_in</c>). Content joins from the arc.
+    /// When none exists the block is OMITTED entirely. Inside: the
+    /// focused quest's description (self-closing <c>&lt;quest&gt;</c> when
+    /// the arc carries none) + <c>&lt;recent_dialog&gt;</c> — the LAST
+    /// MaxRecentDialog entries of the input's quest-scoped turns, in list
+    /// order (who = "player" | npc_id per DialogTurn.Who); the element is
+    /// OMITTED when there are no turns.
     /// </summary>
     private static void AppendQuestFocus(StringBuilder sb, DialogContextInput input)
     {
@@ -723,9 +685,8 @@ public static class ContextBuilder
 
     /// <summary>
     /// <c>&lt;player topic="…"&gt;</c> — the topic id attribute + the
-    /// player's message: <see cref="DialogContextInput.FreeText"/> when
-    /// present, else an EMPTY element (the topic's fixed player message is
-    /// the caller's concern — D7's tunable constants, T2.3+/T3.3; Build
+    /// player's message: FreeText when present, else an EMPTY element (the
+    /// topic's fixed player message is the caller's concern — Build
     /// renders what the input gives).
     /// </summary>
     private static void AppendPlayer(StringBuilder sb, DialogContextInput input)
@@ -766,18 +727,15 @@ public static class ContextBuilder
         sb.Append("/>\n");
     }
 
-    // ==================================================================
     // Helpers.
-    // ==================================================================
 
-    /// <summary>True when the topic passes <c>&lt;quest_focus&gt;</c> (D12's quest-heavy set).</summary>
+    /// <summary>True when the topic passes <c>&lt;quest_focus&gt;</c> (the quest-heavy set).</summary>
     private static bool IsQuestTopic(string topicId) =>
         QuestFocusTopics.Contains(topicId, StringComparer.Ordinal);
 
     /// <summary>
-    /// Escapes XML TEXT content: <c>&amp; &lt; &gt; "</c> (the card's escape
-    /// set applies to text content too; the replacement order matters —
-    /// <c>&amp;</c> first, or the escapes double-escape).
+    /// Escapes XML TEXT content: <c>&amp; &lt; &gt; "</c> — the replacement
+    /// order matters (<c>&amp;</c> first, or the escapes double-escape).
     /// </summary>
     private static string EscapeText(string value) =>
         value

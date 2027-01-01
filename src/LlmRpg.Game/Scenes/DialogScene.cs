@@ -325,9 +325,12 @@ public sealed class DialogScene : ITownScene
         _header.Gold = _host.TownState.Inventory?.Gold ?? 0;
         _header.AmberShards = _host.TownState.Inventory?.AmberShards ?? 0;
         _header.Draw(ctx);
+        // HeaderBar draws its fill only; border it here so its text is not bare.
+        GothicUi.DrawBorder(ctx.Batch, ctx.Pixel, _header.Bounds, UiKit.BorderThickness, UiKit.BorderColor);
 
         DrawPortrait(ctx);
         DrawTranscript(ctx);
+        DrawHintPanel(ctx);
         _hint.Draw(ctx);
         batch.End();
     }
@@ -375,6 +378,9 @@ public sealed class DialogScene : ITownScene
         int stripHeight = 2 * NameplatePadding + (int)Math.Ceiling(rows * lineHeight);
         Rectangle strip = new(b.X, b.Bottom - stripHeight, b.Width, stripHeight);
         ctx.Batch.Draw(ctx.Pixel, strip, new Color(0, 0, 0, NameplateAlpha));
+        // Border the nameplate strip itself so the speaker name/role are not
+        // bare over the portrait art (NameplatePadding clears the border).
+        GothicUi.DrawBorder(ctx.Batch, ctx.Pixel, strip, UiKit.BorderThickness, UiKit.BorderColor);
         float cx = b.X + b.Width / 2f;
         float y = strip.Y + NameplatePadding;
         DrawCentered(ctx, _speakerName, cx, y, UiKit.PrimaryTextColor);
@@ -400,6 +406,41 @@ public sealed class DialogScene : ITownScene
             }
             y += lineHeight;
         }
+    }
+
+    /// <summary>
+    /// Bordered panel behind the hint line, sized to the ellipsized hint
+    /// HintStrip draws (left-anchored at its bounds, bottom-anchored at
+    /// Bounds.Bottom - LineSpacing). HintStrip itself draws text only.
+    /// </summary>
+    private void DrawHintPanel(UiRenderContext ctx)
+    {
+        if (_hint.Text.Length == 0)
+        {
+            return;
+        }
+
+        string text = UiKit.Ellipsize(ctx.Font, _hint.Text, _hint.Bounds.Width);
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        const int padX = 10;
+        const int padY = 2;
+        float y = _hint.Bounds.Bottom - ctx.Font.LineSpacing;
+        int panelX = _hint.Bounds.X - padX;
+        int panelWidth = (int)Math.Ceiling(ctx.Font.MeasureString(text).X) + 2 * padX;
+        if (panelWidth > VirtualScreen.Width - panelX)
+        {
+            panelWidth = VirtualScreen.Width - panelX;
+        }
+
+        int panelHeight = ctx.Font.LineSpacing + 2 * padY;
+        UiKit.DrawBox(
+            ctx.Batch, ctx.Pixel,
+            new Rectangle(panelX, (int)Math.Round(y) - padY, panelWidth, panelHeight),
+            UiKit.CeilingBandColor, UiKit.BorderColor);
     }
 
     private static void DrawCovered(UiRenderContext ctx, Texture2D texture, Rectangle destination)

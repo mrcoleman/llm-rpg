@@ -7,106 +7,21 @@ using LlmRpg.Core.Rng;
 
 namespace LlmRpg.Core.Story;
 
-// ChroniclerArcGenerator (M6 T1.2, spec §6.1–§6.3, §12.3, §13.2, §13.8,
-// §15.3; D5, D6, D7, D8, D10, D11, D14, D15): the real IArcGenerator. One
-// model call per quest over the synchronous IArcCallClient seam (D1/D2):
-//   - arc length N is chosen by the GAME (D5): the stub's stream-999 draw
-//     new SeededRng(SeededRng.Mix(request.Seed, 999)).NextInt(4, 9);
-//   - call 1 (k = 0) sends Call1Context (castle catalog, theme lines,
-//     target level, D7 reward band, arc length) and requires the FIRST action
-//     to be set_flag "castle_variant" with a CastleCatalog id string (the
-//     pick locks on success, D6) plus one add_quest;
-//   - calls 2..N-1 send QuestContext (prior summaries + locked variant) and
-//     require one add_quest;
-//   - call N sends the boss-pool QuestContext and requires one add_quest
-//     carrying a catalog boss_id; the final quest's theme is forced to the
-//     boss's theme and its dungeon id rewritten (D10, boss-first alignment);
-//   - every call has MaxAttempts = 3 attempts; the per-call seed is
-//     SeededRng.Mix(SeededRng.Mix(request.Seed, k), attempt) (D6 — attempt 0
-//     is the spec's base seed); parse/validation failures and client throws
-//     retry, then exhaust to ChroniclerGenerationException (quest index +
-//     attempt count);
-//   - each successful call fires the optional progress callback with
-//     "Quest {k+1} of {N} written…" (D14).
-//
-// PARSE STEP (reconciled at dispatch — ActionValidator is DIALOG-mode only
-// and unconditionally rejects the string set_flag / castle_variant pick):
-// this generator parses the raw JSON action array itself with
-// System.Text.Json and enforces the chronicler-mode rules. Accepted wire
-// shape (the §13.2 action-array protocol + the CampaignModels.Quest JSON
-// field names):
-//   - array of action objects with "type":
-//       set_flag        { "flag": string, "value": bool|string } (advisory
-//                         except call 1's first-action castle_variant pick);
-//       add_quest       { "quest": <quest object> } — exactly ONE per call;
-//       create_dungeon  { "theme_id", "floors", "name"? } — parsed/advisory
-//                         and IGNORED (D15);
-//     unknown action types or malformed JSON fail the attempt.
-//   - quest object fields (matching CampaignModels.Quest/QuestReward):
-//       "id"          optional string (kept iff ^[a-z0-9_]{1,64}$ and unique
-//                     across the arc, else q_{k+1});
-//       "title"       required non-empty string;
-//       "description" required non-empty string;
-//       "dungeon"     required string dg_<theme>_<NN> whose theme is in
-//                     ThemeCatalog.V1 (unparseable/unknown -> retry); the
-//                     emitted id is canonical dg_{effectiveTheme}_{k+1:00};
-//       "floors"      optional integer, clamped 1..4; missing/non-integer
-//                     -> default 2;
-//       "flags"       required 1..4 objects { "name", "purpose"
-//                     (chest|door|teleport|monster), "detail"? };
-//       "reward"      required { "gold": integer, "items": [ { "item_id",
-//                     "qty" } ]? };
-//       "boss_id"     string|null — final quest requires a BossCatalog.All
-//                     id (else retry); non-final quests are stripped to null
-//                     (D11);
-//       "new_dungeon" optional object — parsed/advisory and IGNORED (D15).
-//     Unknown extra JSON fields are tolerated.
-//   - LLM wire quirk tolerance: catalog id strings (call-1 castle_variant
-//     value and final quest boss_id) occasionally arrive over-escaped, so
-//     raw JSON "value":"\"royal\"" deserializes to '"royal"' with literal
-//     quote characters. Both are stripped of enclosing quote/backslash
-//     noise before the catalog membership check, which still rejects any
-//     unknown/invalid id.
-//
-// D7 retry/clamp split: attempts 0 and 1 are strict — out-of-band gold or
-// an unknown/out-of-pool reward item invalidates the attempt and retries.
-// On the FINAL attempt (MaxAttempts - 1) out-of-band gold clamps into
-// [0, 40 * StatMultiplier(StoryLevel(k))] and unknown reward items are
-// stripped instead. Other failure classes (parse, missing add_quest,
-// invalid castle pick, invalid dungeon theme, bad boss) still exhaust to
-// ChroniclerGenerationException on the final attempt.
-//
-// D15: create_dungeon actions and inline new_dungeon blocks are advisory
-// only — this generator parses/tolerates them and ignores their content.
-// The dungeon carve stays factory-side (CampaignFactory carves each quest's
-// dungeon from the normalized Quest: dungeon id theme + top-level Floors).
-//
-// D2: the seam is synchronous; Generate blocks on the calling thread and
-// callers MUST run it off the render thread (the Game loading scene owns
-// that). Same request + same client script -> identical arc (record/list
-// equality caveat: STJ re-serialization equality, the ArcTests pattern).
+// One model call per quest over IArcCallClient. Replies are parsed here
+// (ActionValidator is dialog-mode only): exactly one add_quest per call,
+// up to three attempts, then ChroniclerGenerationException. Call 1 must
+// open with set_flag "castle_variant"; the final quest must carry a
+// catalog boss_id and is aligned to the boss's theme. On the final
+// attempt, out-of-band gold clamps and out-of-pool items are stripped
+// instead of retrying. Generate is synchronous: call off the render thread.
 
-/// <summary>
-/// Thrown when <see cref="ChroniclerArcGenerator"/> exhausts its
-/// <c>MaxAttempts</c> retries for one quest (M6 T1.2, D6 → D4 fallback). The
-/// message and properties name the failing 0-based <see cref="QuestIndex"/>
-/// and the <see cref="Attempts"/> spent.
-/// </summary>
+/// <summary>Thrown when a quest's call exhausts its retry cap; names the quest index and attempts spent.</summary>
 public sealed class ChroniclerGenerationException : Exception
 {
-    /// <summary>The 0-based index of the quest whose call exhausted its attempts.</summary>
     public int QuestIndex { get; }
 
-    /// <summary>The number of attempts spent on that quest (the retry cap).</summary>
     public int Attempts { get; }
 
-    /// <summary>
-    /// Creates the exhaustion exception naming the quest index, the attempt
-    /// count and the last failure reason.
-    /// </summary>
-    /// <param name="questIndex">The 0-based quest index k.</param>
-    /// <param name="attempts">The number of attempts spent.</param>
-    /// <param name="reason">The last attempt's failure detail.</param>
     public ChroniclerGenerationException(int questIndex, int attempts, string reason)
         : base(string.Format(
             CultureInfo.InvariantCulture,
@@ -121,118 +36,69 @@ public sealed class ChroniclerGenerationException : Exception
 }
 
 /// <summary>
-/// The real <see cref="IArcGenerator"/> (M6 T1.2): drives one Chronicler
-/// model call per quest over <see cref="IArcCallClient"/>, parses and
-/// normalizes each reply (D7/D8/D10/D11/D15), retries up to three attempts
-/// per call (D6), locks the call-1 castle variant, aligns the final quest to
-/// its boss, reports progress after each quest (D14), and throws
-/// <see cref="ChroniclerGenerationException"/> on exhaustion.
+/// Drives one Chronicler model call per quest over <see cref="IArcCallClient"/>, normalizing each reply and retrying up to three attempts per call. Locks the call-1 castle variant and aligns the final quest to its boss.
 /// </summary>
-/// <remarks>
-/// <b>D2 threading contract:</b> <see cref="Generate"/> is synchronous and
-/// blocks while <see cref="IArcCallClient.Request"/> runs the model turns.
-/// Model-backed callers MUST invoke it off the render thread. The same
-/// request against the same client script produces an identical arc.
-/// </remarks>
+/// <remarks><see cref="Generate"/> is synchronous and blocks while the model runs; callers MUST invoke it off the render thread. The same request against the same client script produces an identical arc.</remarks>
 public sealed class ChroniclerArcGenerator : IArcGenerator
 {
-    // ==================================================================
-    // Tunables — ONE constants block (D5, D6, D7, D8, D14, D15).
-    // ==================================================================
 
-    /// <summary>The per-call retry cap (D6).</summary>
     private const int MaxAttempts = 3;
 
-    /// <summary>The Mix index of the game-chosen arc-length stream (D5 — same as the stub).</summary>
     private const long ArcStreamIndex = 999;
 
-    /// <summary>The minimum arc length, inclusive (§6.1).</summary>
     private const int ArcMinLength = 4;
 
-    /// <summary>The arc-length upper bound, exclusive (§6.1: 4–8 quests).</summary>
     private const int ArcMaxLengthExclusive = 9;
 
-    /// <summary>The floor-count lower bound, inclusive (D8).</summary>
     private const int MinFloors = 1;
 
-    /// <summary>The floor-count upper bound, inclusive (D8).</summary>
     private const int MaxFloors = 4;
 
-    /// <summary>The floor-count default when missing or non-integer (D8).</summary>
     private const int DefaultFloors = 2;
 
-    /// <summary>The quest-id regex; a proposed id outside it falls back to q_{k+1} (D8).</summary>
     private const string QuestIdPatternText = "^[a-z0-9_]{1,64}$";
 
-    /// <summary>The compiled D8 quest-id regex.</summary>
     private static readonly Regex QuestIdPattern = new(QuestIdPatternText, RegexOptions.Compiled);
 
-    /// <summary>The dungeon-id shape — parses the proposed theme prefix (D8).</summary>
     private static readonly Regex DungeonIdPattern = new(@"^dg_([a-z0-9_]+)_\d{2}$", RegexOptions.Compiled);
 
-    /// <summary>The D7 reward gold base cap: band max = base × StatMultiplier(StoryLevel(k)).</summary>
     private const int RewardGoldBaseCap = 40;
 
-    /// <summary>The chronicler call mode (§13.8).</summary>
     private const string ChroniclerMode = "chronicler";
 
-    /// <summary>The story-quest giver id (§6.1).</summary>
     private const string CastleRulerGiver = "castle_ruler";
 
-    /// <summary>The story-quest kind (§6.1).</summary>
     private const string StoryQuestKind = "story";
 
-    /// <summary>Quest 1's visible status (D10/D8).</summary>
     private const string ActiveStatus = "active";
 
-    /// <summary>Quests 2..N hidden status (D10/D8).</summary>
     private const string HiddenStatus = "hidden";
 
-    /// <summary>The fallback quest id format (D8): q_{k+1}.</summary>
     private const string FallbackQuestIdFormat = "q_{0}";
 
-    /// <summary>The canonical dungeon id format (D8): dg_{theme}_{k+1:00}.</summary>
     private const string DungeonIdFormat = "dg_{0}_{1:00}";
 
-    /// <summary>The progress line format (D14): "Quest {k+1} of {N} written…".</summary>
     private const string ProgressLineFormat = "Quest {0} of {1} written\u2026";
 
-    /// <summary>The D7 reward-band prompt line.</summary>
     private const string RewardBandFormat = "[0..{0}] gold; items from the chosen dungeon theme's item pool";
 
-    /// <summary>The castle-catalog line: id + display name + tone.</summary>
     private const string CastleLineFormat = "{0}: {1} — {2}";
 
-    /// <summary>The locked castle-variant context line.</summary>
     private const string LockedCastleFormat = "{0} ({1}) — {2}";
 
-    /// <summary>The theme-catalog line: id + display name + hook + item pool + chapter fit.</summary>
     private const string ThemeLineFormat = "{0}: {1} — {2}; items: {3}; suits: {4}";
 
-    /// <summary>The boss-pool line header for one theme (§15.3).</summary>
     private const string BossPoolLineFormat = "{0}: {1}";
 
-    /// <summary>The per-boss pool entry: id + display name.</summary>
     private const string BossEntryFormat = "{0} ({1})";
 
-    /// <summary>The prior-quest summary separator.</summary>
     private const string SummaryFormat = "{0}: {1}";
 
-    /// <summary>The client seam (D1/D2).</summary>
     private readonly IArcCallClient _client;
 
-    /// <summary>The optional per-quest progress callback (D14).</summary>
     private readonly Action<string>? _progress;
 
-    /// <summary>
-    /// Creates the Chronicler arc generator over <paramref name="client"/>.
-    /// </summary>
-    /// <param name="client">The model transport seam (D1/D2).</param>
-    /// <param name="progress">
-    /// Optional progress callback invoked after each successful call with
-    /// "Quest {k+1} of {N} written…" (D14); may be null.
-    /// </param>
-    /// <exception cref="ArgumentNullException"><paramref name="client"/> is null.</exception>
+    /// <summary>Creates the generator over <paramref name="client"/>; <paramref name="progress"/> is invoked after each successful call.</summary>
     public ChroniclerArcGenerator(IArcCallClient client, Action<string>? progress = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
@@ -241,14 +107,11 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
 
     /// <inheritdoc/>
     /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
-    /// <exception cref="ChroniclerGenerationException">
-    /// Any quest's call failed all <c>MaxAttempts</c> attempts (D6).
-    /// </exception>
+    /// <exception cref="ChroniclerGenerationException">A quest's call failed all attempts.</exception>
     public StoryArcFile Generate(ArcRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // D5: the GAME chooses the arc length via the stub's stream-999 draw.
         int arcLength = new SeededRng(SeededRng.Mix(request.Seed, ArcStreamIndex))
             .NextInt(ArcMinLength, ArcMaxLengthExclusive);
 
@@ -270,7 +133,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
             {
                 bool finalAttempt = attempt == MaxAttempts - 1;
 
-                // D6: per-call seed = Mix(Mix(campaignSeed, k), attempt).
                 long callSeed = SeededRng.Mix(SeededRng.Mix(request.Seed, k), attempt);
 
                 string context = BuildContext(
@@ -290,7 +152,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
                 }
                 catch (Exception ex)
                 {
-                    // D6: transport/client failures retry within the cap.
                     lastError = $"client threw {ex.GetType().Name}: {ex.Message}";
                     continue;
                 }
@@ -302,8 +163,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
                 {
                     if (k == 0)
                     {
-                        // D6: the castle variant locks only after call 1 succeeds
-                        // (a retry before that point re-picks freely).
                         lockedCastle = CastleCatalog.ById(pickedCastle!);
                     }
 
@@ -322,7 +181,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
             quests.Add(accepted);
             usedQuestIds.Add(accepted.Id);
 
-            // D14: plain progress line after each successful call.
             _progress?.Invoke(string.Format(
                 CultureInfo.InvariantCulture,
                 ProgressLineFormat,
@@ -332,8 +190,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
 
         return new StoryArcFile(lockedCastle!.Id, quests);
     }
-
-    // ---- Context composition ----
 
     private static IReadOnlyList<string> ComposeCastleLines() =>
         [.. CastleCatalog.All.Select(v => string.Format(
@@ -355,7 +211,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
 
     private static IReadOnlyList<string> ComposeBossPoolLines()
     {
-        // §15.3: BossCatalog.All grouped by theme, in theme-catalog order.
         var lines = new List<string>();
         foreach (ThemeDef theme in ThemeCatalog.V1)
         {
@@ -422,7 +277,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
             ComposeRewardBand(questIndex));
     }
 
-    /// <summary>The first sentence of <paramref name="text"/> (up to and including the first .!?); the full trimmed text when none exists.</summary>
     private static string FirstSentence(string text)
     {
         string trimmed = text.Trim();
@@ -437,8 +291,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
 
         return trimmed;
     }
-
-    // ---- Reply parsing + chronicler-mode validation + D7/D8 normalization ----
 
     private static bool TryParseReply(
         string? rawJsonArray,
@@ -549,7 +401,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
 
                     if (questIndex == 0 && actionIndex == 0)
                     {
-                        // D6 / §6.2: call 1 opens with the reserved castle pick.
                         if (flag != FlagRegistry.ReservedCastleVariant)
                         {
                             error = $"the first action must be set_flag '{FlagRegistry.ReservedCastleVariant}'";
@@ -588,7 +439,7 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
                     break;
                 }
                 case "create_dungeon":
-                    // D15: advisory only — parsed and IGNORED.
+                    // Advisory only — parsed and ignored.
                     break;
                 default:
                     error = $"action {actionIndex}: unknown chronicler action type '{type}'";
@@ -649,7 +500,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
         string title = titleRaw.Trim();
         string description = descriptionRaw.Trim();
 
-        // D8: validate the proposed dungeon id + theme prefix.
         if (!TryGetString(questElement, "dungeon", out string? proposedDungeon)
             || string.IsNullOrWhiteSpace(proposedDungeon))
         {
@@ -672,20 +522,17 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
             return false;
         }
 
-        // Flags (A.6 / §13.2): 1–4, unique non-empty names, valid purposes.
         if (!TryParseFlags(questElement, out IReadOnlyList<FlagDecl>? flags, out error))
         {
             return false;
         }
 
-        // Reward block (D7): parse raw gold + items first.
         if (!TryParseReward(
                 questElement, out int gold, out List<(string ItemId, int Qty)> rawItems, out error))
         {
             return false;
         }
 
-        // D10 / D11: boss handling. Final requires a catalog boss; non-final strips.
         BossDef? boss = null;
         if (isFinal)
         {
@@ -705,12 +552,9 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
             }
         }
 
-        // D10: boss-first alignment — the final quest's effective theme is
-        // the boss's theme; non-final quests use the validated dungeon theme.
         ThemeDef theme = isFinal ? ThemeCatalog.ById(boss!.ThemeId) : proposedTheme;
 
-        // D7: gold band [0, 40 * StatMultiplier(StoryLevel(k))]; strict on
-        // attempts 0..MaxAttempts-2, clamp on the final attempt.
+        // Gold band: strict except on the final attempt, where it clamps.
         int goldCap = RewardGoldCap(questIndex);
         if (gold < 0 || gold > goldCap)
         {
@@ -723,8 +567,7 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
             gold = Math.Clamp(gold, 0, goldCap);
         }
 
-        // D7: items restricted to the effective theme's item pool; strict on
-        // earlier attempts, strip unknown/out-of-pool items on the final one.
+        // Items must be in the effective theme's pool; strict except on the final attempt, where invalid items are stripped.
         var items = new List<InventoryItem>(rawItems.Count);
         foreach ((string itemId, int qty) in rawItems)
         {
@@ -743,10 +586,8 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
             items.Add(new InventoryItem(itemId, qty));
         }
 
-        // D8: floors — integer out of range clamps 1..4; missing/non-integer -> default 2.
         int floors = ParseFloors(questElement);
 
-        // D8: quest id kept iff regex + unique across the arc, else q_{k+1}.
         string questId;
         if (TryGetString(questElement, "id", out string? proposedId)
             && proposedId is not null
@@ -919,8 +760,7 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
                     }
                 }
 
-                // Malformed/unknown items are kept as invalid entries here so
-                // the D7 strict/final-attempt strip split applies uniformly.
+                // Keep malformed items as invalid entries so the final-attempt strip applies uniformly.
                 items.Add((itemId?.Trim() ?? string.Empty, qty));
             }
         }
@@ -941,12 +781,7 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
     }
 
     /// <summary>
-    /// Normalizes a catalog id string from the model wire: trims whitespace
-    /// and tolerates the LLM quirk of over-escaped quoted ids (raw JSON
-    /// <c>"\"royal\""</c> deserializes to <c>"royal"</c> including literal
-    /// quotes) by stripping enclosing quote/backslash noise from both ends.
-    /// Callers still validate against the catalog, so over-trimming cannot
-    /// invent an id.
+    /// Normalizes a catalog id from the model wire: trims whitespace and strips enclosing quote/backslash noise from over-escaped ids (e.g. raw JSON <c>"\"royal\""</c>). Callers still validate against the catalog.
     /// </summary>
     private static string NormalizeCatalogId(string raw)
     {
@@ -977,7 +812,6 @@ public sealed class ChroniclerArcGenerator : IArcGenerator
         return true;
     }
 
-    /// <summary>The D7 gold cap for quest <paramref name="questIndex"/>: 40 × StatMultiplier(StoryLevel(k)).</summary>
     private static int RewardGoldCap(int questIndex) =>
         (int)Math.Round(
             RewardGoldBaseCap * LevelScaling.StatMultiplier(LevelScaling.StoryLevel(questIndex)));

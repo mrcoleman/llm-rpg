@@ -9,20 +9,15 @@ namespace LlmRpg.Inference;
 /// see the NPC's spoken answer.
 /// </summary>
 /// <remarks>
-/// The generation prompt ends with <c>&lt;think&gt;\n</c>, so generation
-/// starts inside the thinking block; the model closes it with
-/// <c>&lt;/think&gt;</c> (token 259214) before the answer, and ends the turn
-/// with <c>&lt;|im_end|&gt;</c> (token 259202, also the EOS token). Thinking
-/// must never reach the player or the stored history.
-/// The sidecar backend does not need this: llama-server already splits
-/// reasoning_content from content.
+/// Generation starts inside a thinking block (prompt ends with
+/// <c>&lt;think&gt;</c>); the model closes it with <c>&lt;/think&gt;</c>
+/// before the answer. Thinking must never reach the player or stored
+/// history. The sidecar backend needs no stripping: llama-server already
+/// splits reasoning_content from content.
 /// </remarks>
 internal sealed class ThinkStripper
 {
-    /// <summary>
-    /// Control-token texts as decoded with <c>DecodeSpecialTokens = true</c>
-    /// (raon-1-nano GGUF vocab ids 259200–259215).
-    /// </summary>
+    // Control-token texts as decoded with DecodeSpecialTokens = true.
     private static readonly string[] ControlTokens =
     [
         "<|endoftext|>", "<|im_start|>", "<|im_end|>",
@@ -47,8 +42,7 @@ internal sealed class ThinkStripper
             var idx = _buffer.IndexOf(ThinkClose, StringComparison.Ordinal);
             if (idx < 0)
             {
-                // Still thinking — hold everything; thinking must not leak.
-                return [];
+                return []; // Still thinking — hold everything.
             }
             _buffer = _buffer[(idx + ThinkClose.Length)..];
             _closedThinking = true;
@@ -101,7 +95,6 @@ internal sealed class ThinkStripper
         return StripControlTokens(raw[(close + ThinkClose.Length)..]).Trim();
     }
 
-    /// <summary>Wraps a raw token stream, yielding only the answer.</summary>
     public static async IAsyncEnumerable<string> StripAsync(
         IAsyncEnumerable<string> source,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)

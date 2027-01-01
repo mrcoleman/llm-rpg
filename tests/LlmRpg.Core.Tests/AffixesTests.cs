@@ -6,27 +6,11 @@ using LlmRpg.Core.Rng;
 
 namespace LlmRpg.Core.Tests;
 
-/// <summary>
-/// M7 T1.5 suite — the §15.9 affix engine (D6 reconciliation: M7 owns
-/// the full system; T1.5 = the Core engine): the twelve-affix table is
-/// pinned EXACTLY (ids/names/kinds/Visual-column descriptors — the
-/// production contract, the T1.1 AllArtKeys precedent) with the effect
-/// shapes and magnitude BOUNDS (D7 tunables — never magic outputs); the
-/// seeded roll is deterministic (same campaign seed + spawn index →
-/// same stack) with a distinct seed per index/campaign; the normal carry
-/// rate stays ≈25% within tolerance over a large sample while the
-/// elite/boss bias stays ≥ it; stacking is bounded at two DISTINCT
-/// affixes (normal spawns never stack); the theme weighting favors
-/// matching themes (Infernal on ember, Glacial on frost, Radiant/Umbral
-/// on crypt — strict statistical bounds) and keeps every row reachable
-/// (the Tempest generic-fallback choice); the stat/resistance transform
-/// applies the declared deltas to the inputs' shape (percent bonuses
-/// sum across the stack, resistances land on the affix's own axis, the
-/// input is never mutated); the bonus-loot helper is deterministic and
-/// monotonic in the affix count; and the presentation data carries the
-/// name prefix, chip label and the §15.9 article handling ("An Infernal
-/// Goblin emerges!" vs "A Vicious Goblin emerges!").
-/// </summary>
+/// <summary>M7 T1.5 — the §15.9 affix engine: the twelve-affix table pinned
+/// exactly (ids/names/kinds/Visual descriptors), seeded roll determinism,
+/// statistical carry-rate/theme-weighting bounds (D7 tunables — never magic
+/// outputs), stacking limits, pure stat/resistance transforms, bonus-loot
+/// monotonicity and the presentation data (article handling).</summary>
 public static class AffixesTests
 {
     /// <summary>The manifest contract's snake_case stem rule (MonsterArtMapTests).</summary>
@@ -53,12 +37,9 @@ public static class AffixesTests
         InvalidInputsThrowNamingThem();
     }
 
-    /// <summary>
-    /// (a) The §15.9 table is the production contract: exactly twelve
-    /// rows, the pinned id/name/kind sequences in table order, the
-    /// Visual-column descriptors VERBATIM, unique snake_case ids, the
-    /// chip label = the affix name, and Find round-tripping every id.
-    /// </summary>
+    /// <summary>The §15.9 table is the production contract: twelve rows with
+    /// pinned id/name/kind sequences, Visual descriptors verbatim, unique
+    /// snake_case ids, chip label = affix name, Find round-tripping.</summary>
     private static void TablePinsTheProductionContract()
     {
         Checks.Equal(12, Affixes.All.Count, "the §15.9 table carries exactly twelve rows");
@@ -115,8 +96,6 @@ public static class AffixesTests
         Checks.Equal(12, Affixes.All.Select(a => a.Id).Distinct(StringComparer.Ordinal).Count(),
             "the twelve ids are unique");
 
-        // Find round-trips every id; null/unknown ids return null (the
-        // CombatAbilities.Find idiom).
         foreach (AffixDef affix in Affixes.All)
         {
             Checks.Equal(affix.Id, Affixes.Find(affix.Id)?.Id, $"Find('{affix.Id}') round-trips");
@@ -129,25 +108,16 @@ public static class AffixesTests
         VisualPayloadsCarryCues();
     }
 
-    /// <summary>
-    /// (a, cont.) The per-row EFFECT SHAPES — the §15.9 Effect column as
-    /// structure (which axis, which hook, which stat fields), with the
-    /// numeric magnitudes asserted as BOUNDS only (D7 tunables — the
-    /// house convention never pins magic outputs).
-    /// </summary>
+    /// <summary>The per-row effect shapes (§15.9 Effect column as structure);
+    /// magnitudes asserted as bounds only (D7 tunables — never magic outputs).</summary>
     private static void EffectShapesMatchTheTable()
     {
-        // Elemental rows: the element axis, the resistance on the affix's
-        // OWN axis, the on-hit hook (where the row carries one) and the
-        // vs-undead bonus (Radiant only).
         CheckElementalRow("infernal", "fire", StatusEffectKind.Burn, undeadBonus: false);
         CheckElementalRow("glacial", "ice", StatusEffectKind.Freeze, undeadBonus: false);
         CheckElementalRow("tempest", "volt", StatusEffectKind.Stun, undeadBonus: false);
         CheckElementalRow("radiant", "holy", hook: null, undeadBonus: true);
         CheckElementalRow("umbral", "dark", hook: null, undeadBonus: false);
 
-        // Physical rows: flat stat modifiers only — no element, no
-        // resistance, no status hooks, no enrage.
         CheckNoElementalEffects(Row("vicious"), "the 'vicious' row");
         Checks.Between(Row("vicious").Stats.AtkPercent, 1, 100, "the 'vicious' row: +ATK percent");
         Checks.Between(Row("vicious").Stats.CrtPoints, 1, 50, "the 'vicious' row: +CRT points");
@@ -184,8 +154,6 @@ public static class AffixesTests
         Checks.Equal(0, Row("swift").Stats.HpPercent, "the 'swift' row: no Hp delta");
         Checks.Equal(0, Row("swift").StatusHooks.Count, "the 'swift' row: no status hooks");
 
-        // Behavioral rows: battle-scoped hooks / the conditional Enraged
-        // buff — NO unconditional stat deltas (the buffs are T2.4's job).
         CheckNoElementalEffects(Row("enraged"), "the 'enraged' row");
         Checks.Equal(new AffixStatBonus(0, 0, 0, 0, 0, 0), Row("enraged").Stats,
             "the 'enraged' row: no unconditional stat deltas");
@@ -219,13 +187,8 @@ public static class AffixesTests
         Checks.True(Row("cursed").Enrage is null, "the 'cursed' row: no enrage hook");
     }
 
-    /// <summary>
-    /// One Elemental row: the element axis, the resistance on the affix's
-    /// OWN axis (the CharacterResistances vocabulary), the positive
-    /// bounds on the magnitudes, the optional on-hit hook (the
-    /// battle-scoped StatusEffectKind + a chance in (0, 1]) and the
-    /// optional vs-undead bonus (Radiant only).
-    /// </summary>
+    /// <summary>One Elemental row: element axis, resistance on the affix's OWN
+    /// axis, positive magnitude bounds, optional on-hit hook + vs-undead bonus.</summary>
     private static void CheckElementalRow(string id, string element, StatusEffectKind? hook, bool undeadBonus)
     {
         AffixDef affix = Row(id);
@@ -258,7 +221,6 @@ public static class AffixesTests
         }
     }
 
-    /// <summary>The physical/behavioral rows carry no elemental effects at all.</summary>
     private static void CheckNoElementalEffects(AffixDef affix, string at)
     {
         Checks.True(affix.BonusDamageElement is null, $"{at}: no elemental damage bonus");
@@ -267,11 +229,8 @@ public static class AffixesTests
         Checks.Equal(0, affix.ResistanceMagnitude, $"{at}: no resistance magnitude");
     }
 
-    /// <summary>
-    /// (a, cont.) Every row's Visual payload carries at least one cue
-    /// (tint/particle/aura/enlarged — the §15.9 Visual column is never
-    /// empty) and the enlarged hint is brute-only.
-    /// </summary>
+    /// <summary>Every row's Visual payload carries at least one cue and the
+    /// enlarged hint is brute-only.</summary>
     private static void VisualPayloadsCarryCues()
     {
         foreach (AffixDef affix in Affixes.All)
@@ -290,13 +249,9 @@ public static class AffixesTests
     private static AffixDef Row(string id) =>
         Affixes.Find(id) ?? throw new InvalidOperationException($"The '{id}' row is missing from Affixes.All.");
 
-    /// <summary>
-    /// (b) Roll determinism: the same seed inputs (campaign seed + spawn
-    /// index + theme + spawn class) yield the same stack across repeated
-    /// calls — for every spawn class and over a large index sample; and
-    /// RollSeed is deterministic, distinct per spawn index (fixed
-    /// campaign seed) and distinct per campaign seed (fixed index).
-    /// </summary>
+    /// <summary>Roll determinism: same seed inputs → same stack (every spawn
+    /// class, large index sample); RollSeed is distinct per spawn index and
+    /// per campaign seed.</summary>
     private static void RollIsDeterministic()
     {
         foreach (AffixSpawnClass spawnClass in Enum.GetValues<AffixSpawnClass>())
@@ -314,7 +269,6 @@ public static class AffixesTests
             Affixes.Roll("crypt", SampleCampaignSeed, 7, AffixSpawnClass.Normal),
             "Roll is deterministic on crypt");
 
-        // A large index sample: every elite roll repeats identically.
         for (int i = 0; i < 300; i++)
         {
             CheckSameStack(
@@ -323,7 +277,6 @@ public static class AffixesTests
                 $"elite roll {i} is deterministic");
         }
 
-        // RollSeed: deterministic + the bijection distinctness.
         long seed = Affixes.RollSeed(SampleCampaignSeed, 3);
         Checks.Equal(seed, Affixes.RollSeed(SampleCampaignSeed, 3), "RollSeed is deterministic");
 
@@ -344,11 +297,8 @@ public static class AffixesTests
         Checks.Equal(200, campaignSeeds.Count, "RollSeed is distinct per campaign seed (fixed spawn index)");
     }
 
-    /// <summary>
-    /// (c) Rate bounds: the normal carry rate stays ≈25% within a
-    /// tolerance over the large sample (bounds, never exact counts —
-    /// the D7 convention) and every carried roll carries table affixes.
-    /// </summary>
+    /// <summary>The normal carry rate stays ≈25% within tolerance (bounds,
+    /// never exact counts — the D7 convention).</summary>
     private static void CarryRatesStayWithinBounds()
     {
         var rolls = RollMany("crypt", AffixSpawnClass.Normal, SampleRolls);
@@ -368,11 +318,8 @@ public static class AffixesTests
         }
     }
 
-    /// <summary>
-    /// (c, cont.) The elite/boss bias: both carry rates stay ≥ the normal
-    /// rate over the sample (the §15.9 "Elites and the final boss are
-    /// more likely to carry one" invariant).
-    /// </summary>
+    /// <summary>The elite/boss carry rates stay ≥ the normal rate (the §15.9
+    /// "more likely to carry one" invariant).</summary>
     private static void EliteAndBossBiasAboveNormal()
     {
         double normalRate = CarryRate("crypt", AffixSpawnClass.Normal, SampleRolls);
@@ -387,12 +334,8 @@ public static class AffixesTests
         Checks.Between(bossRate, 0.60, 0.90, $"the boss carry rate stays ≈75% (got {bossRate:F3})");
     }
 
-    /// <summary>
-    /// (d) Stacking: normal spawns NEVER stack (≤ 1); elite/boss spawns
-    /// stack at most TWO DISTINCT affixes and stacking actually occurs
-    /// over the sample (the "rare elite/boss spawns may stack two"
-    /// behavior).
-    /// </summary>
+    /// <summary>Stacking: normal spawns never stack (≤ 1); elite/boss spawn
+    /// stack at most TWO DISTINCT affixes, and stacking occurs over the sample.</summary>
     private static void StackingStaysBoundedAndDistinct()
     {
         var normal = RollMany("ember", AffixSpawnClass.Normal, 2000);
@@ -451,14 +394,9 @@ public static class AffixesTests
         }
     }
 
-    /// <summary>
-    /// (e) The theme-favoring invariant (statistical bounds over the
-    /// large sample): Infernal is strictly more frequent on ember than
-    /// on crypt, Glacial on frost than on crypt, Radiant/Umbral on crypt
-    /// than off-theme — and the weighting is a GRADIENT, not a gate:
-    /// elemental affixes stay reachable off-theme (the non-zero
-    /// off-theme weight).
-    /// </summary>
+    /// <summary>The theme-favoring invariant (statistical bounds): matching
+    /// themes get their elemental affixes strictly more often — and the
+    /// weighting is a GRADIENT, not a gate (off-theme stays reachable).</summary>
     private static void ThemeWeightingFavorsMatchingThemes()
     {
         var crypt = CarriedOn("crypt", SampleRolls);
@@ -488,7 +426,6 @@ public static class AffixesTests
         Checks.True(umbralCrypt > umbralFrost,
             $"Umbral favors crypt — the holy_dark hook ({umbralCrypt} vs {umbralFrost})");
 
-        // The gradient, not a gate: off-theme elemental affixes stay reachable.
         Checks.True(infernalCrypt > 0, "Infernal stays reachable off-theme (crypt) — weighting is a gradient, not a gate");
         Checks.True(infernalFrost > 0, "Infernal stays reachable off-theme (frost)");
         Checks.True(glacialCrypt > 0, "Glacial stays reachable off-theme (crypt)");
@@ -515,20 +452,13 @@ public static class AffixesTests
     private static List<IReadOnlyList<AffixDef>> CarriedOn(string themeId, int rolls) =>
         RollMany(themeId, AffixSpawnClass.Normal, rolls).Where(r => r.Count > 0).ToList();
 
-    /// <summary>The number of picks of one affix id across the carried rolls.</summary>
     private static int CountOf(IEnumerable<IReadOnlyList<AffixDef>> rolls, string affixId) =>
         rolls.Sum(r => r.Count(a => a.Id == affixId));
 
-    /// <summary>
-    /// (f) The pure stat/resistance transform: the declared deltas apply
-    /// to the inputs' shape (expectations computed from the PUBLIC
-    /// declared data — never magic outputs), resistances land on the
-    /// affix's OWN axis raw, percent bonuses sum across the stack
-    /// (order-independent), the Hp bonus raises both pools, the behavior/
-    /// passive descriptors apply NOTHING unconditionally, a NEW instance
-    /// is returned and the INPUT is never mutated (value-compare
-    /// before/after).
-    /// </summary>
+    /// <summary>The pure stat/resistance transform: declared deltas apply to
+    /// the inputs' shape (expectations from the PUBLIC declared data), percent
+    /// bonuses sum across the stack, resistances land on the affix's own axis,
+    /// the input is never mutated.</summary>
     private static void StatAndResistanceTransformsArePure()
     {
         // Fixture: a real band-0 crypt combatant (the MonsterStatsTests
@@ -556,13 +486,11 @@ public static class AffixesTests
             Crt: 5,
             Resistances: new CharacterResistances(3, 1, 2, 7, 4, 5, 6, 8));
 
-        // Empty stack: the combatant is unchanged (equal value).
         Checks.Equal(baseCombatant, Affixes.Apply(baseCombatant, []),
             "an empty stack leaves the combatant unchanged");
 
-        // Brute: the HP percent raises BOTH pools (spawns full → fully
-        // realized) and the melee percent raises Atk — expectations from
-        // the declared data, rounded away from zero (the house idiom).
+        // Brute: the HP percent raises BOTH pools; expectations from the
+        // declared data, rounded away from zero (the house idiom).
         AffixDef brute = Row("brute");
         Combatant bruted = Affixes.Apply(baseCombatant, [brute]);
         int expectedHpBonus = (int)Math.Round(
@@ -577,7 +505,6 @@ public static class AffixesTests
         Checks.Equal(baseCombatant.Resistances, bruted.Resistances, "the brute leaves resistances untouched");
         Checks.True(!ReferenceEquals(baseCombatant, bruted), "Apply returns a NEW instance (pure transform)");
 
-        // Vicious: the Atk percent + the flat Crt points; the rest untouched.
         AffixDef vicious = Row("vicious");
         Combatant vicioused = Affixes.Apply(baseCombatant, [vicious]);
         Checks.Equal(baseCombatant.Atk + (int)Math.Round(
@@ -587,15 +514,12 @@ public static class AffixesTests
         Checks.Equal(baseCombatant.MaxHp, vicioused.MaxHp, "the vicious leaves MaxHp untouched");
         Checks.Equal(baseCombatant.Eva, vicioused.Eva, "the vicious leaves Eva untouched");
 
-        // Swift: the flat Eva/Agi points; the first-strike descriptor
-        // ships unapplied (T2.4 consumes it).
         AffixDef swift = Row("swift");
         Combatant swifted = Affixes.Apply(baseCombatant, [swift]);
         Checks.Equal(baseCombatant.Eva + swift.Stats.EvaPoints, swifted.Eva, "the swift Eva points apply");
         Checks.Equal(baseCombatant.Agi + swift.Stats.AgiPoints, swifted.Agi, "the swift Agi points apply (initiative nudge)");
         Checks.True(swift.FirstStrike, "the swift first-strike descriptor ships (T2.4 consumes it)");
 
-        // Armored: the Def percent; the reduction descriptor ships unapplied.
         AffixDef armored = Row("armored");
         Combatant armoredd = Affixes.Apply(baseCombatant, [armored]);
         Checks.Equal(baseCombatant.Def + (int)Math.Round(
@@ -604,9 +528,6 @@ public static class AffixesTests
         Checks.Between(armored.DamageReductionPercent, 1, 100,
             "the armored reduction descriptor ships (T2.4 consumes it)");
 
-        // Infernal: the resistance lands RAW on the OWN axis; the stats
-        // untouched (the +fire dmg descriptor is T2.4's); the fire-axis
-        // interpretation is pinned (the spec-artifact note).
         AffixDef infernal = Row("infernal");
         Combatant infernaled = Affixes.Apply(fixture, [infernal]);
         Checks.Equal(fixture.Resistances.Fire + infernal.ResistanceMagnitude, infernaled.Resistances.Fire,
@@ -617,8 +538,6 @@ public static class AffixesTests
         Checks.Equal("fire", infernal.BonusDamageElement,
             "the infernal damage bonus axis is fire (the §15.9 spec-artifact interpretation)");
 
-        // Stacking: percent bonuses SUM across the stack before
-        // application — order-independent.
         Combatant stacked = Affixes.Apply(baseCombatant, [vicious, brute]);
         int combinedAtkPercent = vicious.Stats.AtkPercent + brute.Stats.AtkPercent;
         Checks.Equal(baseCombatant.Atk + (int)Math.Round(
@@ -631,7 +550,6 @@ public static class AffixesTests
         Checks.Equal(stacked.Atk, reversed.Atk, "the stack application is order-independent (Atk)");
         Checks.Equal(stacked.MaxHp, reversed.MaxHp, "the stack application is order-independent (MaxHp)");
 
-        // Resistance stacking: infernal + umbral land on their own axes.
         AffixDef umbral = Row("umbral");
         Combatant dualRes = Affixes.Apply(fixture, [infernal, umbral]);
         Checks.Equal(fixture.Resistances.Fire + infernal.ResistanceMagnitude, dualRes.Resistances.Fire,
@@ -640,16 +558,12 @@ public static class AffixesTests
             "the dual stack adds umbral on dark");
         Checks.Equal(fixture.Resistances.Holy, dualRes.Resistances.Holy, "the dual stack leaves Holy untouched");
 
-        // The INPUT is never mutated (value-compare before/after — the
-        // records are immutable, the pin demands the compare).
         Combatant fixtureSnapshot = fixture;
         CharacterResistances resistancesBefore = fixture.Resistances;
         _ = Affixes.Apply(fixture, [brute, infernal, vicious]);
         Checks.Equal(fixtureSnapshot, fixture, "the input combatant is never mutated");
         Checks.Equal(resistancesBefore, fixture.Resistances, "the input resistances are never mutated");
 
-        // The behavioral rows apply NOTHING unconditionally (the hooks
-        // and the Enraged buff are T2.4 descriptors).
         Checks.Equal(baseCombatant, Affixes.Apply(baseCombatant, [Row("enraged")]),
             "the enraged row applies no unconditional stats (the conditional buff is a descriptor)");
         Checks.Equal(baseCombatant, Affixes.Apply(baseCombatant, [Row("venomous")]),
@@ -658,13 +572,9 @@ public static class AffixesTests
             "the cursed row applies no unconditional stats");
     }
 
-    /// <summary>
-    /// (g) The bonus-loot helper: deterministic (same stream state +
-    /// affix count → equal roll), monotonic in the affix count
-    /// (component-wise, per seed — more affixes → bonus loot ≥), zero
-    /// affixes roll nothing AND draw no RNG, both channels fire over the
-    /// sample, and the fields stay non-negative.
-    /// </summary>
+    /// <summary>The bonus-loot helper: deterministic, monotonic in the affix
+    /// count (component-wise per seed), zero affixes roll nothing AND draw no
+    /// RNG, both channels fire over the sample.</summary>
     private static void BonusLootIsDeterministicAndMonotonic()
     {
         BonusLootRoll first = Affixes.RollBonusLoot(new SeededRng(4242), 2);
@@ -698,8 +608,6 @@ public static class AffixesTests
         Checks.True(anyItems, "the extra-item channel fires over the sample");
         Checks.True(anyShards, "the shard channel fires over the sample");
 
-        // Zero affixes: no bonus loot (§15.9 gates it on carrying an
-        // affix) AND no RNG draws — the stream stays untouched.
         SeededRng untouched = new(SampleCampaignSeed);
         BonusLootRoll zero = Affixes.RollBonusLoot(untouched, 0);
         Checks.Equal(0, zero.ExtraItemCount, "zero affixes roll no extra items");
@@ -709,15 +617,9 @@ public static class AffixesTests
             "the zero-affix roll draws no RNG (the stream is untouched)");
     }
 
-    /// <summary>
-    /// (h) The presentation data: the name prefix is non-empty for all
-    /// twelve (§15.9 "Affix (prefix)"), the status-chip label is the
-    /// affix name, the battle-log line carries the §15.9 example shape
-    /// with the article handling ("An Infernal Goblin emerges!" —
-    /// vowel-initial; "A Vicious Goblin emerges!" — consonant-initial;
-    /// "An Armored …" stays grammatical), and ArticleFor agrees across
-    /// the whole table.
-    /// </summary>
+    /// <summary>The presentation data: name prefix non-empty for all twelve,
+    /// chip label = affix name, and the §15.9 article handling ("An Infernal
+    /// Goblin emerges!" vs "A Vicious Goblin emerges!").</summary>
     private static void PresentationDataIsComplete()
     {
         foreach (AffixDef affix in Affixes.All)
@@ -752,14 +654,9 @@ public static class AffixesTests
         }
     }
 
-    /// <summary>
-    /// The error cases: unknown theme / negative spawn index / unknown
-    /// spawn class on Roll; null combatant / null stack / null element /
-    /// unknown resistance axis on Apply; null stream / negative count on
-    /// RollBonusLoot; null affix / empty monster name on BattleLogLine;
-    /// empty name on ArticleFor — each naming the offending value (the
-    /// house guard idiom).
-    /// </summary>
+    /// <summary>The error cases (unknown theme/index/class, null args, unknown
+    /// resistance axis) — each throw names the offending value (the house
+    /// guard idiom).</summary>
     private static void InvalidInputsThrowNamingThem()
     {
         Checks.True(ThrowsNaming<KeyNotFoundException>(
@@ -841,12 +738,8 @@ public static class AffixesTests
         }
     }
 
-    /// <summary>
-    /// True when <paramref name="action"/> throws <typeparamref name="TException"/>
-    /// whose message carries <paramref name="fragment"/> (the
-    /// BattleSessionTests pattern — the errors must name the offending
-    /// value).
-    /// </summary>
+    /// <summary>True when the throw's message carries <paramref name="fragment"/>
+    /// (the errors must name the offending value).</summary>
     private static bool ThrowsNaming<TException>(Action action, string fragment) where TException : Exception
     {
         try

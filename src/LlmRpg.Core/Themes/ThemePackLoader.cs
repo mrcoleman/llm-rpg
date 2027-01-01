@@ -9,15 +9,9 @@ using LlmRpg.Core.Story;
 
 namespace LlmRpg.Core.Themes;
 
-// Theme pack loader + validator. Reads <pack>/manifest.json (schema_version 1; legacy theme.json fallback),
-// deserializes snake_case DTOs, validates schema + cross-references + asset
-// path shapes, and returns an immutable ThemePack. Every failure throws
-// ArgumentException / JsonException naming the offending value/path (the
-// AssetManifestLoader idiom).
+// Loads and validates manifest.json (theme.json fallback) into an immutable
+// ThemePack; failures name the offending value/path.
 
-/// <summary>
-/// Loads and validates theme packs from <c>manifest.json</c> directories.
-/// </summary>
 public static class ThemePackLoader
 {
     public const int SchemaVersion = 1;
@@ -52,9 +46,6 @@ public static class ThemePackLoader
     private static readonly string[] StatusKinds = ["stun", "freeze", "burn", "poison", "curse"];
     private static readonly string[] Elements = ["fire", "ice", "volt", "holy", "dark"];
 
-    /// <summary>
-    /// Loads a pack directory (or the <c>manifest.json</c> file itself).
-    /// </summary>
     public static ThemePack Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -102,7 +93,6 @@ public static class ThemePackLoader
         return Build(dto, dir, file);
     }
 
-    /// <summary>Resolves the manifest file in <paramref name="dir"/> (manifest.json, legacy theme.json fallback).</summary>
     public static string ResolveManifestFile(string dir)
     {
         string canonical = Path.Combine(dir, ThemeFileName);
@@ -118,10 +108,6 @@ public static class ThemePackLoader
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
     };
-
-    // ═══════════════════════════════════════════════════════════════════
-    // DTOs (snake_case)
-    // ═══════════════════════════════════════════════════════════════════
 
     private sealed record ThemePackDto(
         [property: JsonPropertyName("schema_version")] int SchemaVersion,
@@ -381,10 +367,6 @@ public static class ThemePackLoader
         [property: JsonPropertyName("stub")] StubStoryDto? Stub,
         [property: JsonPropertyName("epilogue_fallback")] string? EpilogueFallback);
 
-    // ═══════════════════════════════════════════════════════════════════
-    // Build + validation
-    // ═══════════════════════════════════════════════════════════════════
-
     private static ThemePack Build(ThemePackDto dto, string rootDir, string file)
     {
         if (dto.SchemaVersion != SchemaVersion)
@@ -407,10 +389,8 @@ public static class ThemePackLoader
             string.IsNullOrWhiteSpace(dto.ArtStyle?.TilesetPrefix) ? null : dto.ArtStyle!.TilesetPrefix!.Trim(),
             string.IsNullOrWhiteSpace(dto.ArtStyle?.SurfaceStyle) ? null : dto.ArtStyle!.SurfaceStyle!.Trim());
 
-        // Town
         TownDef town = BuildTown(dto.Town, file);
 
-        // Races
         List<RaceDto> raceDtos = dto.Races ?? [];
         if (raceDtos.Count == 0) throw Error(file, "races", "at least one race is required");
         List<RaceDef> races = [];
@@ -425,7 +405,6 @@ public static class ThemePackLoader
                 new ClassGrowth(mods.Str, mods.Vit, mods.Int, mods.Wis, mods.Agi, mods.Luc)));
         }
 
-        // Abilities
         List<AbilityDto> abilityDtos = dto.Abilities ?? [];
         if (abilityDtos.Count == 0) throw Error(file, "abilities", "at least one ability is required");
         List<AbilityDef> abilities = [];
@@ -483,7 +462,6 @@ public static class ThemePackLoader
                 a.CritBonusPoints, statuses, a.GrantGuard, a.SelfGuard, a.Cleanse));
         }
 
-        // Classes
         List<ClassDto> classDtos = dto.Classes ?? [];
         if (classDtos.Count == 0) throw Error(file, "classes", "at least one class is required");
         List<ClassDef> classes = [];
@@ -558,7 +536,6 @@ public static class ThemePackLoader
         var baseClasses = classes.Where(c => c.Tier == "base").ToList();
         if (baseClasses.Count == 0) throw Error(file, "classes", "at least one base class is required");
 
-        // Items
         List<ItemDto> itemDtos = dto.Items ?? [];
         if (itemDtos.Count == 0) throw Error(file, "items", "at least one item is required");
         List<ItemDef> items = [];
@@ -580,8 +557,7 @@ public static class ThemePackLoader
                 bonus = new ItemBonus(b.Atk, b.Def, b.Str, b.Vit, b.Int, b.Wis, b.Agi, b.Luc);
             }
 
-            // Equipment carries the valid class ids (theme-specific class
-            // vocabulary); non-equipment carries none.
+            // Equipment declares valid class ids; non-equipment declares none.
             bool isEquipment = type is "weapon" or "shield" or "head" or "armor" or "accessory";
             List<string> itemClasses = [];
             if (isEquipment)
@@ -613,7 +589,6 @@ public static class ThemePackLoader
                 Req(i.Tier, $"item '{iid}'.tier", file), type, bonus, i.Value, itemClasses));
         }
 
-        // Consumable effects
         List<ConsumableEffect> consumables = [];
         var consumableItemIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (ConsumableEffectDto e in dto.ConsumableEffects ?? [])
@@ -643,7 +618,6 @@ public static class ThemePackLoader
             consumables.Add(new ConsumableEffect(iid, e.HealFlat, e.HealPercent, e.RestoreTp, cures, e.GrantsGuard));
         }
 
-        // Blacksmith recipes
         List<RecipeDef> recipes = [];
         var recipeIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (RecipeDto r in dto.Recipes ?? [])
@@ -680,7 +654,6 @@ public static class ThemePackLoader
             recipes.Add(new RecipeDef(rid, Req(r.Name, $"recipe '{rid}'.name", file), kind, output, inputs, r.GoldCost, r.ShardCost));
         }
 
-        // Bestiary + art-key map
         List<BestiaryDto> bestiaryDtos = dto.Bestiary ?? [];
         if (bestiaryDtos.Count == 0) throw Error(file, "bestiary", "at least one bestiary entry is required");
         List<BestiaryEntry> bestiary = [];
@@ -697,7 +670,6 @@ public static class ThemePackLoader
             bestiary.Add(new BestiaryEntry(sid, Req(b.Name, $"bestiary '{sid}'.name", file), artKey));
         }
 
-        // Dungeon themes (ordered; arbitrary count)
         List<ThemeDto> themeDtos = dto.DungeonThemes ?? [];
         if (themeDtos.Count == 0) throw Error(file, "dungeon_themes", "at least one dungeon theme is required");
         List<ThemeDef> themes = [];
@@ -834,9 +806,7 @@ public static class ThemePackLoader
             string? family = string.IsNullOrWhiteSpace(t.Family) ? null : t.Family;
             if (family is not null) RequireSnake(family, $"theme '{tid}' family '{family}'", file);
 
-            // Optional impassable-floor hazards: water / sewage / pit /
-            // lava / mire / void (or omitted = none, preserving legacy floor
-            // output byte-for-byte).
+            // Omitted impassable_floors means no hazards.
             List<TileCode> impassableFloors = [];
             foreach (string rawHazard in t.ImpassableFloors ?? [])
             {
@@ -866,7 +836,6 @@ public static class ThemePackLoader
                 impassableFloors.Count == 0 ? null : impassableFloors));
         }
 
-        // Bosses
         List<BossDef> bosses = [];
         var bossIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (BossDto b in dto.Bosses ?? [])
@@ -909,7 +878,6 @@ public static class ThemePackLoader
             }
         }
 
-        // NPCs
         List<NpcDef> npcs = [];
         var npcIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (NpcDto n in dto.Npcs ?? [])
@@ -929,7 +897,6 @@ public static class ThemePackLoader
             if (!npcIds.Contains(required)) throw Error(file, "npcs", $"missing required NPC id '{required}'");
         }
 
-        // Castles
         List<CastleVariant> castles = [];
         var castleIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (CastleDto c in dto.Castles ?? [])
@@ -943,7 +910,6 @@ public static class ThemePackLoader
         if (!castles.Any(c => c.HasArt)) throw Error(file, "castles", "at least one castle must have art");
         var castleArtIds = castles.Where(c => c.HasArt).Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
 
-        // Side quests
         List<SideQuestDef> sideQuests = [];
         var sideIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (SideQuestDto s in dto.SideQuests ?? [])
@@ -1022,17 +988,13 @@ public static class ThemePackLoader
                 dungeonTarget, flags, new QuestReward(rewardDto.Gold, rewardItems)));
         }
 
-        // Story
         StoryPackDef story = BuildStory(dto.Story, file);
 
-        // Art path validation for town + derived paths is done later by planner;
-        // validate explicit paths we accept from the JSON.
         foreach (TownLocationDef loc in town.Locations)
         {
             ValidateAssetPath(loc.Art, $"town location '{loc.Role}'", file);
         }
 
-        // Build asset indexes (matches original MonsterArtMap ordering rules).
         var artKeyBySpecies = speciesArtKey;
         var artKeysByTheme = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         var allArtKeys = new List<string>();
@@ -1158,12 +1120,7 @@ public static class ThemePackLoader
             Req(s.EpilogueFallback, "story.epilogue_fallback", file));
     }
 
-    /// <summary>
-    /// Parses one tileset surface list from the manifest. Accepts:
-    /// null/missing → null (default single variant), an integer count ≥ 1 →
-    /// default-convention <c>_{01..N}</c> paths, a single path string, or an
-    /// array of explicit path strings.
-    /// </summary>
+    /// <summary>Parses a tileset surface list: null/missing → null (default variant), an integer count → <c>_{01..N}</c> default paths, a single path, or an array of explicit paths.</summary>
     private static IReadOnlyList<string>? ParseTilesetTextureList(
         JsonElement? node,
         string role,

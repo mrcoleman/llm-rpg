@@ -5,153 +5,16 @@ using LlmRpg.Core.Save;
 
 namespace LlmRpg.Core.Tests;
 
-// Suite for T1.3 (POC 2 phase 1): the DungeonRunner movement surface on a
-// generated 2-floor dungeon ("crypt", seed 5157 — in-memory, temp-free;
-// 5150 was the card's suggestion but its floor 0 carries no locked door —
-// 5157 is the nearest seed providing every scan spot):
-// wall blocks leave the state untouched, open-cell moves advance
-// position/steps/visited/facing, locked doors block until their key lands
-// in UnlockedDoors, out-of-bounds moves are BlockedWall, Facing tracks the
-// last successful move, and two runners from the same start state + the
-// same move sequence reach identical final states.
-//
-// T1.4 APPENDS the tile-event scenarios on a quest-BOUND version of the
-// same generation (seed 5157 + QuestBinder.BindQuest with binder seed
-// 424242): the synthetic quest paints one chest flag ("rubies_recovered",
-// chest purpose) + one door flag ("crypt_door_key", door purpose). The
-// scenarios locate each FlagPlacement's cell, approach it from a walkable,
-// non-locked-door 4-neighbor, and check the event batches: the chest opens
-// once (ChestOpened + item display name + FlagSet) and re-steps are silent;
-// the locked door blocks with DoorLocked (the simulated key hand-off note),
-// TryUnlockDoor fires DoorUnlocked without a flag, crossing fires the door
-// flag once (re-crossing silent); the unbound generator cells (no flag
-// placement) open/unlock but fire no flag; and DrainEvents returns a
-// snapshot then clears.
-//
-// T1.5 APPENDS the stairs floor-transition scenarios (spec D3) on a
-// generated 4-FLOOR version of the same seed 5157 generation (floor 0
-// carries E+N, floors 1–2 carry U+N, floor 3 carries U only): stepping onto
-// floor 0's 'N' lands exactly on floor 1's FIRST row-major 'U' cell with
-// FloorChanged "floor 0 -> floor 1"; stepping onto floor 2's 'U' lands on
-// floor 1's FIRST 'N' with "floor 2 -> floor 1"; facing is preserved across
-// both transitions, StepsTaken counts the move once, the arrival cell joins
-// Visited, CurrentGrid reflects the new floor, and arrival on the partner
-// stairs tile fires no further FloorChanged; a hand-built 2-floor dungeon
-// whose floor 1 lacks the partner 'U' throws InvalidOperationException
-// (generation anomaly) with zero state change.
-//
-// T1.6 APPENDS the teleport warp scenarios (spec D4) — the seeded pairing
-// (constructor precomputation) and the step-on warp. SEED SCAN: seed 5157
-// yields 0 'T' tiles on the 2-floor shape and 1 on the 4-floor shape (the
-// odd leftover pairs with floor-0 'E' (0:23,9)), so the scenarios use seed
-// 5153 (4 floors — scanned 5150–5170: the ≥2-'T' seeds are
-// 5153/5154/5155/5156/5167/5168): TWO 'T' cells — floor 0 (21,13) and
-// floor 3 (7,15) — pairing into ONE cross-floor pair (0:21,13) <->
-// (3:7,15); both cells carry a walkable, non-locked-door approach ((20,13)
-// step E, (8,15) step W). Two runners from the same spawn step onto the
-// same pad and reach identical final state (JSON + spot-checks + identical
-// Teleported detail, matching the reproduced D4 pairing); stepping onto a
-// paired pad warps to the partner (facing / steps / visited contract); a
-// teleport-only quest (FlagDecl "crypt_warp_gate", bound onto the 2-floor
-// seed 5157 generation with the shared binder seed 424242 — the pad lands
-// on floor 1 (9,15), approach (9,14) step S; the single 'T' cell pairs with
-// floor-0 'E' (0:23,9) as the odd leftover) fires its teleport flag once
-// (re-step silent, the warp still happens); a cross-floor warp leaves
-// CurrentGrid on the partner's floor; and a hand-built degenerate dungeon
-// (floor 0 rows ["..", ".T"], no 'E', exactly ONE 'T' cell) leaves the odd
-// leftover unpaired — stepping onto it stays with the pinned
-// "no pair — stay" detail. The odd leftover's 'E' partner is
-// DESTINATION-ONLY (D4: the warp trigger is stepping onto a 'T' tile;
-// §21.2: "teleport tiles warp") — stepping onto the entrance cell fires
-// nothing (EntranceIsNeverAWarpSource).
-//
-// T1.7 APPENDS the monster-marker / simulate-victory / exit scenarios
-// (spec D7). The bound monster scenario builds MonsterQuest (ONE monster
-// FlagDecl "warden_felled" + BossId "crypt_warden" → the deterministic
-// "boss_crypt_warden" party, NO draw), bound onto the shared seed 5157
-// generation with the shared binder seed 424242 — the 'Q' cell lands on
-// floor 1 (8,15), approach (9,15) step West: stepping onto it emits
-// MonsterMarker with the pinned "party boss_crypt_warden — combat TBD —
-// simulate victory" detail, SimulateVictory fires FlagSet +
-// SimulatedVictory (in that order) and joins the cell key to
-// ClearedCells, stepping off and back on is silent (no MonsterMarker),
-// and SimulateVictory again on the cleared cell returns false with no
-// event. The off-trigger check (a plain floor cell → false, no event,
-// state unchanged). The UNBOUND generator M cell — seed 5157's 2-floor
-// shape keeps M cells on floor 1 ((11,0) and (14,10), feature party
-// "crypt_band1_bonetide", no flag placement; both carry a walkable
-// approach, so the shared seed needs NO nearby-seed scan) — which emits
-// the marker with the feature's party id, clears, and fires no FlagSet.
-// The exit scenario (floor 0's 'X' at (0,12), approach (0,11) step
-// South) — stepping onto it fires ExitReached "exit reached at {key}"
-// with no flag and no state change beyond the move (re-stepping
-// re-fires — no once-only state).
-//
-// T1.8 APPENDS the session-persistence scenarios (spec D1 / §12.5 / §12.7)
-// on a temp-dir SaveRepository ("llm-rpg-runnertests-" roots, cleaned up):
-// the resume round-trip drives a deterministic ~30-op mixed session on the
-// 4-floor generation (a BFS walk from the floor-0 entrance to the
-// down-stairs approach, the stair step onto floor 0's 'N' — the session's
-// exactly ONE transition — and a fixed tail of direction attempts incl. an
-// out-of-bounds block), then Save → fresh Load reproduces FloorIndex /
-// position / facing / steps / ALL list fields + the state JSON
-// identically; the loaded runner's re-save writes a byte-identical state
-// file (save→load→save); the map file stays untouched through the saves
-// (§12.4 immutability); one more fixed move sequence on the loaded runner
-// matches the twin that kept running past the save point (final JSON
-// equality); and Load with ONLY the map file written falls back to the
-// spawn — floor 0's first 'E' cell (independent row-major scan), facing
-// South, zero steps, the entrance key the only visited entry, Version 1,
-// and no state file written (Load stays read-only).
-//
-// The PHASE-3 controls rework APPENDS the in-place-turn and backward-step
-// scenarios (the 3D-style walk controls — the owner feedback on T3.2's
-// absolute-direction movement): TurnRight/TurnLeft rotate Facing through
-// the D2 cycle (N→E→S→W→N / its inverse) with nothing else changing and
-// no tile event; MoveBackward steps opposite the facing with Facing
-// PRESERVED (the party walks backward without turning around — the
-// camera does not spin), counting the step and marking the cell visited;
-// a backward step into a wall blocks with the state unchanged (the same
-// block contract as a forward move into the wall).
+// DungeonRunner surface suite (T1.3–T1.8 + phase-3 controls): movement/blocks,
+// tile events, stairs transitions (D3), teleport warps (D4), monster/exit
+// (D7), session persistence (§12.7), turns/backward steps. Shared seed 5157
+// (2-floor crypt — 5150 was the card's suggestion but its floor 0 has no
+// locked door); binder seed 424242; teleport seed 5153 (4 floors, two 'T's).
 
 /// <summary>
-/// Suite for the DungeonRunner movement surface (T1.3): wall / locked-door /
-/// out-of-bounds blocks with no state change, successful moves advancing
-/// X/Y/Facing/StepsTaken/Visited, the Opposite/Delta helpers against the D2
-/// convention, and the replay determinism contract (same start state + same
-/// moves → identical final state). T1.4 APPENDS the tile-event scenarios:
-/// chest open + flag once (D6), door block / unlock / cross-flag once (D5),
-/// unbound generator cells fire no flag, and the DrainEvents snapshot +
-/// clear contract. T1.5 APPENDS the stairs floor-transition scenarios
-/// (D3): down/up transitions to the partner stairs tile with FloorChanged,
-/// facing preserved, the arrival re-event guard, and the missing-partner
-/// anomaly throw with zero state change. T1.6 APPENDS the teleport warp
-/// scenarios (D4): the seeded pairing is deterministic across runner
-/// instances (reproduced pairing + identical final state), stepping onto a
-/// paired pad warps to the partner (facing preserved, one step counted,
-/// both cells visited), a bound teleport flag fires once-only, a
-/// cross-floor warp leaves CurrentGrid on the partner's floor, an
-/// unpaired pad stays put with the "no pair — stay" detail, and the odd
-/// leftover's 'E' partner is destination-only (stepping onto the
-/// entrance cell fires nothing). T1.7 APPENDS the monster / exit
-/// scenarios (D7): the bound 'Q' step emits MonsterMarker with the boss
-/// party id, SimulateVictory fires the monster flag once + marks the
-/// cell cleared (FlagSet first, SimulatedVictory last — re-steps are
-/// silent, the re-call returns false), an off-trigger returns false
-/// with no event and no state change, an unbound generator 'M' cell
-/// clears without a flag, and an 'X' step fires ExitReached with no
-/// side effects beyond the move. T1.8 APPENDS the session-persistence
-/// scenarios (D1 / §12.7): the save/load resume round-trip on a ~30-op
-/// mixed session with exactly one stair transition (state + JSON
-/// identity), further moves after resume matching the twin that kept
-/// running, the save→load→save byte-identical state file, the map file
-/// untouched through the saves, and the first-entry spawn fallback with
-/// no state file present. The PHASE-3 controls rework APPENDS the
-/// in-place-turn and backward-step scenarios (the 3D-style walk controls):
-/// TurnRight/TurnLeft rotate Facing through the D2 cycle with nothing else
-/// changing and no events, MoveBackward steps opposite the facing with
-/// Facing preserved (steps + visited as usual), and a backward step into
-/// a wall blocks with the state unchanged.
+/// DungeonRunner surface: movement/blocks, tile events (chest / door /
+/// teleport / monster / exit), stairs transitions, session persistence,
+/// determinism and the phase-3 turn/backward controls.
 /// </summary>
 public sealed class RunnerTests
 {
@@ -167,14 +30,9 @@ public sealed class RunnerTests
     /// <summary>The synthetic quest's door flag name (T1.4 scenarios).</summary>
     private const string DoorFlagName = "crypt_door_key";
 
-    /// <summary>
-    /// The teleport scenarios' generation seed (T1.6): the shared seed 5157
-    /// yields 0 'T' tiles on the 2-floor shape and 1 on the 4-floor shape,
-    /// so the suite uses 5153 — a 4-floor generation carrying TWO 'T' cells
-    /// (floor 0 (21,13) and floor 3 (7,15)) that pair into ONE cross-floor
-    /// pair, both with a walkable approach. Scanned 5150–5170: the ≥2-'T'
-    /// seeds are 5153/5154/5155/5156/5167/5168.
-    /// </summary>
+    /// <summary>Teleport seed (T1.6): the shared 5157 yields 0–1 'T' tiles,
+    /// so the suite uses 5153 — a 4-floor generation whose TWO 'T' cells
+    /// (floor 0 (21,13), floor 3 (7,15)) pair into one cross-floor pair.</summary>
     private const long TeleportSeed = 5153;
 
     /// <summary>The synthetic quest's teleport flag name (T1.6 scenarios).</summary>
@@ -183,10 +41,8 @@ public sealed class RunnerTests
     /// <summary>The synthetic quest's monster flag name (T1.7 scenarios).</summary>
     private const string MonsterFlagName = "warden_felled";
 
-    /// <summary>
-    /// The synthetic monster quest's boss id (T1.7 scenarios) — the bound
-    /// party id is the deterministic "boss_" + this id (no draw).
-    /// </summary>
+    /// <summary>The synthetic monster quest's boss id — the bound party id is
+    /// the deterministic "boss_" + this id (no draw).</summary>
     private const string MonsterBossId = "crypt_warden";
 
     public static void Run()
@@ -233,20 +89,14 @@ public sealed class RunnerTests
         BackwardStepIntoWallIsBlocked();
     }
 
-    /// <summary>
-    /// Generates the suite's shared dungeon: 2 floors, "crypt", the shared
-    /// seed — in-memory and temp-free.
-    /// </summary>
+    /// <summary>The suite's shared dungeon: 2-floor "crypt" on seed 5157 —
+    /// in-memory and temp-free.</summary>
     private static DungeonFile GenerateDungeon() =>
         DungeonGenerator.Generate(new DungeonRequest("dg_runner_test", "crypt", 2, 12, Seed));
 
-    /// <summary>Parses floor 0's tile rows into a grid (the suite's scan surface).</summary>
     private static Grid ParseFloor0(DungeonFile dungeon) =>
         Grid.FromRowStrings(dungeon.Floors[0].Tiles.Split('\n'));
 
-    /// <summary>
-    /// Maps an orthogonal (dx, dy) delta to its <see cref="Direction"/>.
-    /// </summary>
     private static Direction DirectionFromDelta(int dx, int dy) => (dx, dy) switch
     {
         (0, -1) => Direction.North,
@@ -256,10 +106,6 @@ public sealed class RunnerTests
         _ => throw new ArgumentException($"({dx}, {dy}) is not an orthogonal delta."),
     };
 
-    /// <summary>
-    /// Row-major scan for the first walkable cell with a Wall 4-neighbor;
-    /// returns the cell plus the direction toward that wall.
-    /// </summary>
     private static (int x, int y, Direction dir)? FindWalkableCellWithWallNeighbor(Grid grid)
     {
         for (int y = 0; y < grid.Height; y++)
@@ -282,11 +128,6 @@ public sealed class RunnerTests
         return null;
     }
 
-    /// <summary>
-    /// Row-major scan for the first LockedDoor with a walkable 4-neighbor;
-    /// returns the approach cell, the door cell, and the direction from the
-    /// approach toward the door.
-    /// </summary>
     private static (int fromX, int fromY, int toX, int toY, Direction dir)? FindLockedDoorApproach(Grid grid)
     {
         for (int y = 0; y < grid.Height; y++)
@@ -309,11 +150,6 @@ public sealed class RunnerTests
         return null;
     }
 
-    /// <summary>
-    /// Row-major scan for the first walkable cell on the floor border
-    /// (x == 0 || y == 0 || x == Width-1 || y == Height-1); returns the cell
-    /// plus the direction leading OUT of the grid from it.
-    /// </summary>
     private static (int x, int y, Direction dir)? FindBorderWalkableCell(Grid grid)
     {
         for (int y = 0; y < grid.Height; y++)
@@ -335,11 +171,6 @@ public sealed class RunnerTests
         return null;
     }
 
-    /// <summary>
-    /// The Direction underlying values are the D2 convention (0=N, 1=E,
-    /// 2=S, 3=W), and Opposite/Delta agree with it (N↔S, E↔W; N = y-1,
-    /// E = x+1, S = y+1, W = x-1).
-    /// </summary>
     private static void HelpersMatchTheD2Convention()
     {
         Checks.Equal(0, (int)Direction.North, "Direction.North is 0 (D2 convention)");
@@ -358,10 +189,6 @@ public sealed class RunnerTests
         Checks.Equal((-1, 0), DungeonRunner.Delta(Direction.West), "Delta(West) is (-1, 0) — x-1");
     }
 
-    /// <summary>
-    /// The constructor's guards: a null dungeon or a null state throws
-    /// ArgumentNullException.
-    /// </summary>
     private static void ConstructorRejectsNullArguments()
     {
         DungeonFile dungeon = GenerateDungeon();
@@ -378,11 +205,6 @@ public sealed class RunnerTests
         Checks.True(stateThrew, "constructor with a null state throws ArgumentNullException");
     }
 
-    /// <summary>
-    /// Walking into a Wall cell returns BlockedWall with the state
-    /// UNCHANGED (position / facing / steps / visited — field-wise against
-    /// the pre-move state).
-    /// </summary>
     private static void WallBlockLeavesStateUnchanged()
     {
         DungeonFile dungeon = GenerateDungeon();
@@ -396,8 +218,6 @@ public sealed class RunnerTests
         }
         (int sx, int sy, Direction wallDir) = spot.Value;
 
-        // Place the runner on the spot (Spawn + X/Y override) and move into
-        // the wall neighbor.
         var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with { X = sx, Y = sy });
         Checks.Equal(sx, runner.Position.X, "wall-block setup: X is the scan spot");
         Checks.Equal(sy, runner.Position.Y, "wall-block setup: Y is the scan spot");
@@ -414,11 +234,6 @@ public sealed class RunnerTests
             "wall block: Visited unchanged");
     }
 
-    /// <summary>
-    /// Walking from the spawn into an open (walkable, non-locked-door) cell
-    /// returns Moved: X/Y advance, StepsTaken is 1, the spawn cell AND the
-    /// new cell are visited, and Facing is the direction moved.
-    /// </summary>
     private static void OpenCellMoveAdvancesStateAndFacing()
     {
         DungeonFile dungeon = GenerateDungeon();
@@ -426,9 +241,8 @@ public sealed class RunnerTests
         DungeonState spawn = DungeonState.Spawn(dungeon);
         var runner = new DungeonRunner(dungeon, spawn);
 
-        // From the spawn, find an open 4-neighbor — walkable and not a
-        // LockedDoor (the generated floor is connected from 'E', so at least
-        // one exists; a locked-door neighbor would block instead of move).
+        // From the spawn, find an open 4-neighbor (the generated floor is
+        // connected from 'E', so one exists).
         (int nx, int ny, Direction dir)? neighbor = null;
         foreach ((int cx, int cy) in grid.Neighbors4(spawn.X, spawn.Y))
         {
@@ -460,10 +274,6 @@ public sealed class RunnerTests
         Checks.Equal(2, runner.State.Visited.Count, "open-cell move: Visited holds spawn + target");
     }
 
-    /// <summary>
-    /// A LockedDoor blocks (BlockedLockedDoor, state unchanged) until its
-    /// cell key is added to UnlockedDoors — then the same move succeeds.
-    /// </summary>
     private static void LockedDoorBlocksUntilItsKeyIsUnlocked()
     {
         DungeonFile dungeon = GenerateDungeon();
@@ -478,7 +288,6 @@ public sealed class RunnerTests
         (int fx, int fy, int dx, int dy, Direction doorDir) = approach.Value;
         string doorKey = DungeonCells.CellKey(0, dx, dy);
 
-        // Runner on the approach cell: the locked door blocks (no state change).
         DungeonState baseState = DungeonState.Spawn(dungeon) with { X = fx, Y = fy };
         var lockedRunner = new DungeonRunner(dungeon, baseState);
         Checks.Equal(fx, lockedRunner.Position.X, "locked-door setup: X is the approach cell");
@@ -495,7 +304,6 @@ public sealed class RunnerTests
         Checks.Equal(string.Join(",", before.Visited), string.Join(",", lockedRunner.State.Visited),
             "locked-door block: Visited unchanged");
 
-        // Second runner with the door's key in UnlockedDoors: the same move succeeds.
         var unlockedRunner = new DungeonRunner(dungeon, baseState with { UnlockedDoors = [doorKey] });
         StepResult moved = unlockedRunner.Move(doorDir);
         Checks.Equal(StepResult.Moved, moved, "a locked door whose key is in UnlockedDoors moves");
@@ -507,10 +315,6 @@ public sealed class RunnerTests
             "unlocked-door move: the door cell is marked visited");
     }
 
-    /// <summary>
-    /// Moving outward from a walkable border cell is out of bounds →
-    /// BlockedWall with no state change.
-    /// </summary>
     private static void OutOfBoundsMoveIsBlockedAsWall()
     {
         DungeonFile dungeon = GenerateDungeon();
@@ -537,22 +341,14 @@ public sealed class RunnerTests
             "out-of-bounds block: Visited unchanged");
     }
 
-    /// <summary>
-    /// Facing tracks the last successful move: walking all four directions
-    /// from the spawn, every blocked move leaves Facing (and the rest of the
-    /// state) untouched, and every successful move sets Facing to the
-    /// direction moved.
-    /// </summary>
     private static void FacingTracksLastSuccessfulMove()
     {
         DungeonFile dungeon = GenerateDungeon();
         Grid grid = ParseFloor0(dungeon);
         var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon));
 
-        // Walk all four directions from the spawn, recomputing the expected
-        // outcome from the CURRENT position each iteration (a successful
-        // move shifts the position, so the next direction is evaluated
-        // from there).
+        // Recompute the expected outcome from the CURRENT position each
+        // iteration (a successful move shifts the position).
         int successes = 0;
         int blocks = 0;
         foreach (Direction dir in Enum.GetValues<Direction>())
@@ -611,12 +407,8 @@ public sealed class RunnerTests
         Checks.True(blocks > 0, "facing walk: at least one move was blocked");
     }
 
-    /// <summary>
-    /// Determinism (spec Appendix A.1 rule 6 / D2): two runners from the
-    /// SAME start state applying the SAME fixed move sequence produce an
-    /// identical final state — same result sequence, same JSON, and the
-    /// scalar/list spot-checks agree.
-    /// </summary>
+    /// <summary>Determinism (spec Appendix A.1 rule 6 / D2): same start
+    /// state + same move sequence → identical final state.</summary>
     private static void DeterminismSameStartSameMoves()
     {
         DungeonFile dungeon = GenerateDungeon();
@@ -657,10 +449,8 @@ public sealed class RunnerTests
 
     // ---- T1.4: tile-event scenarios (chest / door / drain contract) ----
 
-    /// <summary>
-    /// The synthetic quest for the T1.4 event scenarios (the §11.3 worked
-    /// example, condensed): ONE chest FlagDecl + ONE door FlagDecl.
-    /// </summary>
+    /// <summary>The synthetic quest for the T1.4 event scenarios (§11.3
+    /// worked example, condensed): ONE chest + ONE door FlagDecl.</summary>
     private static Quest EventQuest() => new(
         Id: "q_rubies",
         Title: "The Amber Rubies",
@@ -679,29 +469,17 @@ public sealed class RunnerTests
         Visible: true,
         Floors: 2);
 
-    /// <summary>
-    /// The T1.4 event scenarios' dungeon: the shared seed 5157 generation,
-    /// bound with <see cref="EventQuest"/> (QuestBinder is pure — the bound
-    /// file keeps the generator's unbound chest/door cells alongside the
-    /// bound ones).
-    /// </summary>
+    /// <summary>The T1.4 dungeon: the shared seed 5157 generation bound with
+    /// EventQuest (QuestBinder is pure — unbound generator cells stay
+    /// alongside the bound ones).</summary>
     private static DungeonFile GenerateBoundDungeon() =>
         QuestBinder.BindQuest(GenerateDungeon(), EventQuest(), new SeededRng(BindSeed));
 
-    /// <summary>
-    /// A runner whose party stands at (x, y) on <paramref name="floor"/> —
-    /// the Spawn state with the floor index and position overridden (the
-    /// scenarios place the party next to their target cell).
-    /// </summary>
     private static DungeonRunner RunnerAt(DungeonFile dungeon, int floor, int x, int y) =>
         new(dungeon, DungeonState.Spawn(dungeon) with { FloorIndex = floor, X = x, Y = y });
 
-    /// <summary>
-    /// The first walkable, non-locked-door 4-neighbor of (tx, ty) — the
-    /// scenario's approach cell; returns the cell plus the direction from it
-    /// toward (tx, ty). The non-locked-door guard keeps the step-off moves
-    /// of the re-cross / re-step scenarios from blocking on another door.
-    /// </summary>
+    /// <summary>First walkable non-locked-door 4-neighbor of (tx, ty) plus the
+    /// direction toward it; the door guard keeps re-cross step-offs unblocked.</summary>
     private static (int fromX, int fromY, Direction dir)? FindSafeApproach(Grid grid, int tx, int ty)
     {
         foreach ((int nx, int ny) in grid.Neighbors4(tx, ty))
@@ -714,11 +492,8 @@ public sealed class RunnerTests
         return null;
     }
 
-    /// <summary>
-    /// True when any <see cref="FlagPlacement"/> of <paramref name="dungeon"/>
-    /// sits at (x, y) on <paramref name="floor"/> (any purpose) — the
-    /// unbound-cell scan excludes every cell the quest bound this way.
-    /// </summary>
+    /// <summary>True when any FlagPlacement of <paramref name="dungeon"/>
+    /// sits at (x, y) on <paramref name="floor"/> (any purpose).</summary>
     private static bool HasAnyPlacementAt(DungeonFile dungeon, int floor, int x, int y)
     {
         foreach (FlagPlacement placement in dungeon.Flags)
@@ -731,13 +506,9 @@ public sealed class RunnerTests
         return false;
     }
 
-    /// <summary>
-    /// Scans the bound dungeon's floors row-major for the first cell whose
-    /// tile is <paramref name="tile"/>, that carries NO FlagPlacement of any
-    /// purpose, and that has a walkable, non-locked-door 4-neighbor; returns
-    /// the cell plus its approach cell and the direction from the approach
-    /// toward the cell (null when no such cell exists).
-    /// </summary>
+    /// <summary>First row-major cell whose tile is <paramref name="tile"/>,
+    /// carries NO FlagPlacement and has a walkable, non-locked-door
+    /// approach; returns the cell + approach + direction (null when none).</summary>
     private static (int floor, int x, int y, int fromX, int fromY, Direction dir)? FindUnboundCellWithApproach(
         DungeonFile dungeon, TileCode tile)
     {
@@ -764,12 +535,9 @@ public sealed class RunnerTests
         return null;
     }
 
-    /// <summary>
-    /// T1.4 chest scenario (D6): stepping onto the bound chest cell opens it
-    /// once — ChestOpened carries the feature entry's item display name, the
-    /// chest flag fires (FlagSet), OpenedChests + Flags update — and stepping
-    /// off and back on is silent (no ChestOpened, no FlagSet re-fire).
-    /// </summary>
+    /// <summary>T1.4 chest scenario (D6): the bound chest opens once
+    /// (ChestOpened with the item display name + FlagSet); re-steps are
+    /// silent.</summary>
     private static void ChestEventFiresOnceThenGoesSilent()
     {
         DungeonFile bound = GenerateBoundDungeon();
@@ -795,9 +563,8 @@ public sealed class RunnerTests
         (int appX, int appY, Direction chestDir) = approach.Value;
         string chestKey = DungeonCells.CellKey(chest.Floor, cx, cy);
 
-        // The expected item display name: the chest feature entry's ItemId
-        // resolved through the catalog (D6 — the binder always paints a
-        // theme-pool item, so the id must resolve).
+        // The chest feature's ItemId resolved through the catalog (D6 — the
+        // binder always paints a theme-pool item, so the id must resolve).
         FeatureEntry? chestFeature = bound.Floors[chest.Floor].Features
             .FirstOrDefault(f => f.Kind == "chest" && f.X == cx && f.Y == cy);
         Checks.True(chestFeature?.ItemId is not null,
@@ -844,14 +611,9 @@ public sealed class RunnerTests
             "chest re-step: re-stepping the opened chest fires no FlagSet");
     }
 
-    /// <summary>
-    /// T1.4 door scenario (D5): moving into the bound locked door is blocked
-    /// with a DoorLocked event (the simulated key hand-off note) and NO state
-    /// change; TryUnlockDoor toward it succeeds (DoorUnlocked, the key joins
-    /// UnlockedDoors) and fires NO flag yet; moving onto it fires the door
-    /// flag once (FlagSet), and re-crossing does not re-fire. TryUnlockDoor
-    /// toward a non-door cell returns false with no event.
-    /// </summary>
+    /// <summary>T1.4 door scenario (D5): the bound door blocks with
+    /// DoorLocked until TryUnlockDoor (no flag yet); crossing fires the door
+    /// flag once; re-crossing is silent.</summary>
     private static void DoorUnlockAndCrossFireFlagOnce()
     {
         DungeonFile bound = GenerateBoundDungeon();
@@ -912,7 +674,6 @@ public sealed class RunnerTests
         Checks.Equal(string.Join(",", start.UnlockedDoors), string.Join(",", runner.State.UnlockedDoors),
             "TryUnlockDoor toward a non-door cell: UnlockedDoors unchanged");
 
-        // Blocked move: DoorLocked event + no state change.
         DungeonState before = runner.State;
         StepResult blocked = runner.Move(doorDir);
         Checks.Equal(StepResult.BlockedLockedDoor, blocked,
@@ -931,8 +692,8 @@ public sealed class RunnerTests
         Checks.Equal(string.Join(",", before.Visited), string.Join(",", runner.State.Visited),
             "door scenario: the blocked move leaves Visited unchanged");
 
-        // TryUnlockDoor toward the door: DoorUnlocked + the key joins
-        // UnlockedDoors — and NO flag fires yet (D5).
+        // TryUnlockDoor: DoorUnlocked + the key joins UnlockedDoors — NO
+        // flag fires yet (D5).
         bool unlocked = runner.TryUnlockDoor(doorDir);
         Checks.True(unlocked, "TryUnlockDoor toward the locked door returns true");
 
@@ -946,7 +707,6 @@ public sealed class RunnerTests
         Checks.Equal(string.Join(",", before.Flags), string.Join(",", runner.State.Flags),
             "TryUnlockDoor: unlocking fires NO flag yet");
 
-        // Crossing the unlocked door fires the door flag once.
         StepResult crossed = runner.Move(doorDir);
         Checks.Equal(StepResult.Moved, crossed,
             "door scenario: moving onto the unlocked door moves");
@@ -966,19 +726,14 @@ public sealed class RunnerTests
             "door re-cross: re-crossing the door fires no FlagSet");
     }
 
-    /// <summary>
-    /// T1.4 unbound-cell scenario (D5/D6): the generator's own dead-end cells
-    /// carry NO flag placement — a generator chest still opens (ChestOpened,
-    /// no FlagSet) and a generator locked door still unlocks (DoorUnlocked,
-    /// no FlagSet); the runner's Flags stay empty throughout.
-    /// </summary>
+    /// <summary>T1.4 unbound-cell scenario (D5/D6): generator cells with no
+    /// flag placement open/unlock but fire no FlagSet.</summary>
     private static void UnboundGeneratorCellsFireNoFlag()
     {
         DungeonFile bound = GenerateBoundDungeon();
 
-        // (a) An unbound generator chest cell (a dead-end pocket stub — the
-        // quest's chest override could have claimed a generator chest cell,
-        // but HasAnyPlacementAt excludes every bound cell).
+        // (a) An unbound generator chest cell (HasAnyPlacementAt excludes
+        // every cell the quest bound).
         (int cf, int ccx, int ccy, int cax, int cay, Direction cToChest)? chestSpot =
             FindUnboundCellWithApproach(bound, TileCode.Chest);
         Checks.True(chestSpot is not null,
@@ -1025,12 +780,8 @@ public sealed class RunnerTests
         }
     }
 
-    /// <summary>
-    /// T1.4 DrainEvents contract: the first drain of a non-empty batch
-    /// returns the events (ChestOpened + FlagSet from the bound chest open),
-    /// and the second drain of the same runner returns empty — the internal
-    /// list is cleared on drain and the runner never auto-clears.
-    /// </summary>
+    /// <summary>T1.4 DrainEvents contract: the first drain returns the
+    /// non-empty batch; the second returns empty (the list clears on drain).</summary>
     private static void DrainEventsReturnsSnapshotAndClears()
     {
         DungeonFile bound = GenerateBoundDungeon();
@@ -1069,20 +820,12 @@ public sealed class RunnerTests
 
     // ---- T1.5: stairs floor-transition scenarios (D3) ----
 
-    /// <summary>
-    /// Generates the T1.5 scenarios' dungeon: 4 floors, "crypt", the shared
-    /// seed 5157 (per-floor seeds derive from the dungeon seed alone, so
-    /// floors 0–1 match the T1.3/T1.4 two-floor generation; floors 1–2
-    /// carry U+N, floor 3 carries U only) — in-memory and temp-free.
-    /// </summary>
+    /// <summary>The T1.5 scenarios' dungeon: 4 floors on seed 5157 (per-floor
+    /// seeds derive from the dungeon seed alone, so floors 0–1 match the
+    /// two-floor generation; floors 1–2 carry U+N, floor 3 carries U only).</summary>
     private static DungeonFile GenerateFourFloorDungeon() =>
         DungeonGenerator.Generate(new DungeonRequest("dg_runner_4f", "crypt", 4, 12, Seed));
 
-    /// <summary>
-    /// Row-major scan (y outer, x inner — the <see cref="DungeonState.Spawn"/>
-    /// convention) for the FIRST cell whose tile is <paramref name="tile"/>;
-    /// null when the grid carries none.
-    /// </summary>
     private static (int x, int y)? FindFirstTile(Grid grid, TileCode tile)
     {
         for (int y = 0; y < grid.Height; y++)
@@ -1098,12 +841,8 @@ public sealed class RunnerTests
         return null;
     }
 
-    /// <summary>
-    /// The first walkable, non-locked-door, NON-stairs 4-neighbor of (tx, ty)
-    /// — the extra-move target after an arrival on a stairs tile (stepping
-    /// onto stairs again would transition floors again); returns the cell
-    /// plus the direction from (tx, ty) toward it.
-    /// </summary>
+    /// <summary>The first walkable, non-locked-door, NON-stairs 4-neighbor of
+    /// (tx, ty) — stepping onto stairs again would transition floors again.</summary>
     private static (int fromX, int fromY, Direction dir)? FindPlainNeighbor(Grid grid, int tx, int ty)
     {
         foreach ((int nx, int ny) in grid.Neighbors4(tx, ty))
@@ -1118,16 +857,9 @@ public sealed class RunnerTests
         return null;
     }
 
-    /// <summary>
-    /// T1.5 down-stairs scenario (D3), on the generated 4-floor dungeon
-    /// (seed 5157): stepping onto floor 0's 'N' cell transitions to floor 1
-    /// — FloorIndex 1, position == floor 1's FIRST row-major 'U' cell,
-    /// facing preserved across the transition, StepsTaken incremented
-    /// exactly once, exactly one FloorChanged ("floor 0 -&gt; floor 1")
-    /// event, Visited holds both the source 'N' key and the arrival 'U'
-    /// key, and CurrentGrid reflects floor 1 (dimensions + the arrival tile
-    /// reading as the partner stairs code).
-    /// </summary>
+    /// <summary>T1.5 down-stairs scenario (D3), on the 4-floor generation:
+    /// stepping onto floor 0's 'N' lands exactly on floor 1's FIRST row-major
+    /// 'U' with one FloorChanged, facing preserved, the step counted once.</summary>
     private static void StairsDownTransitionToNextFloor()
     {
         DungeonFile dungeon = GenerateFourFloorDungeon();
@@ -1159,8 +891,8 @@ public sealed class RunnerTests
         }
         (int uX, int uY) = arrival.Value;
 
-        // Known facing before the move (D3 preserves facing across the
-        // transition); Spawn defaults to South, so set a distinct value.
+        // Spawn defaults to South, so set a distinct facing (D3 preserves it
+        // across the transition).
         var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
         {
             X = aX,
@@ -1200,15 +932,9 @@ public sealed class RunnerTests
             "stairs down: the arrival cell reads as the partner stairs tile");
     }
 
-    /// <summary>
-    /// T1.5 up-stairs scenario (D3): the runner placed on a walkable,
-    /// non-locked-door approach neighbor of floor 2's 'U' steps onto it and
-    /// transitions to floor 1 — FloorIndex 1, position == floor 1's FIRST
-    /// row-major 'N' cell, FloorChanged "floor 2 -&gt; floor 1", facing
-    /// preserved, the arrival 'N' key joins Visited, and NO second
-    /// FloorChanged fires: the transition drains exactly one event, and one
-    /// more legal move from the arrival cell fires no FloorChanged.
-    /// </summary>
+    /// <summary>T1.5 up-stairs scenario (D3): floor 2's 'U' transitions to
+    /// floor 1's FIRST row-major 'N'; arriving on the partner tile fires no
+    /// further FloorChanged.</summary>
     private static void StairsUpTransitionToPreviousFloor()
     {
         DungeonFile dungeon = GenerateFourFloorDungeon();
@@ -1267,8 +993,7 @@ public sealed class RunnerTests
             "stairs up: the event is FloorChanged \"floor 2 -> floor 1\"");
 
         // Arrival never re-fires: one more legal move from the arrival cell
-        // (a walkable, non-locked-door, NON-stairs neighbor — stepping onto
-        // stairs again would transition again) fires no FloorChanged.
+        // (a NON-stairs neighbor — stepping onto stairs would transition again).
         (int ex, int ey, Direction extraDir)? extra = FindPlainNeighbor(floor1, nX, nY);
         Checks.True(extra is not null,
             "floor 1's first 'N' cell has a walkable, non-locked-door, non-stairs neighbor");
@@ -1288,18 +1013,13 @@ public sealed class RunnerTests
             "stairs up: arriving on the partner 'N' tile emits no further FloorChanged");
     }
 
-    /// <summary>
-    /// T1.5 anomaly scenario: a hand-built 2-floor dungeon whose floor 1
-    /// carries no 'U' — stepping onto floor 0's 'N' (the down-stairs, whose
-    /// arrival partner would be floor 1's 'U') throws InvalidOperationException
-    /// (generation anomaly) BEFORE any state change: floor, position, facing,
-    /// steps and visited stay exactly as before the move, and no event fires.
-    /// </summary>
+    /// <summary>T1.5 anomaly scenario: a hand-built dungeon whose floor 1
+    /// lacks the partner 'U' — stepping onto floor 0's 'N' throws
+    /// InvalidOperationException BEFORE any state change.</summary>
     private static void MissingStairsPartnerThrowsWithoutStateChange()
     {
-        // 2×2 degenerate dungeon: floor 0 rows ["..", ".N"], floor 1 rows
-        // ["..", ".."] — no 'U' anywhere. Spawn lands on the first walkable
-        // cell (0, 0) (floor 0 carries no 'E').
+        // 2×2 degenerate dungeon: floor 0 ["..", ".N"], floor 1 ["..", ".."]
+        // — no 'U'; spawn falls back to the first walkable cell (0, 0).
         DungeonFile dungeon = new(
             Id: "dg_runner_stairs_anomaly",
             Name: "Anomaly Crypt",
@@ -1321,9 +1041,8 @@ public sealed class RunnerTests
         Checks.Equal(0, runner.Position.Y, "anomaly setup: the spawn Y is (0, 0)");
         runner.DrainEvents();
 
-        // Walk to the cell beside the 'N': the 'N' sits at (1, 1) (rows
-        // ["..", ".N"], row-major) — East to (1, 0), then South steps onto
-        // it. The anomaly guard must fire on THAT move.
+        // The 'N' sits at (1, 1) — East to (1, 0), then South steps onto it;
+        // the anomaly guard must fire on THAT move.
         StepResult approachStep = runner.Move(Direction.East);
         Checks.Equal(StepResult.Moved, approachStep, "anomaly setup: the step to (1, 0) moves");
         runner.DrainEvents();

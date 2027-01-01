@@ -3,26 +3,12 @@ using LlmRpg.Core.Models;
 
 namespace LlmRpg.Core.Combat;
 
-// Status effects + the skill/spell ability table (M5 T2.1; docs/design/
-// combat.md §3/§5). Statuses are ENGINE-INTERNAL per-combatant state (the
-// engine/session keeps an ActiveStatus list per working index — never on
-// Combatant, never persisted, cleared at battle end and when a combatant
-// dies). The vocabulary is fixed (Stun / Freeze / Burn / Poison / Curse)
-// with the durations, DoT percentages, Curse multiplier and resist cap in
-// the ONE constants block below. The 27 AbilityDef rows mirror the 27
-// ClassTree SkillDefs exactly (same Id/Name/MinLevel/TpCost) and are the
-// single resolution table the engine and BattleSession share; arcane
-// spells carry Element = null (no elemental resistance axis — §2).
+// Status effects and the skill/spell ability table. Statuses are
+// engine-internal per-combatant state — never on Combatant, never
+// persisted, cleared at battle end and on death. Ability rows mirror
+// ClassTree SkillDefs; arcane spells carry Element = null.
 
-/// <summary>
-/// The fixed status-effect vocabulary (M5 T2.1; docs/design/combat.md §3):
-/// <see cref="Stun"/> and <see cref="Freeze"/> skip the afflicted actor's
-/// next turn (Freeze also zeros its Eva in hit rolls), <see cref="Burn"/>
-/// and <see cref="Poison"/> deal turn-start damage-over-time ticks, and
-/// <see cref="Curse"/> reduces the afflicted actor's effective Atk/Def/MDef
-/// by <see cref="StatusEffects.CurseStatMultiplier"/>. The enum order is the
-/// order <see cref="BattleSession.StatusesOf"/> reports active statuses in.
-/// </summary>
+/// <summary>Status vocabulary: Stun/Freeze skip the next turn (Freeze also zeros Eva), Burn/Poison tick at turn start, Curse reduces Atk/Def/MDef. Enum order is the report order.</summary>
 public enum StatusEffectKind
 {
     /// <summary>Skips the next turn; resist axis Volt.</summary>
@@ -41,24 +27,10 @@ public enum StatusEffectKind
     Curse,
 }
 
-/// <summary>
-/// One active status on a combatant (M5 T2.1; docs/design/combat.md §3):
-/// the <see cref="Kind"/> and the number of the afflicted actor's turns it
-/// remains active. Engine-internal battle state — never stored on
-/// <see cref="Combatant"/>, never persisted.
-/// </summary>
-/// <param name="Kind">The status effect kind.</param>
-/// <param name="RemainingTurns">Turns of the afflicted actor remaining (≤ 0 means expired).</param>
+/// <summary>One active status: its kind and remaining turns of the afflicted actor (<= 0 means expired). Engine-internal, never persisted.</summary>
 public record ActiveStatus(StatusEffectKind Kind, int RemainingTurns);
 
-/// <summary>
-/// The status-effect rules and constants block (M5 T2.1; docs/design/
-/// combat.md §3): the single source of durations, DoT percentages, the
-/// Curse multiplier and the status-resistance cap, plus the pure helpers
-/// the engine consumes (<see cref="TickDamage"/>,
-/// <see cref="ApplicationChance"/>, <see cref="CurseModifier"/>,
-/// <see cref="ResistAxis"/>, <see cref="Duration"/>).
-/// </summary>
+/// <summary>Status durations, DoT percentages, Curse multiplier, resist cap, and the pure helpers the engine consumes.</summary>
 public static class StatusEffects
 {
     /// <summary>Stun lasts 1 turn of the afflicted actor.</summary>
@@ -88,10 +60,7 @@ public static class StatusEffects
     /// <summary>Status-resistance mitigation caps at 90% (chance can never fall below 10% of base).</summary>
     public const int StatusResistCapPercent = 90;
 
-    /// <summary>
-    /// The duration (turns of the afflicted actor) of <paramref name="kind"/>.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The kind is not one of the five vocabulary members.</exception>
+    /// <summary>Duration in turns of the afflicted actor.</summary>
     public static int Duration(StatusEffectKind kind) => kind switch
     {
         StatusEffectKind.Stun => StunDuration,
@@ -102,10 +71,7 @@ public static class StatusEffects
         _ => throw new ArgumentOutOfRangeException(nameof(kind), $"Unknown status effect kind '{kind}'."),
     };
 
-    /// <summary>
-    /// The turn-start damage of a Burn/Poison tick: <c>max(1, round(MaxHp ×
-    /// percent / 100, AwayFromZero))</c>. Non-tick kinds return 0.
-    /// </summary>
+    /// <summary>Turn-start tick damage for Burn/Poison: max(1, percent of MaxHp, away from zero); 0 for other kinds.</summary>
     public static int TickDamage(int maxHp, StatusEffectKind kind)
     {
         double percent = kind switch
@@ -123,12 +89,7 @@ public static class StatusEffects
         return Math.Max(1, (int)Math.Round(maxHp * percent / 100.0, MidpointRounding.AwayFromZero));
     }
 
-    /// <summary>
-    /// The application chance of a status: <c>baseChance × (1 −
-    /// clamp(axisResist, 0, StatusResistCapPercent) / 100)</c>, clamped to
-    /// [0, 1]. 100% base at 0 resist always applies; 90 resist caps at 10%
-    /// of the base chance.
-    /// </summary>
+    /// <summary>Application chance: baseChance reduced by clamped axis resist (capped at 90%), clamped to [0, 1].</summary>
     public static double ApplicationChance(double baseChance, int axisResist)
     {
         double clampedResist = Math.Clamp(axisResist, 0, StatusResistCapPercent);
@@ -136,20 +97,11 @@ public static class StatusEffects
         return Math.Clamp(chance, 0.0, 1.0);
     }
 
-    /// <summary>
-    /// The effective stat under Curse: <c>round(stat × 0.75,
-    /// AwayFromZero)</c>.
-    /// </summary>
+    /// <summary>Effective stat under Curse: stat x 0.75, away from zero.</summary>
     public static int CurseModifier(int stat) =>
         (int)Math.Round(stat * CurseStatMultiplier, MidpointRounding.AwayFromZero);
 
-    /// <summary>
-    /// The resistance value on the status's resist axis: Volt (Stun), Ice
-    /// (Freeze), Fire (Burn), Dark (Curse); Poison has no axis (0). Negative
-    /// values are allowed and clamped by <see cref="ApplicationChance"/>.
-    /// </summary>
-    /// <exception cref="ArgumentNullException"><paramref name="resistances"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The kind is not one of the five vocabulary members.</exception>
+    /// <summary>Resistance on the status's axis (Volt/Ice/Fire/Dark); Poison has none (0).</summary>
     public static int ResistAxis(StatusEffectKind kind, CharacterResistances resistances)
     {
         ArgumentNullException.ThrowIfNull(resistances);
@@ -207,35 +159,10 @@ public enum AbilityEffect
     Support,
 }
 
-/// <summary>
-/// One status application of an ability (docs/design/combat.md §3/§5): the
-/// status <see cref="Kind"/> and its <see cref="BaseChance"/> (0..1) before
-/// the target's axis resistance is applied.
-/// </summary>
-/// <param name="Kind">The status to apply.</param>
-/// <param name="BaseChance">The base application chance (0..1) before resist mitigation.</param>
+/// <summary>One status application: kind and base chance before resist.</summary>
 public record StatusApplication(StatusEffectKind Kind, double BaseChance);
 
-/// <summary>
-/// One row of the combat ability table (M5 T2.1; docs/design/combat.md §5):
-/// the single resolution definition an ability id maps to, mirroring the
-/// matching <see cref="SkillDef"/>'s Id/Name/MinLevel/TpCost.
-/// </summary>
-/// <param name="Id">Stable snake_case id (matches the <see cref="SkillDef"/> id).</param>
-/// <param name="Name">Display name (matches the <see cref="SkillDef"/> name).</param>
-/// <param name="Kind">Skill (physical) or Spell (magical/heal).</param>
-/// <param name="MinLevel">Level gate (matches the <see cref="SkillDef"/> MinLevel).</param>
-/// <param name="TpCost">TP deducted on use (matches the <see cref="SkillDef"/> TpCost).</param>
-/// <param name="Target">Targeting mode.</param>
-/// <param name="Effect">Primary effect.</param>
-/// <param name="PowerPercent">Power as a percent (100 = full stat; 0 for Support).</param>
-/// <param name="Element">Elemental axis ("fire"/"ice"/"volt"/"holy"/"dark") or null (arcane/physical/none).</param>
-/// <param name="Hits">Sequential hit resolutions vs the same target (stop if it falls).</param>
-/// <param name="CritBonusPoints">Crit chance bonus in percentage points (+25 = 0.25), capped at CritChanceCeil.</param>
-/// <param name="Statuses">Status applications in list order (null = none).</param>
-/// <param name="GrantGuard">Listed targets gain guard state (no TP gain).</param>
-/// <param name="SelfGuard">The actor gains guard state (no TP gain).</param>
-/// <param name="Cleanse">Removes all active statuses on each target.</param>
+/// <summary>One ability definition, mirroring the matching SkillDef's Id/Name/MinLevel/TpCost.</summary>
 public record AbilityDef(
     string Id,
     string Name,
@@ -253,12 +180,7 @@ public record AbilityDef(
     bool SelfGuard = false,
     bool Cleanse = false);
 
-/// <summary>
-/// The active theme pack's combat ability table (M5 T2.1; data-driven since
-/// theme packs): every class skill maps to exactly one ability definition with
-/// equal MinLevel and TpCost. <see cref="ForClass"/> returns the class's
-/// abilities whose MinLevel is met, in <see cref="ClassDef.Skills"/> order.
-/// </summary>
+/// <summary>The active theme pack's ability table. ForClass returns the class's abilities whose MinLevel is met, in SkillDef order.</summary>
 public static class CombatAbilities
 {
     /// <summary>All ability definitions of the active pack, in pack order.</summary>

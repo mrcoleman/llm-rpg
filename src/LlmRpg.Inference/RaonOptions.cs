@@ -1,3 +1,5 @@
+using LlmRpg.Core.Settings;
+
 namespace LlmRpg.Inference;
 
 /// <summary>
@@ -20,39 +22,29 @@ public enum RaonBackendMode
 }
 
 /// <summary>
-/// Runtime configuration for the Raon-1 nano dialogue engine.
-/// Defaults are the settings proven in the session-1 spikes
-/// (docs/research/session1.md §10.4, §11): KRAFTON-recommended general-chat
-/// sampling (temperature 0.1, presence penalty 1.5), seed 1234, server-default
-/// top-p/min-p, 160-token output cap (cap includes the thinking block).
-/// The GAME path (<c>RaonRuntimeConfig.Build</c>) applies §13.1's baseline on
-/// top: temperature 0.2, per-mode caps through <see cref="RaonTurnOptions"/>
-/// (M8: 512 dialog UNIFIED across topics — the D12 256-dialog ceiling is
-/// superseded — / 512 chronicler, all think-inclusive) and
-/// per-turn seeds (<see cref="DeriveTurnSeed"/>); the direct-option harness
-/// and spike keep the defaults below (D12).
+/// Runtime configuration for the dialogue engine. Defaults are the
+/// session-1 spike settings (temperature 0.1, presence penalty 1.5, seed
+/// 1234, 160-token cap including the thinking block); the game path
+/// (<c>RaonRuntimeConfig.Build</c>) overrides sampling, caps (512,
+/// think-inclusive) and per-turn seeds.
 /// </summary>
 public sealed class RaonOptions
 {
-    // ---- Model & native libraries (in-process) ----
-
-    /// <summary>Path to the Raon-1 nano GGUF (e.g. raon-1-nano-Q4_K_M.gguf).</summary>
+    /// <summary>Path to the model GGUF.</summary>
     public string ModelPath { get; init; } = "";
 
     /// <summary>
-    /// Path to the KRAFTON llama.cpp fork's <c>libllama.so</c> (Linux) /
-    /// <c>llama.dll</c> (Windows). Required for the in-process backend — the
-    /// stock LLamaSharp binaries do not support the <c>raon1nano</c> arch.
-    /// Its <c>DT_NEEDED</c> ggml libs must resolve (same directory + $ORIGIN
-    /// rpath, or LD_LIBRARY_PATH on Linux).
+    /// Custom llama.cpp native library (<c>libllama.so</c>/<c>llama.dll</c>),
+    /// e.g. the KRAFTON fork for the <c>raon1nano</c> arch; null uses the
+    /// NuGet package's mainline natives. Its <c>DT_NEEDED</c> ggml libs must
+    /// resolve (same directory + $ORIGIN rpath, or LD_LIBRARY_PATH).
     /// </summary>
     public string? NativeLibraryPath { get; init; }
 
     /// <summary>
-    /// Context window for both backends (owner directive: at least 32k so
-    /// the sidecar has room for the system prompt, the richer story/dialogue
-    /// context and the rolling history; 4k was not enough). The model's
-    /// published context length is 262144, so 32768 stays well inside it.
+    /// Context window for both backends. 32768 leaves room for the system
+    /// prompt, story/dialogue context and rolling history (4k was not
+    /// enough) while staying well inside the model's 262144 limit.
     /// </summary>
     public int ContextSize { get; init; } = 32768;
 
@@ -63,13 +55,24 @@ public sealed class RaonOptions
     public int GpuLayerCount { get; init; } = 0;
 
     /// <summary>
-    /// Vulkan device name to pin (e.g. <c>"Vulkan1"</c>). Null = llama.cpp's
-    /// default device choice. Enumerate with the fork's tools or
-    /// <c>ModelParams.Devices</c> resolution logs.
+    /// Inference backend family for the in-process native load
+    /// (<c>vulkan</c> default, <c>cuda12</c>, <c>cuda13</c> or
+    /// <c>cpu</c>). Resolved by <c>RaonRuntimeConfig.Build</c> from
+    /// <c>LLMRPG_INFERENCE_TYPE</c> &gt; session override &gt; persisted
+    /// <c>GameSettings.InferenceType</c>; applied once per process in
+    /// <c>InProcessRaonBackend.EnsureNativeLibraryConfigured</c>. Ignored
+    /// for the sidecar/canned backends and when
+    /// <see cref="NativeLibraryPath"/> is set.
+    /// </summary>
+    public InferenceType InferenceType { get; init; } = InferenceTypes.Default;
+
+    /// <summary>
+    /// Device name to pin (e.g. <c>"Vulkan1"</c> for Vulkan, <c>"CUDA0"</c>
+    /// for CUDA); null = llama.cpp default. Historically named for the
+    /// Vulkan pin (the only persisted pin); CUDA attempts are enumerated
+    /// per device by <c>InProcessRaonBackend.BuildAttempts</c> instead.
     /// </summary>
     public string? VulkanDeviceName { get; init; }
-
-    // ---- Sampling (KRAFTON recommended general-chat settings) ----
 
     public float Temperature { get; init; } = 0.1f;
     public float PresencePenalty { get; init; } = 1.5f;
@@ -78,29 +81,17 @@ public sealed class RaonOptions
     public float MinP { get; init; } = 0.05f;
 
     /// <summary>
-    /// §13.1's per-turn seed derivation for the action-protocol dialog path:
-    /// when true, <see cref="RaonDialogueEngine.RequestAsync"/> passes a seed
-    /// derived from the campaign seed + turn index on every turn (the repair
-    /// retry still bumps it +1 inside <see cref="RaonActionEngine"/>), instead
-    /// of leaving <see cref="RaonTurnOptions.Seed"/> null to fall back to
-    /// <see cref="Seed"/>. The GAME path
-    /// (<c>RaonRuntimeConfig.Build</c>) sets this true; the default stays
-    /// false so the direct-option harness/spike keep the D12 null-seed
-    /// contract (their goldens pin it — <see cref="Temperature"/>'s 0.1
-    /// default split is the same pattern).
+    /// Derive a per-turn seed (campaign seed + turn index) for dialog turns
+    /// instead of falling back to <see cref="Seed"/>. The game path sets
+    /// this true; the default preserves the harness's null-seed contract.
     /// </summary>
     public bool DeriveTurnSeed { get; init; } = false;
 
-    /// <summary>Output token cap per reply — includes the thinking block
-    /// (model card: max_new_tokens covers thinking + answer).</summary>
+    /// <summary>Output token cap per reply, including the thinking block.</summary>
     public int MaxTokens { get; init; } = 160;
 
-    // ---- Constrained decoding ----
-
     /// <summary>
-    /// Optional GBNF grammar constraining every reply (e.g.
-    /// <see cref="ActionGrammar"/> for the action protocol). Null =
-    /// unconstrained — the spike harness keeps its prose behavior.
+    /// Optional GBNF grammar constraining every reply; null = unconstrained.
     /// In-process: the sampling pipeline's grammar handle; sidecar: the
     /// <c>--grammar</c> launch flag (the server is game-dedicated, so one
     /// global grammar is fine).
@@ -108,70 +99,54 @@ public sealed class RaonOptions
     public GrammarSpec? Grammar { get; init; }
 
     /// <summary>
-    /// Reasoning budget in tokens — maps to the fork server's
-    /// <c>--reasoning-budget N</c> (caps the think block per generation).
-    /// §13.1 pins thinking ON (a required feature of Raon-1 nano — no mode
-    /// disables it), so this is a BUDGET, not a disable; the per-request
-    /// output cap (M8: the unified 512 dialog cap — D12) still includes
-    /// reasoning + answer. Null = the server default (unrestricted) =
-    /// byte-identical behavior without the knob. The FLAG is SIDECAR-ONLY
-    /// (the in-process backend has no server to pass it to) — but M8
-    /// (D-M8-1) closed the in-process think-cap gap in the GRAMMAR:
-    /// <see cref="ActionGrammar.ThinkBudgetChars"/>'s bounded think-body
-    /// chain caps + force-closes thinking on BOTH backends, so this token
-    /// budget remains the sidecar's token-exact safety net (the grammar's
-    /// char budget usually binds first — the identical
-    /// <see cref="ActionGrammar.ThinkBudgetMessage"/> rides both paths).
-    /// When <see cref="Grammar"/> is set, the sidecar backend does NOT pass
-    /// this flag: its forced special end-of-thinking token conflicts with
-    /// the grammar sampler; the grammar's own think budget handles the cap.
+    /// Reasoning budget in tokens, passed to the sidecar as
+    /// <c>--reasoning-budget N</c>. Thinking stays on, so this caps the
+    /// think block rather than disabling it; the per-request cap still
+    /// includes reasoning + answer. Null = server default. Sidecar only,
+    /// and not passed when <see cref="Grammar"/> is set — the server's
+    /// forced end-of-thinking token conflicts with the grammar sampler,
+    /// whose own think budget caps instead.
     /// </summary>
     public int? ReasoningBudget { get; init; }
 
-    // ---- Conversation shaping ----
-
     /// <summary>
-    /// Rolling context window: max user/assistant pairs kept per NPC for the
-    /// sidecar backend (which re-sends full history per request). The
-    /// in-process backend is stateful (KV/recurrent state accumulates); its
-    /// effective window is the context size, with LLamaSharp's overflow
-    /// handling as the backstop.
+    /// Max user/assistant pairs kept per NPC. The sidecar re-sends full
+    /// history per request; the stateful in-process backend's effective
+    /// window is the context size.
     /// </summary>
     public int MaxHistoryTurns { get; init; } = 8;
 
-    // ---- Backend selection & sidecar ----
-
     public RaonBackendMode BackendMode { get; init; } = RaonBackendMode.Auto;
 
-    /// <summary>Path to the sidecar <c>llama-server</c> binary (KRAFTON fork
-    /// build). Required for SidecarOnly/Auto fallback.</summary>
+    /// <summary>Path to the sidecar <c>llama-server</c> binary. Required for SidecarOnly/Auto fallback.</summary>
     public string? SidecarServerPath { get; init; }
 
     /// <summary>Loopback port for the sidecar server.</summary>
     public int SidecarPort { get; init; } = 8123;
 
-    /// <summary>How long to wait for the sidecar's /health to return 200
-    /// (the HTTP port opens before the model finishes loading; requests during
-    /// load get 503 — session1.md §10.5).</summary>
+    /// <summary>
+    /// Wait for the sidecar's /health to return 200. The HTTP port opens
+    /// before the model finishes loading (requests during load get 503).
+    /// </summary>
     public int SidecarReadyTimeoutSeconds { get; init; } = 180;
 
     /// <summary>Optional diagnostic log sink (engine init/fallback events).</summary>
     public Action<string>? Log { get; init; }
 
-    /// <summary>
-    /// Returns a copy of these options with a different GPU layer count
-    /// (0 = CPU only) — used for automatic CPU fallback when GPU context
-    /// creation fails or the sidecar crashes under VRAM pressure.
-    /// </summary>
+    /// <summary>Copy with a different GPU layer count (0 = CPU only), for CPU fallback on GPU failure.</summary>
     public RaonOptions WithGpuLayerCount(int gpuLayerCount) => Clone(gpuLayerCount, VulkanDeviceName);
 
-    /// <summary>Returns a copy of these options pinned to a specific Vulkan device (or null for the default).</summary>
+    /// <summary>Copy pinned to a specific Vulkan device (or null for the default).</summary>
     public RaonOptions WithVulkanDevice(string? vulkanDeviceName) => Clone(GpuLayerCount, vulkanDeviceName);
+
+    /// <summary>Copy pinned to a specific backend device (or null for the default).</summary>
+    public RaonOptions WithDevice(string? deviceName) => Clone(GpuLayerCount, deviceName);
 
     private RaonOptions Clone(int gpuLayerCount, string? vulkanDeviceName) => new()
     {
         ModelPath = ModelPath,
         NativeLibraryPath = NativeLibraryPath,
+        InferenceType = InferenceType,
         ContextSize = ContextSize,
         Threads = Threads,
         GpuLayerCount = gpuLayerCount,

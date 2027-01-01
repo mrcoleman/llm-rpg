@@ -6,8 +6,8 @@ using Microsoft.Xna.Framework.Media;
 namespace LlmRpg.Game.Assets;
 
 /// <summary>
-/// M7 T4.1 (D2/D3) — the plain-file asset loader: the Game-side counterpart
-/// to Core's <c>AssetManifestLoader</c>. Resolves repo-relative paths under
+/// The plain-file asset loader (D2/D3): the Game-side counterpart to
+/// Core's <c>AssetManifestLoader</c>. Resolves repo-relative paths under
 /// the assets root (the repo <c>assets/</c> tree the csproj <c>CopyGameAssets</c>
 /// target stages beside the binary) and loads plain files:
 /// <see cref="Texture2D.FromStream(GraphicsDevice, Stream)"/> for PNG art,
@@ -25,7 +25,7 @@ namespace LlmRpg.Game.Assets;
 /// <b>Loads happen in scene <c>LoadContent</c> ONLY</b> (the host contract —
 /// never Update/Draw): the host constructs ONE loader (<see cref="DefaultRoot"/>),
 /// assigns <see cref="GraphicsDevice"/> in its LoadContent, and the scenes
-/// pull through it (the T4.2–T4.8 wiring).
+/// pull through it.
 /// </para>
 /// <para>
 /// <b>Music-loop reconciliation (rule 0, against the §5 sketch — TWO
@@ -37,31 +37,30 @@ namespace LlmRpg.Game.Assets;
 /// = true for looping + <see cref="MediaPlayer.Play(Song)"/>; stop =
 /// <see cref="MediaPlayer.Stop"/>. (2) <b>The loop whitelist is OGG-only:</b>
 /// DesktopGL's Song pipeline is NVorbis and <c>Song.FromUri</c> OPENS +
-/// DECODES the file eagerly (T4.1 probe: a missing file throws
-/// FileNotFoundException; a WAV throws "Could not load the specified
-/// container"; a plain-path URI's OriginalString is the file path — a
-/// "file://" prefix is mangled downstream). So a present .wav/.mp3 is a
-/// contract ArgumentException here, never a silent null — the D3 fallback
-/// for the manifest's WAV loops is <see cref="LoadSfx"/> +
-/// <c>SoundEffectInstance.IsLooped</c> (WAV decode verified headless at
-/// T4.1; the T4.3 verdict: WAV loops STAY WAV through SoundEffect +
-/// IsLooped — no conversion; OGG → Song/MediaPlayer is the streaming
+/// DECODES the file eagerly (a missing file throws FileNotFoundException;
+/// a WAV throws "Could not load the specified container"; a plain-path
+/// URI's OriginalString is the file path — a "file://" prefix is mangled
+/// downstream). So a present .wav/.mp3 is a contract ArgumentException
+/// here, never a silent null — the D3 fallback for the manifest's WAV
+/// loops is <see cref="LoadSfx"/> + <c>SoundEffectInstance.IsLooped</c>
+/// (WAV decode verified headless; WAV loops STAY WAV through SoundEffect
+/// + IsLooped — no conversion; OGG → Song/MediaPlayer is the streaming
 /// alternative, and MP3 is inert on DesktopGL because SoundEffect
 /// .FromStream is WAV-only — "not a wave file").
 /// </para>
 /// </remarks>
 public sealed class AssetLoader
 {
-    // ---- Tunables — ONE constants block (the extension whitelists; D2/README:
-    // the loader checks format (extension), never pixel dimensions) ----
+    // Tunables — ONE constants block (the extension whitelists; D2/README:
+    // the loader checks format (extension), never pixel dimensions).
 
     /// <summary>The texture whitelist — the manifest ships PNG only.</summary>
     private static readonly string[] TextureExtensions = [".png"];
 
-    /// <summary>The SFX whitelist — WAV/MP3 (D3; the manifest ships WAV; SoundEffect.FromStream decodes WAV headlessly — T4.1 probe). MP3 is INERT on DesktopGL: the whitelist admits .mp3 but SoundEffect.FromStream is WAV-only (throws "not a wave file", T4.3 empirical) — a caller degrades that throw to silence; v1 ships no SFX kind and the theme loops load .wav only.</summary>
+    /// <summary>The SFX whitelist — WAV/MP3 (D3; the manifest ships WAV; SoundEffect.FromStream decodes WAV headlessly). MP3 is INERT on DesktopGL: the whitelist admits .mp3 but SoundEffect.FromStream is WAV-only (throws "not a wave file") — a caller degrades that throw to silence; v1 ships no SFX kind and the theme loops load .wav only.</summary>
     private static readonly string[] SfxExtensions = [".wav", ".mp3"];
 
-    /// <summary>The music-loop whitelist — OGG ONLY (empirical, T4.1 probe): DesktopGL's Song pipeline is NVorbis and Song.FromUri opens + decodes eagerly, so a WAV/MP3 can never become a Song; those loops go through <see cref="LoadSfx"/> + <c>SoundEffectInstance.IsLooped</c> (the D3 fallback — T4.3 verdict: WAV loops stay WAV, no conversion; OGG via this whitelist is the streaming alternative).</summary>
+    /// <summary>The music-loop whitelist — OGG ONLY (empirical): DesktopGL's Song pipeline is NVorbis and Song.FromUri opens + decodes eagerly, so a WAV/MP3 can never become a Song; those loops go through <see cref="LoadSfx"/> + <c>SoundEffectInstance.IsLooped</c> (the D3 fallback: WAV loops stay WAV, no conversion; OGG via this whitelist is the streaming alternative).</summary>
     private static readonly string[] MusicLoopExtensions = [".ogg"];
 
     private string _assetsRoot;
@@ -184,11 +183,11 @@ public sealed class AssetLoader
 
     /// <summary>
     /// Loads an SFX <see cref="SoundEffect"/> (WAV/MP3 — no device needed;
-    /// WAV decode verified headless at T4.1). Also the source for the D3
-    /// loop fallback: <c>SoundEffect.CreateInstance()</c> +
-    /// <c>SoundEffectInstance.IsLooped</c> for the manifest's WAV ambience/
-    /// music loops (T4.3 owns the verdict). Absent → <c>null</c> + a
-    /// <see cref="Missing"/> record (silence).
+    /// WAV decode verified headless). Also the source for the D3 loop
+    /// fallback: <c>SoundEffect.CreateInstance()</c> +
+    /// <c>SoundEffectInstance.IsLooped</c> for the manifest's WAV
+    /// ambience/music loops. Absent → <c>null</c> + a <see cref="Missing"/>
+    /// record (silence).
     /// </summary>
     /// <param name="repoRelativePath">The repo-relative path.</param>
     /// <returns>The sound effect, or null when absent (recorded in <see cref="Missing"/>).</returns>
@@ -207,13 +206,13 @@ public sealed class AssetLoader
 
     /// <summary>
     /// Loads a music/ambience loop track (<b>OGG only</b> — DesktopGL's Song
-    /// pipeline is NVorbis; empirical T4.1 probe, see the type remarks) for
-    /// the static <see cref="MediaPlayer"/> — the playback contract lives in
-    /// the type remarks (<see cref="MediaPlayer.IsRepeating"/> +
+    /// pipeline is NVorbis; empirical, see the type remarks) for the static
+    /// <see cref="MediaPlayer"/> — the playback contract lives in the type
+    /// remarks (<see cref="MediaPlayer.IsRepeating"/> +
     /// <see cref="MediaPlayer.Play(Song)"/>; stop =
     /// <see cref="MediaPlayer.Stop"/>). The returned <see cref="Song"/> is
     /// already opened + decoded (eager <c>Song.FromUri</c>) and is
-    /// <see cref="IDisposable"/> — the caller (T4.3/T4.8) owns its lifecycle.
+    /// <see cref="IDisposable"/> — the caller owns its lifecycle.
     /// Absent → <c>null</c> + a <see cref="Missing"/> record (silence).
     /// </summary>
     /// <param name="repoRelativePath">The repo-relative path (e.g. <c>"themes/crypt/music.ogg"</c>).</param>
@@ -229,10 +228,10 @@ public sealed class AssetLoader
 
         // Song.FromUri feeds uri.OriginalString STRAIGHT to the file open
         // (empirical, MonoGame 3.8.6.1 DesktopGL) — the plain absolute path
-        // is the well-formed form; a "file://" prefix is mangled downstream
-        // (the T4.1 probe's original failure). UriKind.RelativeOrAbsolute
-        // keeps a bare "/…" path intact (a plain-path Uri is "relative" to
-        // .NET — FromUri never touches IsFile, only OriginalString).
+        // is the well-formed form; a "file://" prefix is mangled downstream.
+        // UriKind.RelativeOrAbsolute keeps a bare "/…" path intact (a
+        // plain-path Uri is "relative" to .NET — FromUri never touches
+        // IsFile, only OriginalString).
         // Windows-host caveat (future): a "C:\…" path may parse as scheme
         // "c" — the game is Linux-only for now (the csproj's native-libs note).
         Uri uri = new(path, UriKind.RelativeOrAbsolute);

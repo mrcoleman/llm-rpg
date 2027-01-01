@@ -17,9 +17,13 @@ using LlmRpg.Inference.Headless;
 //        [--mode auto|inprocess|sidecar|canned] [--model PATH] [--native PATH]
 //        [--server PATH] [--port N] [--actions] [--npcs id1,id2] [--reasoning-budget N]
 //
-//   --actions runs the M3 phase-2 golden sections (ActionGoldens) and exits;
+//   --backend-selection runs the native-backend selection policy checks
+//        (BackendSelectionChecks) and exits; no native library is loaded.
+//   --inference-type vulkan|cuda12|cuda13|cpu selects RaonOptions.InferenceType
+//        for the engine smoke (default vulkan).
+//   --actions runs the golden sections (ActionGoldens) and exits;
 //   it takes precedence over the engine smoke below. Its LAST section
-//   (live-model, T2.8) is MODEL-GATED: it runs ONLY when at least one
+//   (live-model) is MODEL-GATED: it runs ONLY when at least one
 //   live-model arg (--gpu/--device/--model/--native/--server/--mode) was
 //   passed explicitly — plain --actions prints "live-model: SKIPPED (no
 //   model)" and passes. --npcs id1,id2 subsets the live section's roster
@@ -48,7 +52,7 @@ string[] Turns =
     "Sell me a sword, but keep it under 30 words.",
 ];
 
-// ---- Args ----
+// Args.
 
 string dataDir =
     Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } xdg
@@ -65,9 +69,11 @@ string? device = null;
 int port = 8123;
 int? reasoningBudget = null;
 bool actionsMode = false;
+bool backendSelectionMode = false;
+LlmRpg.Core.Settings.InferenceType inferenceType = LlmRpg.Core.Settings.InferenceTypes.Default;
 string? npcsArg = null;
 
-// T2.8's live-model opt-in flags (R1): set when the caller passes a
+// Live-model opt-in flags: set when the caller passes a
 // live-model arg EXPLICITLY. The value-requiring flags (--model/--native/
 // --server) set only when their value is consumed — a bare flag with no
 // value never opts in (the house's silent-ignore precedent keeps the
@@ -137,13 +143,30 @@ for (int i = 0; i < args.Length; i++)
         case "--actions":
             actionsMode = true;
             break;
+        case "--backend-selection":
+            backendSelectionMode = true;
+            break;
+        case "--inference-type":
+            if (args.Length > i + 1)
+            {
+                string raw = args[++i].ToLowerInvariant();
+                if (raw is not ("vulkan" or "cuda12" or "cuda13" or "cpu"))
+                {
+                    Console.Error.WriteLine($"unknown --inference-type: {raw} (expected vulkan|cuda12|cuda13|cpu)");
+                    return 2;
+                }
+
+                inferenceType = LlmRpg.Core.Settings.InferenceTypes.Parse(raw);
+            }
+
+            break;
         default:
             Console.Error.WriteLine($"unknown arg: {args[i]}");
             return 2;
     }
 }
 
-// --npcs (R6): the live section's NPC subset — comma-separated roster ids,
+// --npcs: the live section's NPC subset — comma-separated roster ids,
 // validated HERE (the house arg-error precedent: an unknown id → stderr +
 // exit 2), regardless of mode.
 IReadOnlyList<string>? npcIds = null;
@@ -180,9 +203,15 @@ if (npcsArg is not null)
     npcIds = ids;
 }
 
+// --backend-selection takes precedence: pure policy checks, no native load.
+if (backendSelectionMode)
+{
+    return BackendSelectionChecks.Run();
+}
+
 // --actions takes precedence over the engine smoke: run the golden sections
 // and exit. The live-model args (parsed above) feed the model-gated
-// live-model section (T2.8): R1's opt-in — the section runs ONLY when the
+// live-model section: it runs ONLY when the
 // caller passed at least one live arg explicitly; plain --actions skips it.
 if (actionsMode)
 {
@@ -207,13 +236,14 @@ var options = new RaonOptions
     NativeLibraryPath = File.Exists(nativePath) ? nativePath : null,
     SidecarServerPath = File.Exists(serverPath) ? serverPath : null,
     BackendMode = mode,
+    InferenceType = inferenceType,
     GpuLayerCount = gpuLayers,
     VulkanDeviceName = device,
     SidecarPort = port,
     Log = msg => Console.WriteLine(msg),
 };
 
-Console.WriteLine($"[harness] mode={mode}, gpuLayers={gpuLayers}, device={device ?? "(default)"}");
+Console.WriteLine($"[harness] mode={mode}, inferenceType={LlmRpg.Core.Settings.InferenceTypes.ToPersistedValue(inferenceType)}, gpuLayers={gpuLayers}, device={device ?? "(default)"}");
 Console.WriteLine($"[harness] model={modelPath} (exists={File.Exists(modelPath)})");
 
 using var engine = new RaonDialogueEngine(options);
@@ -275,7 +305,7 @@ for (int i = 0; i < Turns.Length; i++)
     Console.WriteLine();
 }
 
-// Extra turn in the same session (scaffold v0 keeps one active session per
+// Extra turn in the same session (the scaffold path keeps one active session per
 // NPC) — checks ongoing-session continuity and that nothing crashes.
 {
     var sw = Stopwatch.StartNew();

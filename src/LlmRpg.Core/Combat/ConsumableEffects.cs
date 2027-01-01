@@ -4,40 +4,11 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Core.Combat;
 
-// Battle consumable effect table (M10 T10.1; D-M10-1): the deterministic
-// effect schema for every ItemCatalog entry whose Type is "consumable",
-// kept in its OWN static table keyed by item id (least invasive — ItemDef
-// and the save shape are unchanged; unknown ids / non-consumables resolve
-// to no battle effect). One row per consumable:
-//   minor_healing_herb  heal 12 HP (flat)                T1 value 5
-//   potion_minor_heal   heal 8 HP + 25% MaxHp            T1 value 10
-//   chalk_of_warding    grant guard (x0.5 incoming)      T2 value 12
-//   fire_remedy         cure Burn + heal 8 HP (flat)     T2 value 15
-//   warming_salve       cure Freeze + restore 4 TP       T2 value 14
-// All items target a living party ally (TargetId null = the acting item
-// user itself; a dead/unknown/enemy TargetId is rejected by the engine
-// before any state change or RNG draw). Item use draws NO RNG at all: the
-// effects are fixed arithmetic + guaranteed guard/status removals, so the
-// session's single SeededRng stream stays untouched (the determinism
-// contract is identical to heals/guards/cleanse in ResolveAbility).
-// Damage/heal magnitudes are tunable constants inline in the table below
-// and calibrated against the M5/M7 combat bands (a level-1 pool is 28–40
-// HP; Mend heals ~10–15 HP for 3 TP; Guard gives +2 TP) — the tests assert
-// invariants and effect-table consistency, never magic outputs.
+// Battle effects for consumables, keyed by item id in their own table
+// (unknown / non-consumable ids have no effect). Item use draws no RNG,
+// so the session's SeededRng stream is untouched.
 
-/// <summary>
-/// One consumable's deterministic battle effect (M10 T10.1; D-M10-1): the
-/// HP heal (flat + percent of the target's MaxHp), TP restore, status cures
-/// and/or guard grant. Every field defaults to "no effect"; the
-/// <see cref="ConsumableEffects"/> table holds the single row per catalog
-/// consumable.
-/// </summary>
-/// <param name="ItemId">The catalog item id this effect row keys on (must be a consumable).</param>
-/// <param name="HealFlat">Flat HP restored before the percent component (≥ 0).</param>
-/// <param name="HealPercent">HP restored as a percent of the target's MaxHp (≥ 0, rounded away from zero).</param>
-/// <param name="RestoreTp">TP restored (≥ 0, capped at the target's MaxTp).</param>
-/// <param name="CureStatuses">The specific status kinds removed from the target (null = none).</param>
-/// <param name="GrantsGuard">True when the target gains the guard state (×0.5 incoming damage until its next turn start; no TP gain).</param>
+/// <summary>One consumable's battle effect: HP heal, TP restore, status cures and/or guard. All fields default to no effect.</summary>
 public record ConsumableEffect(
     string ItemId,
     int HealFlat = 0,
@@ -46,15 +17,10 @@ public record ConsumableEffect(
     IReadOnlyList<StatusEffectKind>? CureStatuses = null,
     bool GrantsGuard = false)
 {
-    /// <summary>True when this effect restores HP (flat and/or percent).</summary>
+    /// <summary>True when this effect restores HP.</summary>
     public bool HealsHp => HealFlat > 0 || HealPercent > 0;
 
-    /// <summary>
-    /// The HP restored to a target with <paramref name="maxHp"/> before the
-    /// MaxHp cap: <c>max(1, HealFlat + round(MaxHp × HealPercent / 100,
-    /// AwayFromZero))</c> when <see cref="HealsHp"/>; 0 otherwise.
-    /// Deterministic, no RNG.
-    /// </summary>
+    /// <summary>HP restored before the MaxHp cap: max(1, flat + percent of maxHp, away from zero) if healing, else 0.</summary>
     public int HealAmount(int maxHp)
     {
         if (!HealsHp)
@@ -69,12 +35,7 @@ public record ConsumableEffect(
     }
 }
 
-/// <summary>
-/// The single deterministic consumable battle-effect table (M10 T10.1;
-/// D-M10-1): one row per <c>ItemCatalog</c> "consumable" entry, keyed by
-/// item id. <see cref="Find"/> resolves an id (null/unknown/non-consumable
-/// → null); <see cref="All"/> is the declaration-order view.
-/// </summary>
+/// <summary>Consumable battle-effect table: one row per consumable, keyed by item id.</summary>
 public static class ConsumableEffects
 {
     /// <summary>Every consumable effect row of the active theme pack, in pack order.</summary>
@@ -96,32 +57,21 @@ public static class ConsumableEffects
         && ItemCatalog.ById(itemId).Type == "consumable";
 }
 
-/// <summary>
-/// The battle-scoped working item stock shared by <see cref="CombatEngine"/>
-/// and <see cref="BattleSession"/> (M10 T10.1): initialized from the battle
-/// request's inventory stacks (null = no stock), decremented one unit per
-/// <see cref="BattleActionKind.Item"/> resolution, and exposes snapshots of
-/// the remaining stacks (inventory order — the BattleScene picker source)
-/// and the consumed stacks (aggregated by item id in first-use order — the
-/// <see cref="BattleResult.ConsumedItems"/> persistence delta consumed by
-/// <see cref="CombatFlow.ResolveOutcome"/>). Deterministic, pure list
-/// bookkeeping — no RNG.
-/// </summary>
+/// <summary>Battle-scoped working item stock: decremented per item use; exposes remaining and consumed (first-use order) snapshots. No RNG.</summary>
 internal sealed class BattleItemStock
 {
     private readonly List<InventoryItem> _stacks;
     private readonly List<InventoryItem> _consumed = [];
 
-    /// <summary>Builds the working stock from the request's item stacks (null = empty).</summary>
     internal BattleItemStock(IReadOnlyList<InventoryItem>? items)
     {
         _stacks = items is null ? [] : [.. items];
     }
 
-    /// <summary>The remaining stacks, in input order (a fresh snapshot copy).</summary>
+    /// <summary>The remaining stacks, in input order (snapshot copy).</summary>
     internal IReadOnlyList<InventoryItem> Remaining => [.. _stacks];
 
-    /// <summary>The consumed stacks, aggregated by item id in first-use order (a fresh snapshot copy).</summary>
+    /// <summary>The consumed stacks, aggregated by item id in first-use order (snapshot copy).</summary>
     internal IReadOnlyList<InventoryItem> Consumed => [.. _consumed];
 
     /// <summary>The total quantity of <paramref name="itemId"/> still held.</summary>
@@ -139,12 +89,7 @@ internal sealed class BattleItemStock
         return total;
     }
 
-    /// <summary>
-    /// Consumes one unit of <paramref name="itemId"/> (decrementing the first
-    /// matching stack, dropping it when empty) and records it in the consumed
-    /// delta (aggregated by id). Throws <see cref="InvalidOperationException"/>
-    /// when no unit is held — callers validate stock before calling.
-    /// </summary>
+    /// <summary>Consumes one unit of <paramref name="itemId"/>; throws if none is held.</summary>
     internal void Consume(string itemId)
     {
         int index = _stacks.FindIndex(stack => stack.ItemId == itemId && stack.Qty > 0);

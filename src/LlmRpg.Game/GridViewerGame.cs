@@ -7,20 +7,15 @@ using GameBase = Microsoft.Xna.Framework.Game;
 namespace LlmRpg.Game;
 
 /// <summary>
-/// POC 1 T5.5 — the OPTIONAL MonoGame grid viewer: a minimal <see cref="GameBase"/>
-/// host around <see cref="PocGridScene"/>, which renders saved dungeon grids
-/// (dungeons/dg_*.json written by the T5.2 CLI) with the monospace Dialogue
-/// font. Run it with <c>--grid &lt;campaign dir&gt;</c> (the Program.cs hook);
-/// the CLI generates first — the viewer never carves/generates.
+/// MonoGame grid viewer: a minimal <see cref="GameBase"/> host around
+/// <see cref="PocGridScene"/>, rendering saved dungeon grids
+/// (dungeons/dg_*.json). Run with <c>--grid &lt;campaign dir&gt;</c>; the
+/// viewer never carves/generates.
 /// </summary>
 /// <remarks>
-/// Threading contract (Game1 / reuse map §4): the dialogue scene runs engine
-/// work on the thread pool and guards render state under a lock; this viewer
-/// has no background work at all — every dungeon file is read and parsed in
-/// the scene's constructor (BEFORE the window opens, so load failures exit 1
-/// without a window) and <see cref="LoadContent"/> only creates the batch +
-/// font, so Update/Draw touch render-thread state only and need no lock.
-/// Font-fallback degradation mirrors Game1.LoadContent.
+/// No background work: dungeon files are read in the scene's constructor,
+/// before the window opens, and <see cref="LoadContent"/> only creates the
+/// batch and font — so Update/Draw need no lock.
 /// </remarks>
 public class GridViewerGame : GameBase
 {
@@ -31,10 +26,8 @@ public class GridViewerGame : GameBase
     private readonly PocGridScene _scene;
 
     /// <param name="gridDirectory">
-    /// A T5.2 campaign directory (dungeons/dg_*.json + campaign.json). The
-    /// caller must have checked that it exists; load failures (missing
-    /// dungeons dir, no/invalid dungeon files) throw here — before the window
-    /// opens — and Program.cs turns them into "[grid] …" + exit 1.
+    /// A campaign directory (dungeons/dg_*.json + campaign.json). Load
+    /// failures throw here, before the window opens.
     /// </param>
     public GridViewerGame(string gridDirectory)
     {

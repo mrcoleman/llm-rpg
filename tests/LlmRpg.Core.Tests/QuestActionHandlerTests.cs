@@ -7,40 +7,12 @@ using LlmRpg.Core.Story;
 
 namespace LlmRpg.Core.Tests;
 
-// Suite for QuestActionHandler (M4 T2.3, D10/D3/D4/D6/D9 — §13.2's quest
-// rows / §11.3 step 4): the three quest-action transforms over a
-// hand-built QuestActionContext — add_quest INLINE (the D6 carve + bind +
-// index append + the AddQuest echo: the engine-assigned id, the pinned
-// side/barkeep build, the D1 birth state) + EXISTING (the bind appended
-// onto the caller-supplied file — the index unchanged, the floors follow
-// the target row), create_dungeon STANDALONE (carved + indexed, UNBOUND —
-// the generator's empty Flags array, the action's name riding),
-// complete_quest (the §13.2 reading → QuestOps.TurnIn: the reward grant,
-// the completed status, a SIDE turn-in unlocking NOTHING), the named-
-// reason guards (the missing carve spec / unknown dungeon / missing bind
-// file / non-quest action / null arguments — the throws the executor's
-// per-action isolation surfaces), purity (the inputs survive every call
-// byte-identical — JSON snapshots; D10: the handler reads no files) and
-// determinism (same input → identical result — the D6 seed streams).
-//
-// Fixture pattern: HAND-BUILT records (the QuestOpsTests pattern) + the
-// generator-carved bind target (the QuestDungeonsTests pattern) — no
-// CampaignFactory, no temp root for the T2.3 sections: the handler touches
-// no files (D10 — DungeonWrites carries them; T4.1's application layer
-// persists). The appended M4 T4.2 seam section uses a CampaignFactory
-// fixture on a Guid-named temp root (cleaned per section) because the
-// seam check IS the M4 catalog shape ("once M4's quests exist").
+// QuestActionHandler suite (M4 T2.3, §13.2 quest rows / §11.3 step 4): the
+// three quest-action transforms over a hand-built QuestActionContext (the
+// handler touches no files — D10), plus named-reason guards, purity and
+// determinism. The M4 T4.2 seam section uses a CampaignFactory fixture on a
+// Guid-named temp root because the seam check needs M4's catalog shape.
 
-/// <summary>
-/// Suite for <see cref="QuestActionHandler"/> (M4 T2.3) plus the M4 T4.2
-/// dialog-memory quest-tagging seam: the three §13.2 quest-action
-/// transforms — add_quest (inline carve+bind / existing bind),
-/// create_dungeon (standalone carve, unbound) and complete_quest (the
-/// §13.2 turn-in reading) — over the pure QuestActionContext, with the
-/// named-reason guards, purity and determinism; and the D7 focus rule
-/// under M4's catalog quests (quest 1 visible+active, posted side quests
-/// visible+hidden) with quest-action turns still tagging their exchanges.
-/// </summary>
 public static class QuestActionHandlerTests
 {
     public static void Run()
@@ -55,25 +27,14 @@ public static class QuestActionHandlerTests
         M4QuestCatalogFocusAndTaggingSeam();
     }
 
-    // ---- Fixture tunables (the one block, per the house rule) ----
-
-    /// <summary>The campaign seed the D6 streams derive from.</summary>
     private const long Seed = 4242;
 
     /// <summary>The party average level the dungeon levels resolve from (§6.3 — clamped by QuestDungeons).</summary>
     private const int PartyLevel = 3;
 
-    // ---- add_quest (D5/D3/D6 — §13.2's quest row) ----
-
     /// <summary>
-    /// add_quest INLINE (§13.2's new_dungeon block): the D6 carve (fresh
-    /// theme → dg_crypt_01, the party-average level) + the QuestBinder
-    /// placement + the index entry appended BEFORE the AddQuest echo (the
-    /// ordering contract); the quest builds as the pinned side/barkeep
-    /// with the engine-assigned id (D3 — the article-preserving slug) and
-    /// the D1 birth state; the BOUND file rides DungeonWrites at the
-    /// repo-relative path; the summary line is the pinned format. The
-    /// inputs survive.
+    /// add_quest INLINE (§13.2's new_dungeon block): carve + bind + index
+    /// append BEFORE the AddQuest echo (the ordering contract).
     /// </summary>
     private static void AddQuestInlineCarvesBindsAndIndexes()
     {
@@ -93,7 +54,6 @@ public static class QuestActionHandlerTests
 
         QuestActionResult result = QuestActionHandler.ExecuteQuestAction(ctx, action);
 
-        // The arc — the quest appended: the pinned build + the D3 id + D6's dungeon.
         Checks.NotNull(result.Arc, "the arc evolves");
         Checks.Equal(1, result.Arc!.Quests.Count, "one quest appended");
         Quest quest = result.Arc!.Quests[0];
@@ -109,7 +69,6 @@ public static class QuestActionHandlerTests
         Checks.Equal("crypt_probe_chest", quest.Flags[0].Name, "the flag name rides through");
         Checks.Equal(60, quest.Reward.Gold, "the reward rides through");
 
-        // The world — the echo + the index entry appended; the flags pass through.
         Checks.NotNull(result.World, "the world evolves");
         Checks.Equal(1, result.World!.Quests.Count, "the echo appended");
         QuestEntry echo = result.World!.Quests[0];
@@ -126,7 +85,6 @@ public static class QuestActionHandlerTests
         Checks.Equal("accessible", row.Status, "the index row status");
         Checks.Equal("gate_opened", string.Join("|", result.World!.Flags), "the flags pass through");
 
-        // The writes — the BOUND file at the repo-relative path.
         Checks.True(result.Inv is null, "the inventory passes through (null = unchanged)");
         Checks.Equal(1, result.DungeonWrites.Count, "one dungeon file to write");
         (string Path, DungeonFile File) write = result.DungeonWrites[0];
@@ -141,13 +99,11 @@ public static class QuestActionHandlerTests
         Checks.Equal("crypt_probe_chest", placement.Name, "the placement carries the flag name");
         Checks.Equal("chest", placement.Purpose, "the placement carries the snake_case purpose");
 
-        // The summary line — the pinned format.
         Checks.Equal(1, result.Results.Count, "one summary line");
         Checks.Equal(
             "Quest 'The Crypt Probe' added (q_the_crypt_probe) — dungeon 'dg_crypt_01' carved and bound.",
             result.Results[0], "the add_quest inline summary line");
 
-        // Purity — the inputs survive.
         Checks.Equal(0, arc.Quests.Count, "the input arc survives");
         Checks.Equal(0, world.Quests.Count, "the input world's echoes survive");
         Checks.Equal(0, world.Dungeons.Count, "the input world's index survives");
@@ -155,13 +111,9 @@ public static class QuestActionHandlerTests
     }
 
     /// <summary>
-    /// add_quest EXISTING (§13.2's known-id case): the target must be in
-    /// the world index AND the caller must carry its file (DungeonFiles —
-    /// D10: the handler reads no files); the floors follow the target row
-    /// (the CampaignFactory precedent); the binder APPENDS the placement
-    /// onto the generated file (the index UNCHANGED — already indexed);
-    /// the bound file rides DungeonWrites. The target file + the inputs
-    /// survive.
+    /// add_quest EXISTING (§13.2's known-id case): the binder appends onto
+    /// the caller-supplied file (the index unchanged); floors follow the
+    /// target row.
     /// </summary>
     private static void AddQuestExistingBindsOntoTheSuppliedFile()
     {
@@ -215,15 +167,9 @@ public static class QuestActionHandlerTests
         Checks.Equal(0, arc.Quests.Count, "the input arc survives");
     }
 
-    // ---- create_dungeon (D6 — §13.2's standalone row) ----
-
     /// <summary>
-    /// create_dungeon STANDALONE (§13.2's questless row — m3.md D1 names
-    /// it as arriving in M4; the §20 gate does not depend on it): the D6
-    /// carve (the engine assigns id + level), the index entry appended,
-    /// the carved file UNBOUND (the generator's empty Flags array — no
-    /// QuestBinder), the action's name riding (null → the seeded
-    /// NameFragments pick). The inputs survive.
+    /// create_dungeon STANDALONE (§13.2's questless row): carve + index
+    /// append; the file rides UNBOUND (empty Flags — no QuestBinder).
     /// </summary>
     private static void CreateDungeonStandaloneCarvesUnbound()
     {
@@ -258,7 +204,6 @@ public static class QuestActionHandlerTests
             "Dungeon 'dg_crypt_01' carved — 2 floors at level 3.",
             result.Results[0], "the create_dungeon summary line");
 
-        // Purity — the inputs survive.
         Checks.Equal(0, arc.Quests.Count, "the input arc survives");
         Checks.Equal(0, world.Dungeons.Count, "the input world's index survives");
 
@@ -271,16 +216,10 @@ public static class QuestActionHandlerTests
         Checks.Equal(1, unnamed.DungeonWrites[0].File.Floors.Count, "the floor count rides");
     }
 
-    // ---- complete_quest (§11.3 step 4 — D1/D5/D7) ----
-
     /// <summary>
-    /// complete_quest happy: the §13.2 reading (the world entry
-    /// active+visible with EVERY declared flag fired — the T1.3 acceptance
-    /// that keeps the M3 validator and this handler in step) →
-    /// QuestOps.TurnIn: the entry flips to completed (stays visible — the
-    /// journal DIMS completed rows), the reward grants via ApplyRewards,
-    /// and a SIDE turn-in unlocks NOTHING (the story successor stays
-    /// hidden+invisible). The inputs survive.
+    /// complete_quest happy path: the §13.2 reading (active+visible with
+    /// EVERY declared flag fired) → QuestOps.TurnIn — reward grant,
+    /// completed status, a SIDE turn-in unlocks NOTHING.
     /// </summary>
     private static void CompleteQuestTurnsInAndGrantsTheReward()
     {
@@ -306,23 +245,18 @@ public static class QuestActionHandlerTests
             "Quest 'q_vault_probe' completed — reward granted.",
             result.Results[0], "the complete_quest summary line");
 
-        // Purity — the inputs survive.
         Checks.Equal(100, inventory.Gold, "the input inventory survives");
         Checks.Equal(2, Owned(inventory, "bone_dust"), "the input stacks survive");
         Checks.Equal("active", world.Quests[0].Status, "the input world survives");
     }
 
     /// <summary>
-    /// complete_quest preconditions (§13.2 — the throws the executor's
-    /// per-action isolation surfaces as named RejectedActions): the
-    /// unknown id (KeyNotFoundException), the active-without-all-flags
-    /// entry (InvalidOperationException naming the id + the missing
-    /// flags), the already-completed entry (the double-grant guard).
-    /// Every throw names its offender; the inputs survive every failed call.
+    /// complete_quest preconditions (§13.2): unknown id, unfired-flag
+    /// entry, already-completed entry — every throw names its offender.
     /// </summary>
     private static void CompleteQuestPreconditionsThrowNamedReasons()
     {
-        // (a) The unknown id — KeyNotFoundException naming it.
+
         (StoryArcFile arc, WorldState world, InventoryFile inventory) = TurnInFixture();
         QuestActionContext ctx = new(Seed, PartyLevel, arc, world, inventory);
         KeyNotFoundException? unknown = ThrowsExact<KeyNotFoundException>(
@@ -331,7 +265,6 @@ public static class QuestActionHandlerTests
         Checks.True(unknown?.Message.Contains("q_unknown", StringComparison.Ordinal) == true,
             "the unknown-id throw names the id");
 
-        // (b) Active with flags NOT all fired — the §13.2 bound, naming the id + the missing flag.
         StoryArcFile partialArc = new("ramparts",
         [
             new Quest(
@@ -368,7 +301,6 @@ public static class QuestActionHandlerTests
         Checks.True(unfired?.Message.Contains("partial_b_opened", StringComparison.Ordinal) == true,
             "the unfired-flags throw names the missing flag");
 
-        // (c) Already completed — the double-grant guard.
         WorldState completedWorld = world with
         {
             Quests =
@@ -387,14 +319,10 @@ public static class QuestActionHandlerTests
             "the double-grant guard names the id");
     }
 
-    // ---- The named-reason guards (the executor's isolation surfaces) ----
-
     /// <summary>
     /// The handler's named-reason guards (the throws the executor's
-    /// per-action isolation surfaces — m4.md T2.3 Do #3): the inline path
-    /// without a carve spec, the unknown dungeon id, the existing id whose
-    /// file the context does not carry (D10), a non-quest action, and the
-    /// null arguments. Every throw names its offender.
+    /// per-action isolation surfaces): missing carve spec, unknown dungeon
+    /// id, missing bind file, non-quest action, null arguments.
     /// </summary>
     private static void GuardsThrowNamedReasons()
     {
@@ -403,7 +331,6 @@ public static class QuestActionHandlerTests
             [new DungeonIndexEntry("dg_crypt_01", "crypt", 2, 3, "accessible")]);
         QuestActionContext ctx = new(Seed, PartyLevel, arc, world, NewInventory());
 
-        // (a) The inline path without the carve spec (the wire iff the validator enforces — a hand-built array can omit it).
         InvalidOperationException? noSpec = ThrowsExact<InvalidOperationException>(
             () => QuestActionHandler.ExecuteQuestAction(ctx, new AddQuestAction(new QuestSpec(
                 "The No Spec Probe", "A hand-built add_quest without the carve spec.",
@@ -414,7 +341,6 @@ public static class QuestActionHandlerTests
         Checks.True(noSpec?.Message.Contains("new_dungeon", StringComparison.Ordinal) == true,
             "the missing-spec throw names the new_dungeon block");
 
-        // (b) The unknown dungeon id (not "new", not in the index).
         ArgumentException? unknownDungeon = ThrowsExact<ArgumentException>(
             () => QuestActionHandler.ExecuteQuestAction(ctx, new AddQuestAction(new QuestSpec(
                 "The Ghost Probe", "A hand-built add_quest onto an unknown dungeon.",
@@ -425,7 +351,6 @@ public static class QuestActionHandlerTests
         Checks.True(unknownDungeon?.Message.Contains("dg_ghost_99", StringComparison.Ordinal) == true,
             "the unknown-dungeon throw names the id");
 
-        // (c) The existing id whose file the context does not carry (D10).
         InvalidOperationException? noFile = ThrowsExact<InvalidOperationException>(
             () => QuestActionHandler.ExecuteQuestAction(ctx, new AddQuestAction(new QuestSpec(
                 "The Fileless Probe", "A hand-built add_quest without the bind file.",
@@ -436,14 +361,12 @@ public static class QuestActionHandlerTests
         Checks.True(noFile?.Message.Contains("dg_crypt_01", StringComparison.Ordinal) == true,
             "the missing-file throw names the dungeon id");
 
-        // (d) The non-quest action (the handler's contract ends at the three types).
         ArgumentException? nonQuest = ThrowsExact<ArgumentException>(
             () => QuestActionHandler.ExecuteQuestAction(ctx, new SetFlagAction("some_flag", new FlagValue(true, null))),
             "a non-quest action throws ArgumentException");
         Checks.True(nonQuest?.Message.Contains("SetFlagAction", StringComparison.Ordinal) == true,
             "the non-quest throw names the actual type");
 
-        // (e) The null arguments (the programmer-error guards).
         ThrowsExact<ArgumentNullException>(
             () => QuestActionHandler.ExecuteQuestAction(null!, new CompleteQuestAction("q_any")),
             "a null context throws ArgumentNullException");
@@ -452,20 +375,14 @@ public static class QuestActionHandlerTests
             "a null action throws ArgumentNullException");
     }
 
-    // ---- Purity + determinism (the card's pair) ----
-
     /// <summary>
-    /// The card's purity + determinism checks: every transform runs twice
-    /// against FRESH equal inputs — the two results compare
-    /// component-by-component (the arc/world JSON, the write paths + file
-    /// JSON — the D6 streams are seed-derived; the tuple list never
-    /// serializes as a whole), and the inputs survive both runs
-    /// byte-identical (JSON snapshots — D10: the handler reads no files,
-    /// so purity is total).
+    /// Purity + determinism: every transform runs twice against FRESH equal
+    /// inputs (results compare component-by-component; the D6 streams are
+    /// seed-derived) and the inputs survive byte-identical.
     /// </summary>
     private static void InputsNeverMutatedAndDeterministic()
     {
-        // The inline add_quest — twice over fresh equal inputs.
+
         StoryArcFile arc = new("ramparts", []);
         WorldState world = new(["gate_opened"], [], []);
         InventoryFile inventory = NewInventory();
@@ -503,7 +420,6 @@ public static class QuestActionHandlerTests
         Checks.Equal(worldBefore, JsonSerializer.Serialize(world), "the inline runs never mutate the world");
         Checks.Equal(inventoryBefore, JsonSerializer.Serialize(inventory), "the inline runs never mutate the inventory");
 
-        // The standalone carve — twice over fresh equal inputs.
         CreateDungeonAction carve = new("crypt", 2, "The Sunken Catacombs");
         QuestActionResult carveFirst = QuestActionHandler.ExecuteQuestAction(
             new(Seed, PartyLevel, new("ramparts", []), new(["gate_opened"], [], []), NewInventory()), carve);
@@ -516,8 +432,7 @@ public static class QuestActionHandlerTests
             JsonSerializer.Serialize(carveSecond.DungeonWrites[0].File),
             "determinism: the standalone carve produces identical file bytes");
 
-        // The existing bind — twice over the SAME generated target (the
-        // target survives both runs; the bind stream is seed-derived).
+        // The existing bind — twice over the SAME target (it must survive both runs).
         DungeonFile target = DungeonGenerator.Generate(
             new DungeonRequest("dg_crypt_01", "crypt", 2, 3, 777, Name: "The Probe Target"));
         string targetBefore = JsonSerializer.Serialize(target);
@@ -544,23 +459,11 @@ public static class QuestActionHandlerTests
             "determinism+purity: the bind target survives both runs");
     }
 
-    // ---- M4 T4.2 — dialog-memory quest-tagging seam verification (§13.5) ----
-
     /// <summary>
-    /// Seam verification under M4's quest actions (the §20 gate's §13.5 /
-    /// §11.3 step 4 seam): a freshly created M4 campaign (CampaignFactory —
-    /// the real D9 catalog seeding) puts quest 1 visible+active from creation
-    /// with 3 posted side quests visible+hidden, and the D7 focus rule
-    /// (extended to accept <c>ready_to_turn_in</c> — M4 T4.2) keeps picking
-    /// quest 1. A quest-topic turn emitting <c>add_quest</c> still tags its
-    /// exchange with quest 1 (the posted quest it creates does not steal
-    /// focus); after the flags fire and <c>EvaluateQuests</c> promotes quest
-    /// 1 to <c>ready_to_turn_in</c> (the §11.3 step 4 state) the focus is
-    /// still quest 1; a turn emitting <c>complete_quest</c> still tags its
-    /// exchange (with quest 1 — the quest it completes), and the TurnIn
-    /// unlocks the next story quest visible+active, so the NEXT turn's focus
-    /// and tag move to the successor. Every tagged exchange round-trips
-    /// through the store (WriteDialog/ReadDialog) with its tag intact.
+    /// The §13.5 seam under M4's catalog quests: a fresh campaign puts quest 1
+    /// visible+active with 3 posted side quests; the extended D7 focus rule
+    /// (accepts ready_to_turn_in) keeps picking it, and quest-action turns
+    /// still tag their exchanges (round-tripping through the dialog store).
     /// </summary>
     private static void M4QuestCatalogFocusAndTaggingSeam()
     {
@@ -577,8 +480,6 @@ public static class QuestActionHandlerTests
             WorldState world = repo.ReadWorld(summary.Id);
             StoryArcFile arc = repo.ReadArc(summary.Id);
 
-            // (c) M4 catalog shape: quest 1 visible+active from creation; the
-            // 3 seeded side quests posted (visible+hidden); story 2 hidden.
             QuestEntry storyOne = world.Quests[0];
             Quest arcStoryOne = arc.Quests[0];
             Checks.Equal("story", arcStoryOne.Kind, "quest 1 is a story quest");
@@ -592,8 +493,6 @@ public static class QuestActionHandlerTests
             Checks.Equal(storyOne.Id, FocusedQuestId(world),
                 "the D7 focus rule (extended) picks quest 1 — the posted side quests never steal focus");
 
-            // The add_quest turn: a request_work exchange emitting add_quest
-            // (inline crypt carve) beside display_dialog.
             InventoryFile seamInv = inventory;
             WorldState seamWorld = world;
             StoryArcFile seamArc = arc;
@@ -629,7 +528,6 @@ public static class QuestActionHandlerTests
             seamWorld = addOutcome.World;
             seamInv = addOutcome.Inventory;
 
-            // Persist this turn's tagged exchange through the store.
             string npcId = QuestOps.RulerGiverId;
             DialogFile file = DialogFile.Fresh(npcId);
             file = DialogMemory.Append(file, new DialogTurn("player", "Any work for me?", meta.Day, addTurnTag), 10, 20);
@@ -645,12 +543,9 @@ public static class QuestActionHandlerTests
                 "both persisted turns carry the focused quest tag");
             Checks.Equal(addLine, readAfterAdd.QuestExcerpts[0].Turns[1].Text, "the npc dialog line survives the store");
 
-            // The §11.3 step 4 state: flags fire (the dive's D12 merge lives
-            // in world.Flags) → EvaluateQuests promotes quest 1 to
-            // ready_to_turn_in. The extended D7 focus rule still focuses it —
-            // the M3 "active"-only predicate would return null here and drop
-            // <quest_focus>, <recent_dialog> and the §13.5 tag for the
-            // Ruler's completion conversation.
+            // The extended D7 focus rule still focuses the ready_to_turn_in
+            // quest — the M3 "active"-only predicate would return null here
+            // and drop <quest_focus>, <recent_dialog> and the §13.5 tag.
             WorldState fired = seamWorld;
             foreach (FlagDecl flag in arcStoryOne.Flags)
             {
@@ -664,9 +559,6 @@ public static class QuestActionHandlerTests
             Checks.Equal(storyOne.Id, stepFourTag,
                 "§11.3 step 4: the focus rule (extended) still focuses the ready_to_turn_in quest");
 
-            // The complete_quest turn: beside display_dialog, it completes
-            // quest 1 (TurnIn: reward + story-successor unlock). The turn's
-            // tag stays quest 1; the NEXT turn's focus moves to the successor.
             const string doneLine = "The ward is quiet at last — the next ruin calls you.";
             QuestActionContext doneCtx = new(
                 Seed, PartyAverageLevel(party), seamArc, ready, seamInv);
@@ -687,9 +579,6 @@ public static class QuestActionHandlerTests
             Checks.Equal(successor.Id, successorTag,
                 "after the turn-in the focus moves to the unlocked story successor (completed quests excluded)");
 
-            // Persist the step-4 exchange (tagged quest 1 — the quest it
-            // completed) and the next turn (tagged with the successor — a NEW
-            // excerpt). Both survive the store round-trip.
             file = DialogMemory.Append(
                 readAfterAdd,
                 new DialogTurn("player", "The warden is slain and the rubies are yours.", meta.Day + 1, stepFourTag),
@@ -726,15 +615,10 @@ public static class QuestActionHandlerTests
         }
     }
 
-    // ---- Fixture helpers (hand-built records — no CampaignFactory, no temp root) ----
-
-    /// <summary>
-    /// The D7 focus rule with its M4 T4.2 extension, mirrored for the seam
-    /// test: the FIRST visible quest in world order whose status is
-    /// <c>active</c> or <c>ready_to_turn_in</c> — the identical predicate
-    /// ContextBuilder.AppendQuestFocus / RaonDialogueEngine.FocusedQuestId /
-    /// DialogScene.FindFocusQuest carry.
-    /// </summary>
+    /// <summary>The D7 focus rule with its M4 T4.2 extension, mirrored for the
+    /// seam test: the first visible quest whose status is active or
+    /// ready_to_turn_in (the predicate ContextBuilder.AppendQuestFocus /
+    /// RaonDialogueEngine.FocusedQuestId / DialogScene.FindFocusQuest carry).</summary>
     private static string? FocusedQuestId(WorldState world)
     {
         foreach (QuestEntry entry in world.Quests)
@@ -769,7 +653,6 @@ public static class QuestActionHandlerTests
     private static string NewSeamTempRoot() =>
         Path.Combine(Path.GetTempPath(), "opencode", "llm-rpg-questactionseam-" + Guid.NewGuid().ToString("N"));
 
-    /// <summary>Removes the seam test's temp root if it exists.</summary>
     private static void CleanupSeamTempRoot(string root)
     {
         if (Directory.Exists(root))
@@ -778,20 +661,13 @@ public static class QuestActionHandlerTests
         }
     }
 
-    /// <summary>The standing inventory: 100 gold, 0 shards, bone_dust ×2 (the ActionExecutorTests pattern).</summary>
     private static InventoryFile NewInventory() => new(100, 0, [new InventoryItem("bone_dust", 2)]);
 
-    /// <summary>The summed stack quantity the inventory holds of <paramref name="itemId"/> (the house pattern).</summary>
     private static int Owned(InventoryFile inventory, string itemId) =>
         inventory.Items.Where(item => item.ItemId == itemId).Sum(item => item.Qty);
 
-    /// <summary>
-    /// The turn-in fixture: a posted-turned-active side quest
-    /// ("q_vault_probe" — the world entry active+visible, its declared
-    /// flag fired: the §13.2 reading) + a story successor ("q_story_next"
-    /// — hidden+invisible; a SIDE turn-in must NOT unlock it) + the
-    /// standing inventory.
-    /// </summary>
+    /// <summary>The turn-in fixture: q_vault_probe (active+visible, flag
+    /// fired) + q_story_next (hidden — a SIDE turn-in must NOT unlock it).</summary>
     private static (StoryArcFile Arc, WorldState World, InventoryFile Inventory) TurnInFixture() =>
         (
         new("ramparts",
@@ -837,10 +713,8 @@ public static class QuestActionHandlerTests
 
     /// <summary>
     /// Runs <paramref name="action"/> expecting EXACTLY
-    /// <typeparamref name="TException"/>, returning it for the
-    /// named-reason assertions (a recorded failure — never a crash — on a
-    /// miss; the ActionExecutorTests Throws pattern, extended with the
-    /// throw itself).
+    /// <typeparamref name="TException"/>, returning it for the named-reason
+    /// assertions (a recorded failure — never a crash — on a miss).
     /// </summary>
     private static TException? ThrowsExact<TException>(Action action, string what)
         where TException : Exception

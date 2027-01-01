@@ -6,11 +6,7 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Core.Story;
 
-// Stub story-arc generator (POC 1 T4.1, spec §6.1/§6.2/§6.3 stubbed;
-// data-driven via the active theme pack). All narrative pools, name pools,
-// theme/boss/castle catalogs come from ThemePack; the draw order is unchanged
-// from the original static implementation so high_fantasy campaigns remain
-// byte-identical for the same seed.
+// Stub story-arc generator, data-driven via the active theme pack. Draw order is fixed so a given seed produces the same arc.
 
 /// <summary>
 /// Deterministic <see cref="IArcGenerator"/> seeded from <see cref="SeededRng.Mix"/> streams.
@@ -35,7 +31,7 @@ public sealed class StubArcGenerator : IArcGenerator
         using IDisposable scope = ThemePackRegistry.Use(pack);
 
         SeededRng arcRng = new(SeededRng.Mix(request.Seed, ArcStreamIndex));
-        int length = arcRng.NextInt(4, 9); // 4–8 quests (§6.1)
+        int length = arcRng.NextInt(4, 9); // 4–8 quests
         CastleVariant castle = arcRng.Pick(CastleCatalog.All);
 
         var quests = new List<Quest>(length);

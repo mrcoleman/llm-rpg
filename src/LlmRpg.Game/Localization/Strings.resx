@@ -967,7 +967,22 @@
     <value>Cancel</value>
   </data>
   <data name="Settings_Hint" xml:space="preserve">
-    <value>Up/Down: select · Left/Right: change · Enter: confirm · Esc: cancel</value>
+    <value>Tab: switch tab · Up/Down: select · Left/Right: change · Enter: confirm · Esc: cancel</value>
+  </data>
+  <data name="Settings_VideoTab" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="Settings_InferenceTab" xml:space="preserve">
+    <value>Inference</value>
+  </data>
+  <data name="Settings_InferenceTypeLabel" xml:space="preserve">
+    <value>Inference type</value>
+  </data>
+  <data name="Settings_InferenceTypeHint" xml:space="preserve">
+    <value>Inference type applies on the next engine start — restart to apply.</value>
+  </data>
+  <data name="Settings_NotApplicable" xml:space="preserve">
+    <value>(not applicable)</value>
   </data>
   <data name="Settings_DisplaySection" xml:space="preserve">
     <value>DISPLAY &amp; LANGUAGE</value>
@@ -986,6 +1001,12 @@
   </data>
   <data name="Settings_GpuLabel" xml:space="preserve">
     <value>GPU layers</value>
+  </data>
+  <data name="Settings_ModelFileLabel" xml:space="preserve">
+    <value>Campaign model</value>
+  </data>
+  <data name="Settings_NoModels" xml:space="preserve">
+    <value>(no GGUF models found)</value>
   </data>
   <data name="Settings_ConfigTitle" xml:space="preserve">
     <value>RESOLVED CONFIGURATION (READ-ONLY)</value>
@@ -1016,6 +1037,12 @@
   </data>
   <data name="Settings_GpuAllLayers" xml:space="preserve">
     <value>99 — all layers</value>
+  </data>
+  <data name="Settings_GpuDeviceLabel" xml:space="preserve">
+    <value>GPU device</value>
+  </data>
+  <data name="Settings_GpuAuto" xml:space="preserve">
+    <value>Auto — all layers</value>
   </data>
   <data name="Settings_SaveFailed" xml:space="preserve">
     <value>settings save failed</value>
@@ -1361,6 +1388,9 @@
   </data>
   <data name="Title_ChronicleBeat" xml:space="preserve">
     <value>The chronicle is written… the castle takes shape</value>
+  </data>
+  <data name="Title_BuildTimeWarning" xml:space="preserve">
+    <value>Building a campaign can take 10 or more minutes.</value>
   </data>
   <data name="Title_ContinueCompletedSuffix" xml:space="preserve">
     <value> · completed</value>

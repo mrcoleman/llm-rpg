@@ -6,8 +6,8 @@ namespace LlmRpg.Inference;
 /// A GBNF grammar: the grammar text plus the name of the rule generation
 /// starts from. Mirrors the LLamaSharp <c>LLama.Sampling.Grammar</c>
 /// record shape (<c>record Grammar(string Gbnf, string Root)</c>) so the
-/// backend wiring (T2.5) can map it straight onto the sampler's grammar
-/// handle with no adaptation.
+/// backend wiring can map it straight onto the sampler's grammar handle
+/// with no adaptation.
 /// </summary>
 /// <param name="Gbnf">The full grammar text (all rules).</param>
 /// <param name="Root">The root rule name generation starts from.</param>
@@ -28,12 +28,12 @@ public sealed record GrammarSpec(string Gbnf, string Root);
 /// deadlock-free if a backend ever suppresses the block.
 /// </para>
 /// <para>
-/// <b>Think-budget slot chain (M8 D-M8-1 — the in-process think cap)</b>:
+/// <b>Think-budget slot chain (D-M8-1 — the in-process think cap)</b>:
 /// the think body is a right-linear chain of <see cref="ThinkBudgetChars"/>
 /// slots (<c>tc0</c>..tc<see cref="ThinkBudgetChars"/>): every slot but the
 /// last optionally consumes ONE <c>not-lt</c> char and continues to the next
 /// slot; the last slot is the mandatory <see cref="ThinkBudgetMessage"/>
-/// transition signal. Consequences (validated model-gated, M8 R8.4):
+/// transition signal. Consequences (validated model-gated):
 /// <list type="bullet">
 /// <item>An EARLY close (any slot exits) needs no message — the model's
 /// trained close path (tiny-reasoning turns stay clean).</item>
@@ -47,13 +47,13 @@ public sealed record GrammarSpec(string Gbnf, string Root);
 /// <see cref="ThinkStripper"/>'s first-occurrence split stays exact. The old
 /// 8-state KMP DFA (tb0..tb7, "any text except an early <c>&lt;/think&gt;</c>")
 /// is REPLACED by this bounded chain: the model's reasoning on the action
-/// protocol never contains <c>&lt;</c> (M8 R8.1 probe: 0 occurrences in
-/// ~7.7K chars of captured reasoning), and the narrowed class is strictly
-/// safer for the stripper.</item>
+/// protocol never contains <c>&lt;</c> (0 occurrences in ~7.7K chars of
+/// captured reasoning), and the narrowed class is strictly safer for the
+/// stripper.</item>
 /// </list>
 /// Without the cap the model burns the ENTIRE output cap on degenerate
 /// reasoning loops (<c>&lt;/think&gt;</c> never closes → the stripper emits
-/// nothing → the per-turn canned fallback — the M8 owner finding); the cap
+/// nothing → the per-turn canned fallback — the owner finding); the cap
 /// bounds thinking at ~<see cref="ThinkBudgetChars"/> chars (≈ the proven
 /// sidecar 64-token budget at the observed ~4.3 chars/token) and leaves the
 /// answer the remaining cap headroom.
@@ -61,17 +61,17 @@ public sealed record GrammarSpec(string Gbnf, string Root);
 /// <para>
 /// <b>Character-class encoding</b>: GBNF has no negated classes
 /// (<c>[^...]</c>) and no lookahead, so "any char except X" is encoded as
-/// positive ranges around X's code point (the <c>not-lt*</c> rules). Caveats,
-/// validated model-gated in the golden harness (T2.8): (1) the ranges cover
+/// positive ranges around X's code point (the <c>not-lt*</c> rules). Caveats
+/// (validated model-gated in the golden harness): (1) the ranges cover
 /// U+0000..U+FFFF — the fork's grammar parser + Raon tokenizer interaction
-/// for multi-byte / non-BMP reasoning text is unproven until then (non-BMP
-/// is a documented coverage caveat, NOT a blocker); (2) a character range is
-/// matched per decoded token, so a multi-token character split across token
-/// boundaries is not guaranteed to match the class. If the DFA proves
-/// fragile against the fork's parser, llama.cpp's lazy-grammar trigger mode
-/// (grammar engages after a trigger token; LLamaSharp's
-/// <c>SafeLLamaSamplerHandle.AddLazyGrammar</c> exists but is not wired into
-/// the pipeline) is the documented fallback (D2).
+/// for multi-byte / non-BMP reasoning text is unproven until the live-model
+/// run (non-BMP is a documented coverage caveat, NOT a blocker); (2) a
+/// character range is matched per decoded token, so a multi-token character
+/// split across token boundaries is not guaranteed to match the class. If
+/// the DFA proves fragile against the fork's parser, llama.cpp's
+/// lazy-grammar trigger mode (grammar engages after a trigger token;
+/// LLamaSharp's <c>SafeLLamaSamplerHandle.AddLazyGrammar</c> exists but is
+/// not wired into the pipeline) is the documented fallback (D2).
 /// </para>
 /// <para>
 /// <b>String / ws / number encodings</b>: <c>string</c> is ONE reusable rule
@@ -87,13 +87,13 @@ public sealed record GrammarSpec(string Gbnf, string Root);
 /// §13.2 schema; ids (themes, quests, dungeons, bosses) are <c>semantic</c>
 /// and validated by <c>ActionValidator</c> (§13.7) since the grammar cannot
 /// know campaign state. Enums are enumerated where practical (§13.6): moods
-/// (6), flag purposes (4) and — M8 R8.4 — the item catalog (29 ids, a CLOSED
-/// static set: <see cref="ItemCatalog.All"/>) are pinned to their QUOTED JSON
-/// wire form (the wire values are JSON strings); <c>set_flag</c>'s value
+/// (6), flag purposes (4) and the item catalog (29 ids, a CLOSED static set:
+/// <see cref="ItemCatalog.All"/>) are pinned to their QUOTED JSON wire form
+/// (the wire values are JSON strings); <c>set_flag</c>'s value
 /// accepts <c>true</c>/<c>false</c> as bare tokens (the wire form) plus the
 /// string form (Chronicler call 1's reserved <c>castle_variant</c> pick,
-/// §6.2). The item enum closes the R8.4 corpus's <c>unknown item</c> gate
-/// burn: the dialog context carries NO item list (§13.4 renders
+/// §6.2). The item enum closes the <c>unknown item</c> gate burn: the
+/// dialog context carries NO item list (§13.4 renders
 /// dungeons/themes/quests only), so the model had no item vocabulary and
 /// copied the schema's <c>"..."</c> placeholder verbatim — the enum forces
 /// a catalog id at generation time (quest reward items: catalog ids only,
@@ -109,9 +109,7 @@ public static class ActionGrammar
     /// <summary>The root rule name (§13.6: <c>root ::= ws think? ws action-array ws</c>).</summary>
     public const string Root = "root";
 
-    // ==================================================================
     // GBNF fragments + enum lists — ONE constants block (§13.6).
-    // ==================================================================
 
     /// <summary>The think-block close token the grammar engages on (§13.1),
     /// as a GBNF string literal (the chars between the quotes are literal —
@@ -124,20 +122,20 @@ public static class ActionGrammar
     /// surrounding quotes.</summary>
     private const string EscQuote = "\\\"";
 
-    // ---- think budget (M8 D-M8-1 — the in-process think cap) ----
+    // Think budget (D-M8-1 — the in-process think cap).
 
     /// <summary>
-    /// The think-body budget in CHARS (M8 D-M8-1): the slot chain's free-text
+    /// The think-body budget in CHARS (D-M8-1): the slot chain's free-text
     /// capacity — a think body of ≤ <see cref="ThinkBudgetChars"/> - 1 chars
     /// closes directly (the model's trained path); the budget-th char forces
     /// the <see cref="ThinkBudgetMessage"/> slot. ≈ the proven sidecar
-    /// 64-token reasoning budget at the observed ~4.3 chars/token (M8 R8.1
-    /// probe). Pinned by the golden harness's grammar-structure section.
+    /// 64-token reasoning budget at the observed ~4.3 chars/token. Pinned by
+    /// the golden harness's grammar-structure section.
     /// </summary>
     public const int ThinkBudgetChars = 255;
 
     /// <summary>
-    /// The reasoning-budget TRANSITION SIGNAL (M8 D-M8-1): emitted into the
+    /// The reasoning-budget TRANSITION SIGNAL (D-M8-1): emitted into the
     /// think block when the budget runs out, so the model cleanly closes
     /// think → writes the answer instead of stalling mid-reasoning. ONE
     /// shared constant: the grammar's budget slot (both backends) and the
@@ -147,14 +145,14 @@ public static class ActionGrammar
     public const string ThinkBudgetMessage =
         "Reasoning budget reached — stop thinking and write the answer now.";
 
-    // ---- think-budget slot-chain character class ----
-    // Positive ranges around the excluded code point (GBNF has no negated
-    // classes / no lookahead). Raw string literals keep the \uXXXX escapes
-    // literal (C# does not process them). The class excludes '<' (0x3C) —
-    // the think body can never start a control/close token (M8 D-M8-1).
+    // Think-budget slot-chain character class: positive ranges around the
+    // excluded code point (GBNF has no negated classes / no lookahead). Raw
+    // string literals keep the \uXXXX escapes literal (C# does not process
+    // them). The class excludes '<' (0x3C) — the think body can never start
+    // a control/close token (D-M8-1).
     private const string NotLt = """[\u0000-\u003b]|[\u003d-\uffff]""";
 
-    // ---- shared leaf rules ----
+    // Shared leaf rules.
 
     /// <summary>JSON whitespace set (§13.2): space, tab, newline, carriage
     /// return. The <c>\t</c> <c>\n</c> <c>\r</c> are GBNF escapes inside the
@@ -173,10 +171,10 @@ public static class ActionGrammar
     private const string StringChar =
         """[\u0020-\u0021]|[\u0023-\u005b]|[\u005d-\uffff]|"\\" ["\\/bfnrt"]|"\\" "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]""";
 
-    // ---- enum wire values (§13.2; QUOTED JSON wire form) ----
-    // Bare member names; BuildGbnf wraps each in its quoted GBNF literal.
-    // Upgraded to Core-enum reflection once T2.2 wires the Inference→Core
-    // reference (the harness section pins the literal list meanwhile).
+    // Enum wire values (§13.2; QUOTED JSON wire form) — bare member names;
+    // BuildGbnf wraps each in its quoted GBNF literal. The item enum
+    // reflects ItemCatalog (the Core reference is wired); mood/purpose/
+    // action-type stay literals — the harness pins them.
 
     /// <summary>Mood enum wire values (§13.2; <c>ActionMood</c>, lowercase).</summary>
     private static readonly string[] MoodValues =
@@ -199,8 +197,8 @@ public static class ActionGrammar
     ];
 
     /// <summary>
-    /// The item catalog ids (M8 R8.4 — the request_work residual): the CLOSED
-    /// static <see cref="ItemCatalog.All"/> set, reflected at grammar build
+    /// The item catalog ids (the request_work residual): the CLOSED static
+    /// <see cref="ItemCatalog.All"/> set, reflected at grammar build
     /// (the golden harness pins the rule against the same reflection — a
     /// catalog change fails the grammar-structure section). Give/take_item
     /// accept these PLUS the two transfer pseudo-ids (<c>gold</c>/<c>shards</c>
@@ -211,10 +209,8 @@ public static class ActionGrammar
     private static readonly string[] ItemIdValues =
         ItemCatalog.All.Select(item => item.Id).ToArray();
 
-    // ==================================================================
     // Rule assembly — each rule is a fragment above composed into the full
     // grammar text (rule order mirrors docs/plans/m3.md §13.6).
-    // ==================================================================
 
     private static string BuildGbnf(bool thinkAware = true)
     {
@@ -242,13 +238,13 @@ public static class ActionGrammar
         {
             rules.AddRange(
             [
-                // ---- think-aware root (§13.6 verbatim) ----
+                // Think-aware root (§13.6 verbatim).
                 "root ::= ws think? ws action-array ws",
                 "think ::= think-body " + ThinkClose + " ws",
                 "think-body ::= tc0",
 
-                // ---- think budget (M8 D-M8-1 — the in-process think cap) ----
-                // The transition signal (shared with the sidecar's
+                // Think budget (D-M8-1 — the in-process think cap). The
+                // transition signal (shared with the sidecar's
                 // --reasoning-budget-message) + the slot chain generated below:
                 // tc0..tc(N-1) each optionally consume one not-lt char and
                 // continue; tc(N) is the MANDATORY message slot — a think body
@@ -266,7 +262,7 @@ public static class ActionGrammar
 
         rules.AddRange(
         [
-            // ---- §13.2 action schema (structure verbatim; ids are semantic, §13.6) ----
+            // §13.2 action schema (structure verbatim; ids are semantic, §13.6).
             "action-array ::= " + Lit("[") + " ws (action (" + Lit(",") + " ws action)*)? ws " + Lit("]"),
 
             // The action rule dispatches to the seven per-type rules. Per-type
@@ -289,8 +285,8 @@ public static class ActionGrammar
             // exists only for Chronicler call 1's reserved castle_variant pick).
             "flag-value ::= " + Lit("true") + " | " + Lit("false") + " | string",
 
-            // item_id rides the transfer-item-id enum (M8 R8.4 — catalog ids
-            // + the gold/shards transfer pseudo-ids the validator accepts for
+            // item_id rides the transfer-item-id enum (catalog ids + the
+            // gold/shards transfer pseudo-ids the validator accepts for
             // give/take; NOT quest reward items, which take item-id only).
             "action-give-item ::= " + Lit("{") + " ws " + Field("type", Quoted("give_item")) + Comma()
                 + Field("item_id", "transfer-item-id") + Comma()
@@ -347,8 +343,8 @@ public static class ActionGrammar
 
             "items ::= " + Lit("[") + " ws (item (" + Lit(",") + " ws item)*)? ws " + Lit("]"),
 
-            // Reward item ids ride the item-id enum (M8 R8.4 — catalog ids
-            // ONLY; the validator rejects gold/shards in quest rewards).
+            // Reward item ids ride the item-id enum (catalog ids ONLY; the
+            // validator rejects gold/shards in quest rewards).
             "item ::= " + Lit("{") + " ws " + Field("item_id", "item-id") + Comma()
                 + Field("qty", "number")
                 + " ws " + Lit("}"),
@@ -359,25 +355,25 @@ public static class ActionGrammar
                 + Field("quest_id", "string")
                 + " ws " + Lit("}"),
 
-            // ---- enumerated values (§13.6 — enums where practical; campaign-
+            // Enumerated values (§13.6 — enums where practical; campaign-
             // state ids are semantic). Matched as full JSON string tokens
-            // (quoted wire form). ----
+            // (quoted wire form).
             "mood ::= " + Alt(MoodValues),
             "purpose ::= " + Alt(PurposeValues),
 
-            // ---- item-id enums (M8 R8.4 — the request_work residual) ----
-            // The item catalog is a CLOSED static set (ItemCatalog.All), so
-            // the grammar enumerates it: the model can no longer emit an
-            // unknown item id. The R8.4 corpus burned the §20 gate on
-            // "unknown item '...'" — the dialog context carries no item list
-            // (§13.4) and the schema's "..." placeholder was copied verbatim.
-            // transfer-item-id adds the two transfer pseudo-ids the validator
-            // accepts for give/take_item (ActionValidator GoldItemId/
-            // ShardsItemId); quest reward items take item-id ONLY.
+            // Item-id enums (the request_work residual). The item catalog is
+            // a CLOSED static set (ItemCatalog.All), so the grammar
+            // enumerates it: the model can no longer emit an unknown item
+            // id. The captured corpus burned the §20 gate on "unknown item
+            // '...'" — the dialog context carries no item list (§13.4) and
+            // the schema's "..." placeholder was copied verbatim.
+            // transfer-item-id adds the two transfer pseudo-ids the
+            // validator accepts for give/take_item (ActionValidator
+            // GoldItemId/ShardsItemId); quest reward items take item-id ONLY.
             "item-id ::= " + Alt(ItemIdValues),
             "transfer-item-id ::= item-id | " + Lit("gold") + " | " + Lit("shards"),
 
-            // ---- shared leaf rules ----
+            // Shared leaf rules.
 
             // A JSON string: any valid payload — ONE reusable rule.
             "string ::= " + Lit("\\\"") + " string-char* " + Lit("\\\""),
@@ -392,7 +388,7 @@ public static class ActionGrammar
 
         if (thinkAware)
         {
-            // The think-budget slot chain (M8 D-M8-1): tc0..tc(N-1) each
+            // The think-budget slot chain (D-M8-1): tc0..tc(N-1) each
             // optionally consume one not-lt char and continue to the next slot;
             // tc(N) is the mandatory message slot (the rules list order is
             // irrelevant to GBNF — the chain rides at the end).

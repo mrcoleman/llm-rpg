@@ -6,10 +6,6 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Core.Assets;
 
-// Portrait key catalog over the active theme pack (spec §15.4 + §15.6): the
-// pack's races × base classes, roster NPC ids, and castle variants with art
-// derive all manifest portrait keys/paths.
-
 public static class PortraitCatalog
 {
     private static readonly Regex SnakeStemPattern = new("^[a-z0-9]+(?:_[a-z0-9]+)*$");
@@ -34,7 +30,6 @@ public static class PortraitCatalog
         }
     }
 
-    /// <summary>The active pack's castle ids that ship art (manifest castle packs).</summary>
     public static IReadOnlyList<string> V1CastleVariants =>
         ThemePackRegistry.Current.CastleArtPacks.Select(c => c.Id).ToArray();
 
@@ -52,11 +47,7 @@ public static class PortraitCatalog
         return $"portraits/characters/{race}_{BasePathId(def)}.png";
     }
 
-    /// <summary>
-    /// The character's stored portrait path when it is a valid character
-    /// portrait reference, else the race × class fallback path. Used by every
-    /// scene that renders a party member's portrait.
-    /// </summary>
+    /// <summary>Stored portrait if valid, else the race × class fallback path.</summary>
     public static string CharacterPortraitKey(Character character)
     {
         ArgumentNullException.ThrowIfNull(character);
@@ -70,14 +61,9 @@ public static class PortraitCatalog
     }
 
     /// <summary>
-    /// Enumerates the character portraits available in the active theme pack
-    /// for a race + gender + class combination. Current packs ship one
-    /// race × class portrait per combination; gender-specific files named
-    /// <c>{race}_{gender}_{baseClass}.png</c> and numbered variants
-    /// (<c>{race}_{baseClass}_01.png</c> etc.) are picked up automatically
-    /// when present, with the plain race × class portrait as fallback. The
-    /// returned paths are relative to the pack assets root and ordered by
-    /// precedence (gender-specific exact → race × class exact → variants).
+    /// Portraits for a race + gender + class, ordered by precedence
+    /// (gender-specific → race × class → numbered variants); falls back to
+    /// the plain race × class path when none are found on disk.
     /// </summary>
     public static IReadOnlyList<string> CharacterPortraitOptions(string race, string gender, string classId)
     {

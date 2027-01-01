@@ -3,6 +3,7 @@ bin/
 obj/
 out/
 publish/
+dist/
 TestResults/
 *.user
 *.suo

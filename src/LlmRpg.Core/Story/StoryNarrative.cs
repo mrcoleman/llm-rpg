@@ -4,9 +4,7 @@ using LlmRpg.Core.Themes;
 
 namespace LlmRpg.Core.Story;
 
-// StoryNarrative (M8 story/dialogue depth, theme-pack data-driven): the shared
-// narrative frame for campaign creation and dialogue conditioning. The text
-// templates and pools live in the active theme pack's story block.
+// Shared narrative frame for campaign creation and dialogue conditioning; templates and pools live in the active theme pack's story block.
 
 /// <summary>Where a story quest sits in the campaign's book.</summary>
 public enum ChapterRole
@@ -59,10 +57,7 @@ public static class StoryNarrative
     }
 
     /// <summary>
-    /// Picks a middle chapter's dungeon theme from the pack's ordered theme
-    /// list: preferred rotation early (skip the first) vs late (last first),
-    /// never repeating the previous theme, consuming exactly one
-    /// <see cref="SeededRng.NextInt"/> draw (same draw budget as before).
+    /// Picks a middle chapter's dungeon theme from the pack's ordered themes: early chapters prefer skipping the first, late chapters prefer the last, never repeating the previous theme. Consumes exactly one <see cref="SeededRng.NextInt"/> draw.
     /// </summary>
     public static string SelectMiddleThemeId(SeededRng rng, int index, int count, string? previousThemeId)
     {

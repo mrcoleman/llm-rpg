@@ -11,62 +11,24 @@ using Microsoft.Xna.Framework.Input;
 
 namespace LlmRpg.Game.Scenes;
 
-// M14 T14.3 — the shared equip screen (spec §8.3 "Equipment slots", the
-// prototype's X EQUIP action; plan D14-2): ONE flow shared by town
-// (TownScene's X and StatusScene's X) and the dungeon (DiveScene's X — the
-// chest-loot fast path). NOT reachable from combat (owner rule: BattleScene
-// has no entry).
-//
-// PRESENTATION (post-M14 owner feedback): restyled to match the Character
-// Status screen — outer gothic card-border frame, centered title plaque,
-// styled member tabs (all six active members fit on ONE compact row),
-// header strip, portrait/class-backdrop hero card and a card-framed
-// equipment panel with a gothic row list. The flow/commit contract is
-// unchanged.
-//
-// FLOW (D14-2): member tabs (Left/Right wrap, ACTIVE party only — the
-// reserves are the guild roster, the StatusScene precedent) + header;
-// step A = the slot list (5 rows: "{SLOT} — {item} {bonus}" /
-// "{SLOT} — (empty)"); step B = the compatible owned stacks ("{name}
-// ({tier}) — {bonus} ×{qty}") with an "Unequip {name}" row first when the
-// slot is occupied, or the dim "(no items — none compatible)" placeholder
-// when nothing is owned for the slot. Enter: slot → items (step A → B) and
-// items → commit (step B: equip / unequip) and back to step A. Esc walks
-// step B → step A → pop (StatusScene/QuestJournalScene mode-chain shape). Switching member
-// tabs resets to step A (the slot list belongs to the member).
-//
-// COMMIT CONTRACT (the ShopScene.Commit precedent): EquipOps.Equip /
-// EquipOps.Unequip → replace TownState.Party + TownState.Inventory →
-// TownGame.Autosave() → toast → return to step A with the slot cursor kept.
-//
-// THREADING CONTRACT: the ctor reads no files — TownState.Party and
-// TownState.Inventory are already loaded. Update/Draw touch render-thread
-// state only; the ONE file-IO call is the per-commit Autosave() on an
-// explicit player action (the ShopScene precedent — never per frame).
+// Shared equip screen (town Status/Town X and DiveScene X; not reachable
+// from combat). Member tabs (active party only) + step A slot list, step B
+// compatible items; commits go through EquipOps, then Autosave() and a
+// return to step A. Ctor reads no files; Autosave is per-commit only.
 
-/// <summary>
-/// M14 T14.3 — the shared equip screen (spec §8.3, plan D14-2): member
-/// tabs (active party only, Left/Right wrap) + header + portrait card,
-/// step A slot list, step B compatible item list (plus Unequip first when
-/// the slot is occupied), Enter confirms through <see cref="EquipOps"/>,
-/// Esc walks step B → step A → pop, and every successful commit replaces
-/// <see cref="TownState.Party"/> + <see cref="TownState.Inventory"/>,
-/// fires <see cref="TownGame.Autosave"/> and toasts the result.
-/// </summary>
+/// <summary>Shared equip screen: member tabs, slot list, then compatible-item list.</summary>
 public sealed class EquipScene : ITownScene
 {
-    // ═══ Tunable placeholder constants (ONE block per file) ═════════════
 
     private const int Margin = 16;
-    private const int TitleGap = 8;       // title line → member tabs
-    private const int TabGap = 8;         // tabs → header line
-    private const int PanelGap = 8;       // header → panel frame
-    private const int ToastGap = 8;       // toast band ↔ panel/hint
+    private const int TitleGap = 8;
+    private const int TabGap = 8;
+    private const int PanelGap = 8;
+    private const int ToastGap = 8;
     private const int ToastRows = 2;
     private const int TabSpacing = 24;
     private const int TabPadX = 6;
 
-    // StatusScene-matched gothic layout anchors (1024×576 virtual canvas).
     private const int TabY = 52;
     private const int HeaderY = 88;
     private const int HeaderHeight = 34;
@@ -94,12 +56,9 @@ public sealed class EquipScene : ITownScene
     private static string ItemHintText => Loc.Get("Equip_HintItem");
     private static string EmptyItemsText => Loc.Get("Equip_EmptyItems");
 
-    // Font-degraded fallback — the Dialogue font (DejaVu Sans Mono 18px)
-    // measures ~22px per line — used ONLY when the host font failed to load
-    // (Draw degrades to a cleared screen anyway).
+    // Fallback line height when the host font failed to load (Draw then clears only).
     private const int EstimatedLineHeight = 22;
 
-    // Game1's background (the POC-2 dark warm tone every scene clears with).
     private static readonly Color BackgroundColor = new(24, 22, 20);
 
     private static readonly Rectangle OuterBounds = new(8, 8, VirtualScreen.Width - 16, VirtualScreen.Height - 26);
@@ -113,12 +72,6 @@ public sealed class EquipScene : ITownScene
         Items,
     }
 
-    /// <summary>
-    /// One step-B row's backing choice: an unequip row carries the slot's
-    /// current item id (the item that returns to the inventory), a stack
-    /// row carries the catalog item id to equip. Parallel to the item
-    /// MenuRows 1:1 (the dim empty placeholder has no choice).
-    /// </summary>
     private sealed record EquipChoice(bool IsUnequip, string ItemId);
 
     private readonly TownGame _host;
@@ -144,42 +97,23 @@ public sealed class EquipScene : ITownScene
 
     private static readonly Dictionary<string, Texture2D?> _characterArtCache = [];
 
-    // The active-member tab cursor (wraps; active party only).
     private int _selectedMember;
 
-    // The current step + the slot index chosen in step A (valid while in
-    // Items; preserved when Esc returns to Slots).
     private EquipStep _step = EquipStep.Slots;
     private int _selectedSlot;
 
-    // The step-B backing choices (parallel to the list rows, 1:1).
     private List<EquipChoice> _choices = [];
 
-    // The scene-level edge bookkeeping for Left/Right/Esc (the list owns
-    // its own Up/Down/Enter edges) + the born-mid-flow activation gate.
     private KeyboardState _previousKeyboard = new();
     private bool _acceptActivations;
 
-    // D14-8 — the uniform birth resync (the pushing X is not a list key,
-    // but the scene convention resyncs at birth before any edge detect).
+    // Born-mid-flow resync: the pushing key may still be held on frame 1.
     private bool _resumeResync = true;
 
-    /// <summary>
-    /// Always false — the scene NEVER exits the game (Esc walks step B →
-    /// step A → pop, the StatusScene/QuestJournalScene contract).
-    /// </summary>
+    /// <summary>Always false: Esc walks step B to step A to pop, never exits the game.</summary>
     public bool ExitRequested => false;
 
-    /// <param name="host">
-    /// The town host — the loaded <see cref="TownGame.TownState"/> (Party
-    /// + Inventory behind the tabs/header/rows/commit),
-    /// <see cref="TownGame.PopScene"/> and <see cref="TownGame.Autosave"/>.
-    /// </param>
-    /// <exception cref="ArgumentNullException"><paramref name="host"/> is null.</exception>
-    /// <exception cref="InvalidOperationException">
-    /// TownState is not fully loaded (Party or Inventory null — a host bug,
-    /// not player input).
-    /// </exception>
+    /// <summary>Requires a loaded TownState (Party + Inventory); a null is a host bug, not player input.</summary>
     public EquipScene(TownGame host)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -219,14 +153,10 @@ public sealed class EquipScene : ITownScene
             new Rectangle(_listContentBounds.X, _listContentBounds.Bottom - ToastRows * _band, _listContentBounds.Width, ToastRows * _band),
             ToastRows);
 
-        RebuildRows(); // the initial step-A slot rows
+        RebuildRows();
     }
 
-    /// <summary>
-    /// Creates the single 1×1 white texture every widget fill/border tints
-    /// from + preloads the active members' portrait textures in LoadContent
-    /// only.
-    /// </summary>
+    /// <summary>Creates the white texture and preloads active members' portraits.</summary>
     public void LoadContent(ContentManager content, GraphicsDevice graphicsDevice)
     {
         _whiteTexture = new Texture2D(graphicsDevice, 1, 1);
@@ -241,13 +171,7 @@ public sealed class EquipScene : ITownScene
         }
     }
 
-    /// <summary>
-    /// One frame of scene logic — no file IO except the per-commit
-    /// Autosave() in <see cref="CommitChoice"/>. Feeds the list the frame's
-    /// keyboard; Left/Right wrap the member tab (resetting to step A);
-    /// Esc walks step B → step A → pop.
-    /// </summary>
-    /// <param name="keyboard">The frame's keyboard state.</param>
+    /// <summary>Feeds the list; Left/Right wraps member tabs (resetting to step A); Esc walks back.</summary>
     public void Update(KeyboardState keyboard)
     {
         if (_resumeResync)
@@ -257,7 +181,7 @@ public sealed class EquipScene : ITownScene
         }
 
         _list.Update(keyboard);
-        _acceptActivations = true; // frame 2+ accepts — the born-mid-flow gate
+        _acceptActivations = true;
 
         int memberCount = ActiveCount();
         bool tabMoved = false;
@@ -277,8 +201,6 @@ public sealed class EquipScene : ITownScene
 
         if (tabMoved)
         {
-            // The slot list belongs to the member: switching tabs resets
-            // to step A, slot 0.
             _selectedSlot = 0;
             _step = EquipStep.Slots;
             RebuildRows();
@@ -290,22 +212,17 @@ public sealed class EquipScene : ITownScene
             {
                 _step = EquipStep.Slots;
                 RebuildRows();
-                _list.Select(_selectedSlot); // return to the slot we came from
+                _list.Select(_selectedSlot);
             }
             else
             {
-                _host.PopScene(); // step A Esc → the pushing screen
+                _host.PopScene();
             }
         }
 
         _previousKeyboard = keyboard;
     }
 
-    /// <summary>
-    /// One frame of scene rendering — clear + gothic outer frame/title
-    /// plaque + member tabs + header strip + portrait card + the framed
-    /// equipment panel/list + hint + toasts, ONE Begin/End per frame.
-    /// </summary>
     public void Draw(GraphicsDevice graphicsDevice)
     {
         graphicsDevice.Clear(BackgroundColor);
@@ -313,7 +230,7 @@ public sealed class EquipScene : ITownScene
         SpriteFont? font = _host.Font;
         if (font is null)
         {
-            return; // font unavailable — cleared screen only
+            return;
         }
 
         SpriteBatch batch = _host.Batch;
@@ -345,20 +262,20 @@ public sealed class EquipScene : ITownScene
                 GothicUi.MutedText);
         }
 
+        // DrawKeyHint / ToastStack draw text only; back each with a bordered
+        // panel before drawing the text (the toast panel only when there is
+        // a toast to show). The toast bounds sit inside the list panel, but
+        // the nested panel keeps the toast text explicitly bordered.
+        DrawHintPanel(ctx);
         GothicUi.DrawKeyHint(
             batch, font, _hintText,
             new Rectangle(0, 0, VirtualScreen.Width, VirtualScreen.Height),
             VirtualScreen.Height - 22, HintScale);
+        DrawToastPanel(ctx);
         _toasts.Draw(ctx);
         batch.End();
     }
 
-    // ---- Row building ----
-
-    /// <summary>
-    /// Rebuilds the list rows for the current step and member (pure reads
-    /// of the live TownState, guarded against corrupt catalog ids).
-    /// </summary>
     private void RebuildRows()
     {
         _choices = [];
@@ -389,7 +306,7 @@ public sealed class EquipScene : ITownScene
             }
 
             _list.Rows = rows;
-            _list.Select(_selectedSlot); // preserve the slot cursor on Esc back
+            _list.Select(_selectedSlot);
             return;
         }
 
@@ -400,7 +317,6 @@ public sealed class EquipScene : ITownScene
         var itemRows = new List<MenuRow>();
         var choices = new List<EquipChoice>();
 
-        // Unequip first when the slot is occupied.
         string? equippedId = CurrentSlot(member.Equipment, slotName);
         if (equippedId is not null)
         {
@@ -408,8 +324,6 @@ public sealed class EquipScene : ITownScene
             itemRows.Add(new MenuRow(Loc.Format("Equip_UnequipRow", ItemName(equippedId))));
         }
 
-        // Compatible owned stacks: equipment whose catalog Type IS the slot
-        // (the EquipOps slot model). Corrupt catalog ids are skipped.
         foreach (InventoryItem stack in inventory.Items)
         {
             if (stack.Qty < 1)
@@ -435,16 +349,9 @@ public sealed class EquipScene : ITownScene
 
         _choices = choices;
         _list.Rows = itemRows;
-        _list.Select(0); // step-entry selection
+        _list.Select(0);
     }
 
-    // ---- Input handlers ----
-
-    /// <summary>
-    /// The list's Enter activation — step A opens the selected slot's item
-    /// list; step B commits the selected choice. Gated by the born-mid-flow
-    /// flag.
-    /// </summary>
     private void OnListActivated(int index)
     {
         if (!_acceptActivations)
@@ -456,7 +363,7 @@ public sealed class EquipScene : ITownScene
         {
             if (index < 0 || index >= EquipOps.Slots.Count)
             {
-                return; // defensive
+                return;
             }
 
             _selectedSlot = index;
@@ -468,18 +375,13 @@ public sealed class EquipScene : ITownScene
 
         if (index < 0 || index >= _choices.Count)
         {
-            return; // the dim empty placeholder
+            return;
         }
 
         CommitChoice(_choices[index]);
     }
 
-    /// <summary>
-    /// Commits one step-B choice through <see cref="EquipOps"/>: the pure
-    /// op returns the new Party + Inventory pair, which replace the live
-    /// TownState records, then Autosave() + toast + return to the step-A
-    /// slot list (keeping the slot cursor).
-    /// </summary>
+    // Pure op first: only on success replace Party/Inventory, then Autosave() (explicit action, never per frame).
     private void CommitChoice(EquipChoice choice)
     {
         TownState state = _host.TownState;
@@ -487,7 +389,7 @@ public sealed class EquipScene : ITownScene
         InventoryFile? inventory = state.Inventory;
         if (party is null || inventory is null || _selectedMember >= party.Active.Count)
         {
-            return; // guarded in the ctor / defensive
+            return;
         }
 
         Character member = party.Active[_selectedMember];
@@ -514,7 +416,7 @@ public sealed class EquipScene : ITownScene
 
             state.Party = nextParty;
             state.Inventory = nextInventory;
-            _host.Autosave(); // explicit player action — never per frame
+            _host.Autosave();
             _toasts.Add(message);
             _step = EquipStep.Slots;
             RebuildRows();
@@ -529,11 +431,9 @@ public sealed class EquipScene : ITownScene
         }
         catch (ArgumentException ex)
         {
-            _toasts.Add(ex.Message); // includes ArgumentOutOfRangeException
+            _toasts.Add(ex.Message);
         }
     }
-
-    // ---- Rendering helpers ----
 
     private void DrawOuterFrame(UiRenderContext ctx)
     {
@@ -555,11 +455,47 @@ public sealed class EquipScene : ITownScene
         ctx.Batch.DrawString(font, TitleText, pos, GothicUi.GoldBright, 0f, Vector2.Zero, TitleScale, SpriteEffects.None, 0f);
     }
 
-    /// <summary>
-    /// The active-member tab row — the StatusScene layout: all active names
-    /// (up to six) fit on ONE compact row, scaling/gapping to stay inside
-    /// the window; the selected tab is gold with an underline.
-    /// </summary>
+    // Bordered panel behind the footer key-hint line. DrawKeyHint draws
+    // shadowed text only (centered at VirtualScreen.Height - 22, HintScale);
+    // this panel is fitted to that measured text with padding, preserving
+    // its position. Drawn before the hint so the text sits on top.
+    private void DrawHintPanel(UiRenderContext ctx)
+    {
+        if (string.IsNullOrEmpty(_hintText))
+        {
+            return;
+        }
+
+        const int hintY = VirtualScreen.Height - 22;
+        const int padX = 10;
+        const int padY = 2;
+        float textWidth = ctx.Font.MeasureString(_hintText).X * HintScale;
+        int panelWidth = (int)Math.Ceiling(textWidth) + 2 * padX;
+        if (panelWidth > VirtualScreen.Width)
+        {
+            panelWidth = VirtualScreen.Width;
+        }
+
+        int panelHeight = (int)Math.Ceiling(ctx.Font.LineSpacing * HintScale) + 2 * padY;
+        int panelX = Math.Clamp((int)Math.Floor((VirtualScreen.Width - textWidth) / 2f) - padX, 0, VirtualScreen.Width - panelWidth);
+        int panelY = Math.Clamp(hintY - padY, 0, Math.Max(0, VirtualScreen.Height - panelHeight));
+        TownChrome.DrawCardPanel(
+            ctx.Batch, ctx.Pixel, _cardArt,
+            new Rectangle(panelX, panelY, panelWidth, panelHeight), inflate: 0);
+    }
+
+    // Bordered panel behind the toast stack (ToastStack draws text only,
+    // with its own Padding inset). Only drawn when there is a toast.
+    private void DrawToastPanel(UiRenderContext ctx)
+    {
+        if (_toasts.Count == 0)
+        {
+            return;
+        }
+
+        TownChrome.DrawCardPanel(ctx.Batch, ctx.Pixel, _cardArt, _toasts.Bounds, inflate: 0);
+    }
+
     private void DrawTabs(UiRenderContext ctx, IReadOnlyList<Character> members)
     {
         SpriteFont font = ctx.Font;
@@ -593,6 +529,26 @@ public sealed class EquipScene : ITownScene
         float total = (sum * scale) + (gap * (count - 1));
         float x = (VirtualScreen.Width - total) / 2f;
 
+        // One bordered panel behind the whole tab row (names + separators
+        // + selected underline). Text positions are unchanged; the panel is
+        // fitted to the measured row with padding so the border clears the
+        // text and the underline.
+        {
+            const int padX = 12;
+            const int padY = 6;
+            int panelWidth = (int)Math.Ceiling(total) + 2 * padX;
+            if (panelWidth > VirtualScreen.Width)
+            {
+                panelWidth = VirtualScreen.Width;
+            }
+
+            int panelHeight = (int)Math.Ceiling(font.LineSpacing * scale) + 2 * padY;
+            int panelX = Math.Clamp((int)Math.Floor(x - padX), 0, VirtualScreen.Width - panelWidth);
+            TownChrome.DrawCardPanel(
+                ctx.Batch, ctx.Pixel, _cardArt,
+                new Rectangle(panelX, _tabY - padY, panelWidth, panelHeight), inflate: 0);
+        }
+
         for (int i = 0; i < count; i++)
         {
             string name = members[i].Name;
@@ -623,10 +579,6 @@ public sealed class EquipScene : ITownScene
         }
     }
 
-    /// <summary>
-    /// The header strip below the tabs: left "LV. {Level} {CLASS} | {NAME}",
-    /// right the derived HP/TP readout with a gold rule top/bottom.
-    /// </summary>
     private void DrawHeader(UiRenderContext ctx, Character member)
     {
         SpriteFont font = ctx.Font;
@@ -634,6 +586,9 @@ public sealed class EquipScene : ITownScene
         ctx.Batch.Draw(ctx.Pixel, strip, new Color(10, 13, 19) * 0.86f);
         ctx.Batch.Draw(ctx.Pixel, new Rectangle(strip.X, strip.Y, strip.Width, 1), GothicUi.GoldMid * 0.55f);
         ctx.Batch.Draw(ctx.Pixel, new Rectangle(strip.X, strip.Bottom - 1, strip.Width, 1), GothicUi.GoldMid * 0.55f);
+        // Full border (not just top/bottom rules) so the header line and
+        // HP/TP pools sit inside a bordered strip.
+        GothicUi.DrawBorder(ctx.Batch, ctx.Pixel, strip, UiKit.BorderThickness, UiKit.BorderColor);
 
         ClassDef? resolvedClass = TryResolveClass(member.ClassId);
         string className = resolvedClass is not null ? resolvedClass.Name : member.ClassId;
@@ -652,11 +607,6 @@ public sealed class EquipScene : ITownScene
             UiKit.PrimaryTextColor, 0f, Vector2.Zero, 0.70f, SpriteEffects.None, 0f);
     }
 
-    /// <summary>
-    /// The left hero card (StatusScene portrait-card shape): class backdrop →
-    /// member portrait → scrims → card border → level/class/race/gender +
-    /// HP/TP meters + status line.
-    /// </summary>
     private void DrawPortraitCard(UiRenderContext ctx, Character member)
     {
         SpriteFont font = ctx.Font;
@@ -750,10 +700,6 @@ public sealed class EquipScene : ITownScene
             member.Hp <= 0 ? GothicUi.HitRing : GothicUi.MutedText, 0.68f, shadow: true);
     }
 
-    /// <summary>
-    /// The card-framed equipment panel (StatusScene panel-frame shape):
-    /// class backdrop + scrim → card border → centered gold title rule.
-    /// </summary>
     private void DrawPanelFrame(UiRenderContext ctx, Character? member)
     {
         SpriteFont font = ctx.Font;
@@ -799,11 +745,6 @@ public sealed class EquipScene : ITownScene
         }
     }
 
-    /// <summary>
-    /// Draws the MenuList rows with the gothic palette (gold selection band
-    /// + rules, ellipsized labels, right-aligned details) inside the panel
-    /// content rect, tracking a local scroll offset for long item lists.
-    /// </summary>
     private void DrawListRows(UiRenderContext ctx)
     {
         SpriteFont font = ctx.Font;

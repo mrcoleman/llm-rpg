@@ -1,9 +1,6 @@
-﻿// T5.5: the optional MonoGame grid viewer — when args contain "--grid <dir>",
-// run GridViewerGame over the saved campaign files instead of Game1. A missing
-// "--grid" value or a missing/unreadable dir → "[grid] …" on stderr + exit 1
-// WITHOUT opening a window; load failures (bad dungeon JSON etc.) throw from
-// the viewer ctor (before the window opens) and land in the same handler.
-// Without "--grid" the Game1 path below runs exactly as before.
+﻿// "--grid <dir>": run GridViewerGame over the saved campaign files.
+// A missing value or unreadable dir, and ctor load failures, print
+// "[grid] …" to stderr and exit 1 without opening a window.
 for (int i = 0; i < args.Length; i++)
 {
     if (args[i] != "--grid")
@@ -38,14 +35,10 @@ for (int i = 0; i < args.Length; i++)
     return 0;
 }
 
-// T3.1: the optional MonoGame dungeon-walk host — when args contain
-// "--explore <dir> [--dungeon <id>]", run DungeonWalkGame over the
-// campaign's travelable dungeon list (§12.5 / D8) instead of Game1. A
-// missing "--explore" value or a missing/unreadable dir → "[explore] …" on
-// stderr + exit 1 WITHOUT opening a window; load failures (bad world.json,
-// missing/invalid dungeon map files, no travelable dungeon) throw from the
-// host ctor (before the window opens) and land in the same handler. The
-// --grid block above and the Game1 path below run exactly as before.
+// "--explore <dir> [--dungeon <id>]": run DungeonWalkGame over the
+// campaign's travelable dungeons. A missing value or unreadable dir, and
+// ctor load failures, print "[explore] …" to stderr and exit 1 without
+// opening a window.
 for (int i = 0; i < args.Length; i++)
 {
     if (args[i] != "--explore")
@@ -89,9 +82,7 @@ for (int i = 0; i < args.Length; i++)
 
     try
     {
-        // Named exploreGame, not game: the top-level Game1 local below owns
-        // the name in this scope (CS0136) — the --grid block names its host
-        // viewer for the same reason.
+        // Distinct name: top-level locals share one scope (CS0136).
         using var exploreGame = new LlmRpg.Game.DungeonWalkGame(exploreDir, dungeonOverride);
         exploreGame.Run();
     }
@@ -104,19 +95,10 @@ for (int i = 0; i < args.Length; i++)
     return 0;
 }
 
-// M2 T3.1 (D2): the town host is the DEFAULT dotnet run path — no args →
-// TownGame with the XDG default save root; --root <dir> → TownGame with
-// that root (dev/playtest runs never touch the real save dir). --scaffold
-// is retired in M3 (T3.1/D10 — Game1 was replaced by the Town/Dialog
-// scenes, §17): an explicit token anywhere → "[scaffold] …" on stderr +
-// exit 1 WITHOUT a window (the conflict-error precedent it replaces). A
-// missing --root value — or a value that is blank/whitespace or another
-// flag token ("--root --scaffold" counts as missing) → "[root] …" on
-// stderr + exit 1 WITHOUT a window (the POC-2 exit-path convention);
-// TownGame ctor/Run failures land in the same [root] handler (the ctor's
-// only throw is root resolution — SaveRepository throws when neither
-// XDG_DATA_HOME nor HOME is set). The --grid/--explore blocks above run
-// first and return early, so this logic only sees arg lists without them.
+// Default path: TownGame with the XDG save root, or --root <dir>.
+// --scaffold is retired (see below). A missing, blank, or flag-like
+// --root value prints "[root] …" to stderr and exits 1 without a window;
+// ctor/Run failures land in the same handler.
 string? townRoot = null;
 bool townRootSeen = false;
 bool townRootValueInvalid = false;
@@ -128,28 +110,25 @@ for (int i = 0; i < args.Length; i++)
         townRootSeen = true;
         if (i + 1 >= args.Length)
         {
-            townRootValueInvalid = true; // --root with no value at all
+            townRootValueInvalid = true;
         }
         else if (args[i + 1].StartsWith("--", StringComparison.Ordinal))
         {
-            // The next token is another flag: it was consumed as --root's
-            // (invalid) value and does NOT run its own logic — "--root
-            // --scaffold" is a missing-value error, not a scaffold conflict.
+            // The next token is another flag: consumed as --root's invalid
+            // value and does not run its own logic.
             townRootValueInvalid = true;
             i++;
         }
         else
         {
-            townRoot = args[i + 1]; // the last valid --root value wins
+            townRoot = args[i + 1]; // last valid --root value wins
             i++;
         }
     }
 }
 
-// T3.1 (D10): --scaffold is retired — Game1 was replaced by the Town/
-// Dialog scenes (§17). An explicit token anywhere in args → the retired
-// message on stderr + exit 1 WITHOUT a window (the conflict-error
-// precedent this check replaces).
+// --scaffold is retired: any such token prints to stderr and exits 1
+// without a window.
 if (args.Contains("--scaffold"))
 {
     Console.Error.WriteLine(
@@ -173,9 +152,7 @@ if (townRootSeen && string.IsNullOrWhiteSpace(townRoot))
 
 try
 {
-    // Named townGame, not game: keeps the town host distinct from the
-    // scaffold host above — the --grid/--explore blocks name their hosts
-    // distinctly (viewer/exploreGame) for the same clarity reason.
+    // Distinct name: top-level locals share one scope (CS0136).
     using var townGame = new LlmRpg.Game.TownGame(new LlmRpg.Game.TownGameOptions(townRoot));
     townGame.Run();
 }

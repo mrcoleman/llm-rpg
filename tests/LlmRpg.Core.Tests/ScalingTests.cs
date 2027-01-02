@@ -6,8 +6,9 @@ namespace LlmRpg.Core.Tests;
 /// <summary>
 /// Suite for <see cref="LevelScaling"/> (T1.6): the story level curve and
 /// its clamps, the Appendix A.4 stat-multiplier bands (boundaries exact),
-/// <see cref="LevelScaling.ScaleStat"/>, and the deterministic 2–4 party
-/// size roll.
+/// and <see cref="LevelScaling.ScaleStat"/>. (The party-size roll was
+/// removed in Phase 1 — roster sizes are persisted at creation time and
+/// legacy tile sizes derive from the cell hash in DungeonBattleFlow.)
 /// </summary>
 public static class ScalingTests
 {
@@ -16,7 +17,6 @@ public static class ScalingTests
         StoryLevelCurveAndClamps();
         StatMultiplierBandsAreExact();
         ScaleStatAppliesBandMultiplier();
-        RollPartySizeStaysInRangeAndIsDeterministic();
     }
 
     private static void StoryLevelCurveAndClamps()
@@ -68,31 +68,5 @@ public static class ScalingTests
         Checks.Equal(5.0, LevelScaling.ScaleStat(5.0, 1), "ScaleStat(5, 1) is 5.0");
         Checks.Equal(34.0, LevelScaling.ScaleStat(10.0, 30), "ScaleStat(10, 30) is 34.0");
         Checks.Equal(50.0, LevelScaling.ScaleStat(10.0, 75), "ScaleStat(10, 75) is 50.0");
-    }
-
-    private static void RollPartySizeStaysInRangeAndIsDeterministic()
-    {
-        var rng = new SeededRng(20261220);
-        bool sawMin = false;
-        bool sawMax = false;
-        for (int i = 0; i < 1000; i++)
-        {
-            int size = LevelScaling.RollPartySize(rng);
-            Checks.Between(size, 2, 4, $"RollPartySize draw {i} stays within [2, 4]");
-            sawMin |= size == 2;
-            sawMax |= size == 4;
-        }
-        Checks.True(sawMin, "RollPartySize hits the lower bound (2) over 1000 draws");
-        Checks.True(sawMax, "RollPartySize hits the upper bound (4) over 1000 draws");
-
-        // Deterministic per seed: two same-seed streams produce identical rolls.
-        var a = new SeededRng(777);
-        var b = new SeededRng(777);
-        bool identical = true;
-        for (int i = 0; i < 1000; i++)
-        {
-            identical &= LevelScaling.RollPartySize(a) == LevelScaling.RollPartySize(b);
-        }
-        Checks.True(identical, "1000 RollPartySize draws identical across same-seed instances");
     }
 }

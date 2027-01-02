@@ -122,6 +122,7 @@ public sealed class BattleScene : ITownScene
     // Display pacing (presentation only — the session itself is synchronous).
     private const int EntryDisplayDelayMs = 250;
     private const int BattleEndDelayMs = 650;
+    private const int SubmitNoticeDurationMs = 4000;
 
     // Floating damage numbers (log-driven; tunable lifetime + rise).
     private const int FloatingNumberLifetimeMs = 900;
@@ -239,10 +240,10 @@ public sealed class BattleScene : ITownScene
     private readonly BattleSession _session;
 
     // The stable combatant layout (plan order — party then enemies; matches
-    // FinalState's order) + per-slot display metadata.
+    // FinalState's order) + per-slot display metadata. Slots are resolved
+    // by index / entry identity only — never by name (names repeat).
     private readonly int _partyCount;
     private readonly int _enemyCount;
-    private readonly string[] _slotNames;
     private readonly Color[] _slotColors;
     private IReadOnlyList<Combatant> _snapshot;
 
@@ -275,6 +276,11 @@ public sealed class BattleScene : ITownScene
     private bool _targetEnemySide;
     private readonly List<int> _targetCandidates = [];
     private int _targetSelected = -1;
+
+    // Transient notice for a rejected submit (footer hint slot, expires
+    // by tick — see BuildHintText). Null when no notice is showing.
+    private string? _noticeText;
+    private long _noticeUntilMs;
 
     // Floating damage numbers (log-driven) + their sequence jitter.
     private readonly List<FloatingNumber> _floaters = [];
@@ -388,20 +394,15 @@ public sealed class BattleScene : ITownScene
 
         // The stable slot metadata (party then enemies — FinalState's order).
         int slotCount = _partyCount + _enemyCount;
-        _slotNames = new string[slotCount];
         _slotColors = new Color[slotCount];
         for (int i = 0; i < _partyCount; i++)
         {
-            Combatant c = plan.Party[i];
-            _slotNames[i] = c.Name;
             _slotColors[i] = PartyPalette[i % PartyPalette.Length];
         }
 
         for (int j = 0; j < _enemyCount; j++)
         {
             int slot = _partyCount + j;
-            Combatant c = plan.Enemies[j];
-            _slotNames[slot] = c.Name;
             _slotColors[slot] = EnemyPalette[j % EnemyPalette.Length];
         }
 
@@ -1175,7 +1176,13 @@ public sealed class BattleScene : ITownScene
     /// Submits the player's action to the session (the session validates and
     /// resolves it through the engine's helpers — identical formulas and draw
     /// order to Simulate), refreshes the working snapshot, then drains the
-    /// new log entries into the pacing queue.
+    /// new log entries into the pacing queue. A validation/engine rejection
+    /// (insufficient TP, unknown ability, item out of stock, no living
+    /// target, not awaiting input) is caught here so it never escapes
+    /// <see cref="Update"/>: the engine validates before mutating (no TP
+    /// deducted, no stock consumed, the pending actor intact), so the
+    /// player can retry from a refreshed picker. Other exception types are
+    /// genuine programming errors and are deliberately not caught.
     /// </summary>
     private void SubmitAction(BattleAction action)
     {
@@ -1188,8 +1195,28 @@ public sealed class BattleScene : ITownScene
             previousHp[i] = Math.Max(0, _snapshot[i].Hp);
         }
 
+        // Capture the originating UI state before Submit: on a rejection
+        // the picker that built this action may be stale, so recovery
+        // rebuilds it from the session's live state instead of trusting it.
+        SceneMode originMode = _mode;
+        AbilityKind originAbilityKind = _abilityKind;
+        int originMenuReturnSelection = _menuReturnSelection;
+        AbilityDef? originAbility = _pendingAbility;
+        string? originItemId = _pendingItemId;
+
         long now = Environment.TickCount64;
-        _session.Submit(action);
+        try
+        {
+            _session.Submit(action);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            RecoverFromRejectedSubmit(
+                ex, originMode, originAbilityKind, originMenuReturnSelection, originAbility, originItemId);
+            return;
+        }
+
+        _noticeText = null;
         _snapshot = _session.FinalState;
         RecordMeterDeltas(previousHp, now);
 
@@ -1205,7 +1232,80 @@ public sealed class BattleScene : ITownScene
         DrainSessionEntries();
     }
 
-    // Log-driven floating numbers (parsed from the engine's log lines)
+    /// <summary>
+    /// Recovers from a <see cref="BattleSession.Submit"/> validation/engine
+    /// rejection: refreshes the snapshot from the session's live state,
+    /// surfaces the rejection in the footer hint slot, and returns to a
+    /// picker rebuilt from that live state (the originating ability/item
+    /// picker, following <see cref="CancelTargetPicker"/>'s back-out
+    /// semantics) — or to the root menu when the failed action came from
+    /// there / from a plain attack target pick. No log entries are drained:
+    /// validation throws before the engine logs or mutates, so the session
+    /// is still awaiting the same actor and the rebuilt picker is retryable.
+    /// </summary>
+    private void RecoverFromRejectedSubmit(
+        Exception ex,
+        SceneMode originMode,
+        AbilityKind originAbilityKind,
+        int originMenuReturnSelection,
+        AbilityDef? originAbility,
+        string? originItemId)
+    {
+        _snapshot = _session.FinalState;
+        _noticeText = ex.Message;
+        _noticeUntilMs = Environment.TickCount64 + SubmitNoticeDurationMs;
+
+        _pendingAbility = null;
+        _abilityRows.Clear();
+        _abilitySelected = -1;
+        _pendingItemId = null;
+        _itemRows.Clear();
+        _itemSelected = -1;
+        _targetCandidates.Clear();
+        _targetSelected = -1;
+
+        if (!_session.AwaitingPlayerInput)
+        {
+            // Outcome decided or no actor due — Update's outcome/pacing
+            // path owns the next frame; keep input blocked meanwhile.
+            _mode = SceneMode.Pacing;
+            return;
+        }
+
+        switch (originMode)
+        {
+            case SceneMode.AbilityPicker:
+                // Rebuild affordability from the live actor (TP).
+                OpenAbilityPicker(originAbilityKind, originMenuReturnSelection);
+                break;
+            case SceneMode.TargetPicker when originItemId is not null:
+                // Rebuild from the live item stock (stale rows drop out).
+                OpenItemPicker(originMenuReturnSelection);
+                break;
+            case SceneMode.TargetPicker when originAbility is not null:
+                // Back out to the ability picker, rebuilt as above.
+                OpenAbilityPicker(originAbilityKind, originMenuReturnSelection);
+                break;
+            case SceneMode.TargetPicker:
+                // Plain attack target pick — cancel semantics: root menu.
+                ReturnToMenuFromPicker();
+                break;
+            case SceneMode.Menu:
+                // Guard/Flee from the root menu: stay, selection preserved.
+                _mode = SceneMode.Menu;
+                break;
+            default:
+                EnterMenuForCurrentActor();
+                break;
+        }
+    }
+
+    // Log-driven floating numbers. The slot is ALWAYS taken from the
+    // entry's identity indices (BattleLogSlots over _snapshot's stable
+    // order) — never by re-parsing a name out of Detail, because names
+    // repeat. Detail is parsed only for the token text (amount / MISS /
+    // critical). Entries without identity spawn no floater rather than
+    // anchoring to a same-named combatant.
 
     private void SpawnFloatersForEntry(BattleLogEntry entry, long now)
     {
@@ -1216,34 +1316,33 @@ public sealed class BattleScene : ITownScene
             case "Attack":
             {
                 // "{attacker} attacks {target}: {n} damage [CRITICAL!] | MISS"
-                int attacksIdx = detail.IndexOf(" attacks ", StringComparison.Ordinal);
-                if (attacksIdx < 0)
-                {
-                    break;
-                }
-
-                int colonIdx = detail.IndexOf(": ", attacksIdx, StringComparison.Ordinal);
+                int colonIdx = detail.IndexOf(": ", StringComparison.Ordinal);
                 if (colonIdx < 0)
                 {
                     break;
                 }
 
-                string targetName = detail.Substring(
-                    attacksIdx + " attacks ".Length, colonIdx - (attacksIdx + " attacks ".Length));
                 string tokens = detail[(colonIdx + 2)..];
-                SpawnTokensForSlot(FindSlotByName(targetName), tokens, now);
+                SpawnTokensForSlot(BattleLogSlots.FirstTargetSlot(entry, _snapshot.Count), tokens, now);
                 break;
             }
             case "Status":
             {
-                // "{name} suffers {n} burn|poison damage"
+                // "{name} suffers {n} burn|poison damage" — the name group
+                // only validates the shape; the slot comes from identity
+                // (the tick's target is the actor itself).
                 Match tick = StatusTickRegex.Match(detail);
                 if (!tick.Success)
                 {
                     break;
                 }
 
-                int slot = FindSlotByName(tick.Groups[1].Value);
+                int slot = BattleLogSlots.FirstTargetSlot(entry, _snapshot.Count);
+                if (slot < 0)
+                {
+                    slot = BattleLogSlots.ActorSlot(entry, _snapshot.Count);
+                }
+
                 if (!int.TryParse(tick.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int amount))
                 {
                     break;
@@ -1274,23 +1373,31 @@ public sealed class BattleScene : ITownScene
                 int onIdx = detail.IndexOf(" on ", searchFrom, StringComparison.Ordinal);
                 if (onIdx >= 0 && onIdx < colonIdx)
                 {
-                    string targetName = detail.Substring(onIdx + 4, colonIdx - (onIdx + 4));
                     string tokens = detail[(colonIdx + 2)..];
-                    SpawnTokensForSlot(FindSlotByName(targetName), tokens, now);
+                    SpawnTokensForSlot(BattleLogSlots.FirstTargetSlot(entry, _snapshot.Count), tokens, now);
                 }
                 else
                 {
+                    // Segment k belongs to TargetIndexes[k] (engine order);
+                    // the resolved slot's own name only delimits its tokens.
                     string rest = detail[(colonIdx + 2)..];
-                    foreach (string segment in rest.Split("; ", StringSplitOptions.RemoveEmptyEntries))
+                    string[] segments = rest.Split("; ", StringSplitOptions.RemoveEmptyEntries);
+                    for (int k = 0; k < segments.Length; k++)
                     {
-                        string trimmed = segment.Trim();
-                        int slot = FindSlotByPrefix(trimmed, out int nameLength);
-                        if (slot < 0)
+                        string trimmed = segments[k].Trim();
+                        int slot = BattleLogSlots.TargetSlotForSegment(entry, k, _snapshot.Count);
+                        if (slot < 0 || slot >= _snapshot.Count)
                         {
                             continue;
                         }
 
-                        SpawnTokensForSlot(slot, trimmed[nameLength..], now);
+                        string name = _snapshot[slot].Name;
+                        if (!trimmed.StartsWith(name + " ", StringComparison.Ordinal))
+                        {
+                            continue; // identity slot's segment does not lead with its name — skip, never guess
+                        }
+
+                        SpawnTokensForSlot(slot, trimmed[(name.Length + 1)..], now);
                     }
                 }
 
@@ -1348,7 +1455,7 @@ public sealed class BattleScene : ITownScene
 
     private void AddFloater(int slot, string text, Color color, long now)
     {
-        if (slot < 0 || slot >= _slotNames.Length)
+        if (slot < 0 || slot >= _partyCount + _enemyCount)
         {
             return;
         }
@@ -1367,42 +1474,6 @@ public sealed class BattleScene : ITownScene
                 _floaters.RemoveAt(i);
             }
         }
-    }
-
-    private int FindSlotByName(string name)
-    {
-        for (int i = 0; i < _slotNames.Length; i++)
-        {
-            if (string.Equals(_slotNames[i], name, StringComparison.Ordinal))
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    private int FindSlotByPrefix(string text, out int nameLength)
-    {
-        int bestSlot = -1;
-        nameLength = 0;
-        for (int i = 0; i < _slotNames.Length; i++)
-        {
-            string name = _slotNames[i];
-            if (string.IsNullOrEmpty(name) || name.Length <= nameLength)
-            {
-                continue;
-            }
-
-            if (string.Equals(text, name, StringComparison.Ordinal)
-                || text.StartsWith(name + " ", StringComparison.Ordinal))
-            {
-                bestSlot = i;
-                nameLength = name.Length;
-            }
-        }
-
-        return bestSlot;
     }
 
     // Rendering: gothic combat presentation
@@ -1936,7 +2007,7 @@ public sealed class BattleScene : ITownScene
             }
 
             string line = Affixes.BattleLogLine(affix, PrettifySpecies(c.Name));
-            var entry = new BattleLogEntry(_session.Round, c.Name, "Affix", line);
+            var entry = new BattleLogEntry(_session.Round, c.Name, "Affix", line, ActorIndex: slot);
             _allEntries.Add(entry);
             _pendingEntries.Enqueue(entry);
         }
@@ -2376,22 +2447,10 @@ public sealed class BattleScene : ITownScene
 
     private List<int> BuildTurnOrder()
     {
-        List<int> order = [];
-        int round = _session.Round;
-        for (int i = 0; i < _visibleEntries.Count; i++)
-        {
-            BattleLogEntry entry = _visibleEntries[i];
-            if (entry.Round != round)
-            {
-                continue;
-            }
-
-            int slot = FindSlotByName(entry.ActorName);
-            if (slot >= 0 && !order.Contains(slot))
-            {
-                order.Add(slot);
-            }
-        }
+        // Already-acted prefix by entry identity (ActorIndex) — duplicate
+        // names stay distinct slots, so the second "giant_rat" is markable
+        // once it acts instead of collapsing onto the first.
+        List<int> order = BattleLogSlots.ActedSlots(_visibleEntries, _session.Round, _snapshot.Count);
 
         var remaining = new List<int>();
         for (int slot = 0; slot < _snapshot.Count; slot++)
@@ -2665,7 +2724,9 @@ public sealed class BattleScene : ITownScene
 
     private void DrawHintLine(SpriteBatch batch, SpriteFont font)
     {
-        string hint = BuildHintText();
+        // Fit to the canvas (rejected-submit notices carry full engine
+        // messages, unlike the short key hints); normal hints fit as-is.
+        string hint = GothicUi.FitText(font, BuildHintText(), VirtualScreen.Width - 2 * Margin, HintTextScale);
         if (!string.IsNullOrEmpty(hint))
         {
             // Bordered backing sized to the hint (same centering as
@@ -2691,6 +2752,13 @@ public sealed class BattleScene : ITownScene
         if (_session.Outcome is not null)
         {
             return string.Empty;
+        }
+
+        // A rejected submit's notice takes the footer slot until it
+        // expires (DrawHintLine ellipsizes it to the canvas width).
+        if (_noticeText is { Length: > 0 } && Environment.TickCount64 < _noticeUntilMs)
+        {
+            return _noticeText;
         }
 
         return _mode switch
@@ -2847,7 +2915,8 @@ public sealed class BattleScene : ITownScene
     /// <summary>
     /// Prettify a snake_case species id into its display name ("giant_rat"
     /// → "Giant Rat") for the §15.9 flavor line and the target picker rows.
-    /// Engine log parsing still keys on the raw combatant name.
+    /// (Floater / turn-order anchoring resolves by entry identity, never
+    /// by this display name.)
     /// </summary>
     private static string PrettifySpecies(string speciesId)
     {

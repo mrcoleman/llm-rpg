@@ -2,7 +2,7 @@ using LlmRpg.Core.Rng;
 
 namespace LlmRpg.Core.Dungeons;
 
-/// <summary>Story dungeon level curve, monster stat-multiplier bands (HP/ATK/DEF), and party-size roll.</summary>
+/// <summary>Story dungeon level curve and monster stat-multiplier bands (HP/ATK/DEF).</summary>
 public static class LevelScaling
 {
     private const long StoryLevelBase = 3L;
@@ -35,13 +35,6 @@ public static class LevelScaling
         <= 100 => BandFiveMultiplier,
         _ => BandFiveMultiplier,
     };
-
-    /// <summary>Rolls a monster party size in [2, 4]; bosses are added separately by callers.</summary>
-    public static int RollPartySize(SeededRng rng)
-    {
-        ArgumentNullException.ThrowIfNull(rng);
-        return rng.NextInt(2, 5);
-    }
 
     public static double ScaleStat(double baseStat, int level) =>
         baseStat * StatMultiplier(level);

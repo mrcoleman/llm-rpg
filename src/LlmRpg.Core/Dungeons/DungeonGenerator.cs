@@ -1,3 +1,4 @@
+using LlmRpg.Core.Combat;
 using LlmRpg.Core.Models;
 using LlmRpg.Core.Rng;
 
@@ -94,6 +95,12 @@ public static class DungeonGenerator
 
     /// <summary>The inclusive upper bound of the floor count (see MinFloors).</summary>
     internal const int MaxFloors = 4;
+
+    /// <summary>The structural minimum number of <c>monster_party</c> features in a generated dungeon file (all floors combined). Enforced per floor by <see cref="EnsureMinimumMonsterParties"/> at <see cref="MinimumMonsterPartiesForFloor"/> per floor, which sums to at least this total for every floor count — never by raising the dead-end roll probability.</summary>
+    public const int MinimumMonsterPartiesPerDungeon = 8;
+
+    /// <summary>Derived-stream index for the monster-party deficit fill. The fill uses its own RNG stream (<c>Mix(floorSeed, MonsterPartyFillStreamIndex)</c>), so the carve/feature/hazard draw order is untouched and every fill is deterministic per (floorSeed, dungeonSeed).</summary>
+    internal const long MonsterPartyFillStreamIndex = 8181;
 
     /// <summary>The exclusive upper bound of the dead-end feature roll — one rng.NextInt(0, FeatureRollMax) draw per dead end maps onto the weighted table of PlaceDeadEndFeatures.</summary>
     internal const int FeatureRollMax = 100;
@@ -583,16 +590,138 @@ public static class DungeonGenerator
         return deadEnds;
     }
 
-    /// <summary>Places features at the carved dead ends (spec Appendix A.1 step 3): per dead end, ONE roll draw rng.NextInt(0, FeatureRollMax) maps onto the weighted table (monster spawn 40% · chest 25% · locked door 15% · teleport 10% · decor 10%), then the category-specific draw(s): monster → one pick over the band's parties; chest → one pick over the merged chest pool (ItemPool ++ the band's GearPools ladder); door/teleport/ decor → none. Every dead-end cell is painted its category tile; dead-end cells stay walkable under the feature tiles, no other cell is touched, and no visited set is read or mutated.</summary>
+    /// <summary>Builds a normal-party roster at creation time: one size roll
+    /// <c>NextInt(party.MinSize, party.MaxSize + 1)</c> (the caller has
+    /// already picked the template), then members cycle
+    /// <see cref="PartyDef.Species"/> as <c>Species[i % Species.Count]</c>.
+    /// No other draws.</summary>
+    internal static PartyRoster BuildNormalRoster(SeededRng rng, PartyDef party, int dungeonLevel, string instanceId)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        ArgumentNullException.ThrowIfNull(party);
+        ArgumentException.ThrowIfNullOrEmpty(instanceId);
+        int size = rng.NextInt(party.MinSize, party.MaxSize + 1);
+        var members = new List<RosterMember>(size);
+        for (int i = 0; i < size; i++)
+        {
+            members.Add(new RosterMember(party.Species[i % party.Species.Count], IsBoss: false));
+        }
+        return new PartyRoster(instanceId, party.Id, dungeonLevel, members);
+    }
+
+    /// <summary>Builds a boss roster: slot 0 is the boss
+    /// (<see cref="RosterMember.IsBoss"/> set, name from the
+    /// <see cref="BossDef"/> when known, otherwise the boss id), followed by
+    /// minions cycling <see cref="BossDef.MinionSpecies"/> in order.
+    /// Draw order: the caller has already resolved the boss (a catalog
+    /// lookup, no draw); when the boss declares minions, the next draw on
+    /// <paramref name="rng"/> is the minion count,
+    /// <c>NextInt(MinionCountMin, MinionCountMax + 1)</c> — exactly one draw,
+    /// immediately after the boss pick. When <paramref name="boss"/> is null
+    /// or declares no minions (<see cref="BossDef.MinionSpecies"/> null/empty
+    /// or <see cref="BossDef.MinionCountMax"/> == 0), the roster stays
+    /// boss-only and no draw is consumed.</summary>
+    internal static PartyRoster BuildBossRoster(SeededRng rng, BossDef? boss, string bossId, int dungeonLevel, string instanceId)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        ArgumentException.ThrowIfNullOrEmpty(bossId);
+        ArgumentException.ThrowIfNullOrEmpty(instanceId);
+        var members = new List<RosterMember>
+        {
+            new(boss?.Name ?? bossId, IsBoss: true),
+        };
+        if (boss is not null
+            && boss.MinionSpecies is { Count: > 0 }
+            && boss.MinionCountMax != 0)
+        {
+            int minionCount = rng.NextInt(boss.MinionCountMin, boss.MinionCountMax + 1);
+            for (int i = 0; i < minionCount; i++)
+            {
+                members.Add(new RosterMember(boss.MinionSpecies[i % boss.MinionSpecies.Count], IsBoss: false));
+            }
+        }
+        return new PartyRoster(instanceId, "boss_" + bossId, dungeonLevel, members);
+    }
+
+    /// <summary>Pre-rolls affixes for every member of a creation-time
+    /// roster (Phase 4) and returns a NEW roster with
+    /// <see cref="RosterMember.AffixIds"/> filled: each member rolls via
+    /// <see cref="Affixes.RollIds"/> seeded from <paramref name="dungeonSeed"/>
+    /// + the roster's instance id (stable FNV-1a hash) + the member's
+    /// ordinal (<see cref="AffixSpawnIndex"/>), with the Boss class for
+    /// the boss slot and Normal for every other member. Unmodified
+    /// members get an EMPTY list (never null — see
+    /// <see cref="Affixes.RollIds"/>). The seed base is
+    /// <paramref name="dungeonSeed"/> ONLY: the campaign seed is not
+    /// available when a dungeon is generated or bound, so production
+    /// call sites pass <c>dungeon.Seed</c> / <c>req.Seed</c> and never a
+    /// campaign seed. This consumes NO draws from any generation stream
+    /// (Affixes.Roll builds its own SeededRng), so the carve/feature
+    /// draw order — and every generated map — is unchanged apart from
+    /// the stored AffixIds.</summary>
+    internal static PartyRoster PreRollAffixes(PartyRoster roster, string themeId, long dungeonSeed)
+    {
+        ArgumentNullException.ThrowIfNull(roster);
+        ArgumentException.ThrowIfNullOrEmpty(themeId);
+        var members = new RosterMember[roster.Members.Count];
+        for (int i = 0; i < roster.Members.Count; i++)
+        {
+            RosterMember member = roster.Members[i];
+            members[i] = member with
+            {
+                AffixIds = Affixes.RollIds(
+                    themeId,
+                    dungeonSeed,
+                    AffixSpawnIndex(dungeonSeed, roster.InstanceId, i),
+                    member.IsBoss ? AffixSpawnClass.Boss : AffixSpawnClass.Normal),
+            };
+        }
+        return roster with { Members = members };
+    }
+
+    /// <summary>Deterministic non-negative spawn index for one member of
+    /// a roster instance: FNV-1a over the instance id, Mix-chained with
+    /// the dungeon seed and the member ordinal — stable per instance
+    /// (never StepsTaken or battleSeed) and distinct per ordinal.</summary>
+    private static int AffixSpawnIndex(long dungeonSeed, string instanceId, int ordinal)
+    {
+        ulong hash = 14695981039346656037UL;
+        foreach (byte b in System.Text.Encoding.UTF8.GetBytes(instanceId))
+        {
+            hash ^= b;
+            hash *= 1099511628211UL;
+        }
+        long mixed = SeededRng.Mix(SeededRng.Mix(dungeonSeed, (long)hash), ordinal);
+        return unchecked((int)(mixed & 0x7FFFFFFFL));
+    }
+
+    /// <summary>The legacy per-dungeon band: <c>clamp(dungeonLevel / 10, 0, 2)</c>. Retained as the floor-0 band and for floor-less draws (the encounter pool); tile parties use the floor-aware <see cref="EffectiveBandIndex"/> instead.</summary>
+    public static int BaseBandIndex(int dungeonLevel) => Math.Clamp(dungeonLevel / 10, 0, 2);
+
+    /// <summary>Floor-aware effective band for tile parties: <c>clamp(BaseBandIndex(dungeonLevel) + floorIndex, 0, 2)</c>. Floor 0 keeps the legacy dungeon band, each deeper floor steps up one band until the cap — weaker parties on lower floors, harder parties deeper in. <see cref="MonsterStats.ForRoster"/> resolves the archetype from the roster's template (its band), so a roster built from this band fights at this band's stats; the roster's <c>Level</c> stays the dungeon level.</summary>
+    public static int EffectiveBandIndex(int dungeonLevel, int floorIndex) =>
+        Math.Clamp(BaseBandIndex(dungeonLevel) + Math.Max(0, floorIndex), 0, 2);
+
+    /// <summary>Per-floor share of <see cref="MinimumMonsterPartiesPerDungeon"/>: <c>ceil(8 / floorCount)</c> (1→8, 2→4, 3→3, 4→2, 5→2). The sum over all floors is always ≥ 8.</summary>
+    public static int MinimumMonsterPartiesForFloor(int floorCount)
+    {
+        if (floorCount < 1)
+        {
+            throw new ArgumentException($"Floor count must be ≥ 1, got {floorCount}.", nameof(floorCount));
+        }
+        return (MinimumMonsterPartiesPerDungeon + floorCount - 1) / floorCount;
+    }
+
+    /// <summary>Places features at the carved dead ends (spec Appendix A.1 step 3): per dead end, ONE roll draw rng.NextInt(0, FeatureRollMax) maps onto the weighted table (monster spawn 40% · chest 25% · locked door 15% · teleport 10% · decor 10%), then the category-specific draw(s): monster → one pick over the <see cref="EffectiveBandIndex"/> band's parties then one size roll building the persisted roster (affixes pre-rolled from <paramref name="dungeonSeed"/> — the dungeon seed only, never the campaign seed — via <see cref="PreRollAffixes"/>); chest → one pick over the merged chest pool (ItemPool ++ the effective band's GearPools ladder); door/teleport/ decor → none. Every dead-end cell is painted its category tile; dead-end cells stay walkable under the feature tiles, no other cell is touched, and no visited set is read or mutated. Monster rosters carry instance id <c>f{floorIndex}_{x}_{y}</c>. This weighted pass alone guarantees no count — the structural ≥8 guarantee is <see cref="EnsureMinimumMonsterParties"/>'s job, run later in <see cref="GenerateFloor"/>.</summary>
     public static IReadOnlyList<FeatureEntry> PlaceDeadEndFeatures(
-        Grid grid, IReadOnlyList<Point> deadEnds, SeededRng rng, ThemeDef theme, int dungeonLevel)
+        Grid grid, IReadOnlyList<Point> deadEnds, SeededRng rng, ThemeDef theme, int dungeonLevel, int floorIndex = 0, long dungeonSeed = 0)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(deadEnds);
         ArgumentNullException.ThrowIfNull(rng);
         ArgumentNullException.ThrowIfNull(theme);
 
-        int bandIndex = Math.Clamp(dungeonLevel / 10, 0, 2);
+        int bandIndex = EffectiveBandIndex(dungeonLevel, floorIndex);
 
         // Chest pool = ItemPool ++ band gear ladder; still one Pick per chest.
         IReadOnlyList<string> chestPool = [.. theme.ItemPool, .. ResolveGearPool(theme, bandIndex)];
@@ -605,10 +734,14 @@ public static class DungeonGenerator
             {
                 ThemeBand band = ResolveBand(theme, bandIndex);
                 PartyDef party = rng.Pick(band.Parties);
+                // Affix seed base: dungeon.Seed only (passed in by the
+                // caller — campaignSeed is unavailable at generation).
+                PartyRoster roster = PreRollAffixes(BuildNormalRoster(rng, party, dungeonLevel,
+                    $"f{floorIndex}_{deadEnd.X}_{deadEnd.Y}"), theme.Id, dungeonSeed);
                 grid.Set(deadEnd.X, deadEnd.Y, TileCode.MonsterSpawn);
                 features.Add(new FeatureEntry(
                     "monster_party", deadEnd.X, deadEnd.Y,
-                    Level: dungeonLevel, PartyId: party.Id, ItemId: null));
+                    Level: dungeonLevel, PartyId: party.Id, ItemId: null, Roster: roster));
             }
             else if (roll < ChestRollUpperExclusive)
             {
@@ -638,6 +771,90 @@ public static class DungeonGenerator
         }
 
         return features;
+    }
+
+    /// <summary>Structural ≥8 guarantee, per floor: after all carving (stairs and hazards included), tops this floor's <c>monster_party</c> count up to <see cref="MinimumMonsterPartiesForFloor"/> (which sums to ≥ <see cref="MinimumMonsterPartiesPerDungeon"/> over a dungeon) by converting safe plain-Floor cells on a dedicated RNG stream (<c>Mix(floorSeed, MonsterPartyFillStreamIndex)</c> — the carve/feature draw order is untouched, and the same floorSeed always fills identically, including under <see cref="GenerateFloorWithRetry"/> retries). Tier order, each tier shuffled on the fill stream: (1) plain Floor degree-1 cells (dead ends the feature pass never assigned — rooms/joins/top-up created them after placement), (2) other plain Floor cells, (3) last resort — Wall cells with exactly one walkable neighbor, carved to a new reachable dead end. Original dead-end features (chest/decor/door/teleport) are NEVER converted: QuestBinder chest binding needs degree-1 feature cells as its override pool, and destroying loot for the guarantee would be worse than adding monsters on empty floor. Every conversion paints <see cref="TileCode.MonsterSpawn"/> (walkable, like every other feature tile), so connectivity is preserved; entrance/exit/stairs/hazards/feature tiles are never candidates (tiers only match Floor/Wall). Filled rosters use the <see cref="EffectiveBandIndex"/> band, roster level = dungeon level, instance id <c>f{floorIndex}_{x}_{y}</c>, affixes pre-rolled from <paramref name="dungeonSeed"/> only. When the floor already meets its minimum, returns <paramref name="features"/> untouched and consumes no draws. On a degenerate floor with fewer safe cells than the deficit, fills best-effort rather than throwing — standard 24×24 floors always have ample candidates.</summary>
+    public static IReadOnlyList<FeatureEntry> EnsureMinimumMonsterParties(
+        Grid grid, IReadOnlyList<FeatureEntry> features, int floorIndex, int floorCount,
+        ThemeDef theme, int dungeonLevel, long floorSeed, long dungeonSeed)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(features);
+        ArgumentNullException.ThrowIfNull(theme);
+
+        int target = MinimumMonsterPartiesForFloor(floorCount);
+        int existing = features.Count(f => f.Kind == "monster_party");
+        if (existing >= target)
+        {
+            return features;
+        }
+
+        var fillRng = new SeededRng(SeededRng.Mix(floorSeed, MonsterPartyFillStreamIndex));
+        int bandIndex = EffectiveBandIndex(dungeonLevel, floorIndex);
+
+        bool HasFeatureAt(Point cell) =>
+            features.Any(f => f.X == cell.X && f.Y == cell.Y);
+
+        var floorDeadEnds = new List<Point>();
+        var floorCells = new List<Point>();
+        var pocketStubs = new List<Point>();
+        for (int y = 0; y < grid.Height; y++)
+        {
+            for (int x = 0; x < grid.Width; x++)
+            {
+                Point cell = new Point(x, y);
+                switch (grid.Get(x, y))
+                {
+                    case TileCode.Floor when !HasFeatureAt(cell):
+                        int degree = 0;
+                        foreach ((int nx, int ny) in grid.Neighbors4(x, y))
+                        {
+                            if (grid.IsWalkable(nx, ny)) { degree++; }
+                        }
+                        (degree == 1 ? floorDeadEnds : floorCells).Add(cell);
+                        break;
+                    case TileCode.Wall:
+                    {
+                        int walkableNeighbors = 0;
+                        foreach ((int nx, int ny) in grid.Neighbors4(x, y))
+                        {
+                            if (grid.IsWalkable(nx, ny)) { walkableNeighbors++; }
+                        }
+                        if (walkableNeighbors == 1) { pocketStubs.Add(cell); }
+                        break;
+                    }
+                }
+            }
+        }
+
+        var tiers = new List<List<Point>> { floorDeadEnds, floorCells, pocketStubs };
+        foreach (List<Point> tier in tiers)
+        {
+            fillRng.Shuffle(tier);
+        }
+
+        var result = new List<FeatureEntry>(features);
+        int deficit = target - existing;
+        foreach (List<Point> tier in tiers)
+        {
+            foreach (Point cell in tier)
+            {
+                if (deficit == 0) { break; }
+                if (grid.Get(cell.X, cell.Y) == TileCode.MonsterSpawn) { continue; }
+                PartyDef party = fillRng.Pick(ResolveBand(theme, bandIndex).Parties);
+                PartyRoster roster = PreRollAffixes(
+                    BuildNormalRoster(fillRng, party, dungeonLevel, $"f{floorIndex}_{cell.X}_{cell.Y}"),
+                    theme.Id, dungeonSeed);
+                result.RemoveAll(f => f.X == cell.X && f.Y == cell.Y);
+                grid.Set(cell.X, cell.Y, TileCode.MonsterSpawn);
+                result.Add(new FeatureEntry(
+                    "monster_party", cell.X, cell.Y,
+                    Level: dungeonLevel, PartyId: party.Id, ItemId: null, Roster: roster));
+                deficit--;
+            }
+            if (deficit == 0) { break; }
+        }
+        return result;
     }
 
     /// <summary>The theme band whose LevelBandIndex equals bandIndex. Throws InvalidOperationException when the theme lacks that band index (the v1 themes always have bands 0..2).</summary>
@@ -1277,7 +1494,8 @@ public static class DungeonGenerator
     /// <exception>Thrown when theme or featureRng is null.</exception>
     public static FloorFile GenerateFloor(
         int floorIndex, int floorCount, int width, int height,
-        long floorSeed, ThemeDef theme, int dungeonLevel, SeededRng featureRng)
+        long floorSeed, ThemeDef theme, int dungeonLevel, SeededRng featureRng,
+        long dungeonSeed = 0)
     {
         if (floorCount < 1)
         {
@@ -1311,8 +1529,10 @@ public static class DungeonGenerator
         IReadOnlyList<Point> deadEnds = CarveBranches(grid, mainRng, pathOrder, exit, visited);
 
         // Dead-end features (the ONLY consumer of featureRng).
+        // dungeonSeed (the dungeon's seed, not floorSeed) is the affix
+        // pre-roll base; production callers pass it via Generate.
         IReadOnlyList<FeatureEntry> features =
-            PlaceDeadEndFeatures(grid, deadEnds, featureRng, theme, dungeonLevel);
+            PlaceDeadEndFeatures(grid, deadEnds, featureRng, theme, dungeonLevel, floorIndex, dungeonSeed);
 
         // Rooms, then the post-room dead-end top-up (same stream).
         IReadOnlyList<Point> roomCenters = CarveRooms(grid, mainRng, pathOrder);
@@ -1371,6 +1591,13 @@ public static class DungeonGenerator
             var hazardRng = new SeededRng(SeededRng.Mix(floorSeed, ImpassableFloorStreamIndex));
             PaintImpassableFloors(grid, hazardRng, roomCenters, new HashSet<Point>(pathOrder), entrance, hazards);
         }
+
+        // Monster-party guarantee (structural, dedicated stream): top this
+        // floor up to its per-floor minimum so every dungeon holds ≥ 8
+        // monster parties. Runs last — stairs and hazards are already
+        // painted, and the fill only matches its own safe tiles.
+        features = EnsureMinimumMonsterParties(
+            grid, features, floorIndex, floorCount, theme, dungeonLevel, floorSeed, dungeonSeed);
 
         // A.3 shape: ONE newline-joined string of row strings. Multi-tileset
         // themes add the optional tileset_cells grid from a derived RNG stream
@@ -1513,7 +1740,8 @@ public static class DungeonGenerator
     /// <exception cref="MapGenerationException">Thrown when all 4 attempts fail validation.</exception>
     /// <exception>Propagated from GenerateFloor (invalid floor index / count / dimensions) on the first attempt.</exception>
     public static FloorFile GenerateFloorWithRetry(
-        int floorIndex, int floorCount, int width, int height, long floorSeed, ThemeDef theme, int dungeonLevel)
+        int floorIndex, int floorCount, int width, int height, long floorSeed, ThemeDef theme, int dungeonLevel,
+        long dungeonSeed = 0)
     {
         ArgumentNullException.ThrowIfNull(theme);
 
@@ -1524,7 +1752,7 @@ public static class DungeonGenerator
             var featureRng = new SeededRng(SeededRng.Mix(attemptSeed, 7777));
 
             FloorFile floor = GenerateFloor(
-                floorIndex, floorCount, width, height, attemptSeed, theme, dungeonLevel, featureRng);
+                floorIndex, floorCount, width, height, attemptSeed, theme, dungeonLevel, featureRng, dungeonSeed);
 
             // Coverage floor first (cheap rejection — no BFS needed).
             if (!MeetsCoverageFloor(floor))
@@ -1566,6 +1794,44 @@ public static class DungeonGenerator
         return (long)walkable * 100 >= (long)CoverageFloorPercent * cells;
     }
 
+    /// <summary>Builds the random-encounter pool for a generated dungeon on
+    /// a dedicated stream (<c>new SeededRng(Mix(req.Seed, 9001))</c> —
+    /// distinct from the floor seeds Mix(req.Seed, i+1) and the feature
+    /// salt 7777). Size is <c>12 + 4 * Floors</c>; each entry picks a
+    /// template from the dungeon's band (<c>clamp(level / 10, 0, 2)</c>),
+    /// rolls a size via <see cref="BuildNormalRoster"/>, pre-rolls its
+    /// affixes from <c>req.Seed</c> (dungeon seed only) via
+    /// <see cref="PreRollAffixes"/> and cycles
+    /// <see cref="PartyDef.Species"/>, with instance id
+    /// <c>enc_{ordinal}</c> (ordinal = position before the shuffle). The
+    /// pool is shuffled once at creation (Fisher-Yates on the same stream)
+    /// so consumption order is not template-clustered; the pool then
+    /// cycles as-is with no reshuffle. The pool is deliberately NOT
+    /// depth-graded: entries are consumed in shuffled order independent of
+    /// the current floor, so grading by ordinal would be destroyed by the
+    /// shuffle — tile parties (dead ends + the deficit fill) carry the
+    /// depth guarantee instead.</summary>
+    internal static IReadOnlyList<PartyRoster> BuildEncounterPool(DungeonRequest req, ThemeDef theme)
+    {
+        ArgumentNullException.ThrowIfNull(req);
+        ArgumentNullException.ThrowIfNull(theme);
+
+        var rng = new SeededRng(SeededRng.Mix(req.Seed, 9001));
+        int bandIndex = Math.Clamp(req.Level / 10, 0, 2);
+        ThemeBand band = ResolveBand(theme, bandIndex);
+        int poolSize = 12 + 4 * req.Floors;
+        var pool = new List<PartyRoster>(poolSize);
+        for (int ordinal = 0; ordinal < poolSize; ordinal++)
+        {
+            PartyDef party = rng.Pick(band.Parties);
+            // Affix seed base: req.Seed (the dungeon seed) only.
+            pool.Add(PreRollAffixes(BuildNormalRoster(rng, party, req.Level, $"enc_{ordinal}"),
+                theme.Id, req.Seed));
+        }
+        rng.Shuffle(pool);
+        return pool;
+    }
+
     /// <summary>The orchestrator: assembles one full DungeonFile (spec Appendix A.3) from a DungeonRequest — resolves the theme, generates every floor through GenerateFloorWithRetry, and echoes the request's scalars into the file. Pure and deterministic (spec Appendix A.1 rule 6): the same request always produces the same file — identical per-floor Tiles strings and feature lists.</summary>
     /// <exception>Thrown when Id is empty, Floors ∉ [1, 4] (§12.1), or Width / Height &lt; 1.</exception>
     /// <exception>Propagated from ById on an unknown theme id.</exception>
@@ -1600,11 +1866,16 @@ public static class DungeonGenerator
         for (int i = 0; i < req.Floors; i++)
         {
             long floorSeed = SeededRng.Mix(req.Seed, i + 1);
-            floors.Add(GenerateFloorWithRetry(i, req.Floors, req.Width, req.Height, floorSeed, theme, req.Level));
+            // dungeonSeed = req.Seed: the affix pre-roll base (dungeon
+            // seed only — the campaign seed is not in scope here).
+            floors.Add(GenerateFloorWithRetry(i, req.Floors, req.Width, req.Height, floorSeed, theme, req.Level, req.Seed));
         }
+
+        IReadOnlyList<PartyRoster> encounterPool = BuildEncounterPool(req, theme);
 
         return new DungeonFile(
             req.Id, name, req.ThemeId, req.Level, req.Seed, req.EncounterRate, req.CreatedDay,
-            "accessible", floors, Array.Empty<FlagPlacement>());
+            "accessible", floors, Array.Empty<FlagPlacement>(),
+            EncounterPool: encounterPool, FormatVersion: 2);
     }
 }

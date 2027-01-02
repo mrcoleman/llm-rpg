@@ -30,6 +30,40 @@ public static class ThemePackTests
         CampaignGenerationUsesSelectedPack();
         PlannedAssetsAndManifestConsistency();
         StoreInstallAndUninstall();
+        SideQuestPoiFlagIsAccepted();
+    }
+
+    private static void SideQuestPoiFlagIsAccepted()
+    {
+        // A pack side quest may declare a "poi" flag (with an optional
+        // encounter); the loader must keep it as FlagPurpose.Poi instead of
+        // rejecting the purpose, so QuestBinder can paint a 'P' tile.
+        string tempRoot = NewTempRoot("poi-flag");
+        try
+        {
+            ThemePack hf = ThemePackStore.Default().Load("high_fantasy");
+            JsonNode node = JsonNode.Parse(File.ReadAllText(Path.Combine(hf.RootDir, "manifest.json")))!;
+            JsonArray flags = node["side_quests"]![0]!["flags"]!.AsArray();
+            flags.Add(new JsonObject
+            {
+                ["name"] = "poi_acceptance_probe",
+                ["purpose"] = "poi",
+                ["detail"] = "a probe point of interest",
+                ["encounter"] = "boss_skeleton_warlord",
+            });
+            string variantManifest = Path.Combine(tempRoot, "manifest.json");
+            File.WriteAllText(variantManifest, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+            ThemePack pack = ThemePackLoader.Load(variantManifest);
+            FlagDecl poi = pack.SideQuests[0].Flags.Single(f => f.Name == "poi_acceptance_probe");
+            Checks.Equal(FlagPurpose.Poi, poi.Purpose, "side-quest 'poi' purpose loads as FlagPurpose.Poi");
+            Checks.Equal("boss_skeleton_warlord", poi.Encounter, "side-quest poi encounter is preserved");
+            Checks.Equal(3, pack.SideQuests[0].Flags.Count, "the probe flag joins the def's existing flags");
+        }
+        finally
+        {
+            SafeDelete(tempRoot);
+        }
     }
 
     private static void CleanupStaleTemp()

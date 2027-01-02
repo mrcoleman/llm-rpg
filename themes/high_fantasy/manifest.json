@@ -8395,6 +8395,11 @@
           "name": "barkeeps_lost_locket",
           "purpose": "chest",
           "detail": "a dead-end chest holding Gorm's locket"
+        },
+        {
+          "name": "barkeeps_lost_locket_poi",
+          "purpose": "poi",
+          "detail": "a weathered shrine the barkeep's locket was left beside"
         }
       ],
       "reward": {
@@ -8417,6 +8422,11 @@
           "name": "embers_ash_courier",
           "purpose": "monster",
           "detail": "a special trigger tile hosting the ash-courier's party"
+        },
+        {
+          "name": "embers_ash_courier_poi",
+          "purpose": "poi",
+          "detail": "a burned-out relay post where the courier's route ends"
         }
       ],
       "reward": {
@@ -8439,6 +8449,11 @@
           "name": "inn_whisper_lead",
           "purpose": "teleport",
           "detail": "a floor-to-floor teleport the whisper-monger used"
+        },
+        {
+          "name": "inn_whisper_lead_poi",
+          "purpose": "poi",
+          "detail": "a listening post where the whisper-monger's trail surfaces"
         }
       ],
       "reward": {

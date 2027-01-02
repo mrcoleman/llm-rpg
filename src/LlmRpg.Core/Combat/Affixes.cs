@@ -427,7 +427,60 @@ public static class Affixes
         return picked;
     }
 
-    /// <summary>Applies the UNCONDITIONAL stat + resistance effects of an affix stack to a combatant (spec §15.9 effects; the battle-prep wiring consumes this): pure and deterministic — the input is never mutated (records are immutable; a NEW instance is returned) and the same inputs yield an equal combatant.</summary>
+    /// <summary>Rolls the affix stack of one spawn and returns only the affix
+    /// ids (in roll order) — the creation-time pre-roll form of
+    /// <see cref="Roll"/>: the caller persists these ids on the
+    /// <c>RosterMember</c> and battle prep resolves them with
+    /// <see cref="ResolveIds"/> / <see cref="ApplyByIds"/>. Unmodified
+    /// spawns yield an EMPTY list (never null), preserving the
+    /// unmodified-vs-unknown distinction: a null <c>AffixIds</c> on a
+    /// persisted member means a pre-Phase-4 roster, an empty list means a
+    /// pre-rolled unmodified spawn. The <paramref name="seedBase"/> is
+    /// whatever seed the caller has at creation time — Phase 4 passes
+    /// <c>dungeon.Seed</c> only (the campaign seed is not available when
+    /// the dungeon is built); it is forwarded as <see cref="Roll"/>'s
+    /// seed argument verbatim.</summary>
+    public static IReadOnlyList<string> RollIds(
+        string themeId, long seedBase, int spawnIndex, AffixSpawnClass spawnClass) =>
+        Roll(themeId, seedBase, spawnIndex, spawnClass).Select(affix => affix.Id).ToArray();
+
+    /// <summary>Resolves stored affix ids to <see cref="AffixDef"/>s, in
+    /// stored order (the battle-prep inverse of <see cref="RollIds"/>).
+    /// A null or empty id list resolves to an EMPTY list (unmodified /
+    /// pre-Phase-4 members). Unknown ids are SKIPPED — the
+    /// <see cref="Find"/> idiom (CombatEngine's affix lookup skips
+    /// unresolvable carriers the same way) — so a stale id in a persisted
+    /// roster degrades to a smaller stack instead of throwing at battle
+    /// prep.</summary>
+    public static IReadOnlyList<AffixDef> ResolveIds(IReadOnlyList<string>? affixIds)
+    {
+        if (affixIds is null || affixIds.Count == 0)
+        {
+            return [];
+        }
+
+        var resolved = new List<AffixDef>(affixIds.Count);
+        foreach (string id in affixIds)
+        {
+            AffixDef? def = Find(id);
+            if (def is not null)
+            {
+                resolved.Add(def);
+            }
+        }
+        return resolved;
+    }
+
+    /// <summary>Applies the stored affix ids of one roster member to a
+    /// combatant: <see cref="ResolveIds"/> then <see cref="Apply"/>. A
+    /// null/empty id list leaves the combatant's stats untouched and
+    /// clears the AffixId1/AffixId2 carriers (Apply's empty-input rule),
+    /// so roster battles always derive their carriers solely from the
+    /// persisted roster.</summary>
+    public static Combatant ApplyByIds(Combatant enemy, IReadOnlyList<string>? affixIds) =>
+        Apply(enemy, ResolveIds(affixIds));
+
+    /// <summary>Applies the UNCONDITIONAL stat + resistance effects of an affix stack to a combatant (spec §15.9 effects; the battle-prep wiring consumes this): pure and deterministic — the input is never mutated (records are immutable; a NEW instance is returned) and the same inputs yield an equal combatant. Also sets the engine-readable id carriers from the input in order — affixes[0] → AffixId1, affixes[1] → AffixId2 — capped at the two carriers (extra affixes still fold their stats/resistances but have no carrier, matching the two-slot Combatant model); an empty or single-affix input clears the other carrier, so the carriers always derive solely from the input list.</summary>
     /// <exception cref="ArgumentNullException">enemy or affixes (or a list element) is null (the ThrowIfNull idiom).</exception>
     /// <exception cref="ArgumentException">An affix carries a AffixDef.ResistanceAxis outside the eight-axis vocabulary — the message names the axis.</exception>
     public static Combatant Apply(Combatant enemy, IReadOnlyList<AffixDef> affixes)
@@ -498,6 +551,8 @@ public static class Affixes
                 Holy = enemy.Resistances.Holy + holy,
                 Dark = enemy.Resistances.Dark + dark,
             },
+            AffixId1 = affixes.Count > 0 ? affixes[0].Id : null,
+            AffixId2 = affixes.Count > 1 ? affixes[1].Id : null,
         };
     }
 

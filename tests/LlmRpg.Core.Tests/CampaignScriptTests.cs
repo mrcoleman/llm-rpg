@@ -24,6 +24,8 @@ public static class CampaignScriptTests
         StoryStateMachineAdvancesAndRewards();
         SideQuestStateMachineAndDialogueFlow();
         PointOfInterestIsPlacedInDungeon();
+        SideQuestWithoutPoiFlagGetsSynthesizedPoi();
+        StubScriptContainsPoiFlagAndPoiDef();
         MissingStoryStateIsRepaired();
         MalformedStateMachineJsonIsRepaired();
         StateMachineMissingKeyQuoteWithTrailingCommentaryIsRepaired();
@@ -591,6 +593,98 @@ public static class CampaignScriptTests
         finally
         {
             Cleanup(root);
+        }
+    }
+
+    private static void SideQuestWithoutPoiFlagGetsSynthesizedPoi()
+    {
+        string root = NewRoot();
+        try
+        {
+            ThemePack pack = ThemePackStore.Default().Load("high_fantasy");
+            ThemePackRegistry.Set(pack);
+            var client = new FakeScriptClient { OmitPoiFromSideQuests = true };
+            GeneratedCampaign generated = new CampaignScriptGenerator(client, pack, sideQuestCount: 1)
+                .Generate(new CampaignGenerationRequest("Test", 0, pack.Id));
+            SideQuestScript side = generated.Script.SideQuests[0];
+            FlagDecl poiFlag = side.Dungeons.SelectMany(d => d.Flags)
+                .Single(f => f.Purpose == FlagPurpose.Poi);
+            Checks.True(poiFlag.Name.StartsWith("sidequest_poi_", StringComparison.Ordinal),
+                "a poi flag is synthesized when the model omits one");
+            PoiDef poi = ScriptOps.PoiByFlag(generated.Script, poiFlag.Name)!;
+            Checks.NotNull(poi, "the synthesized poi flag has a PoiDef");
+            Checks.True(poi.Paragraphs.Count > 0 && poi.Paragraphs.All(p => p.Length > 0),
+                "the synthesized PoiDef carries dialogue paragraphs");
+
+            SaveRepository repo = new(root);
+            CampaignSummary summary = new CampaignFactory().Create(new CampaignOptions(
+                "Test", "Premise", 0, repo, null, pack.Id, generated.Script, generated.Arc));
+            SideQuestScript loadedSide = repo.ReadScript(summary.Id).SideQuests[0];
+            SideQuestDungeon loadedDungeon = loadedSide.Dungeons[0];
+            DungeonFile dungeon = repo.ReadDungeon(summary.Id, loadedDungeon.DungeonId!);
+            FlagPlacement placement = dungeon.Flags.Single(f => f.Purpose == "poi");
+            string row = dungeon.Floors[placement.Floor].Tiles.Split('\n')[placement.Y];
+            Checks.Equal('P', row[placement.X], "synthesized poi flag paints a 'P' tile");
+        }
+        finally
+        {
+            Cleanup(root);
+        }
+    }
+
+    private static void StubScriptContainsPoiFlagAndPoiDef()
+    {
+        // Shipped pack (manifest poi flags) and a poi-stripped variant of
+        // the same manifest (synthesis path): both must yield a poi flag
+        // and a matching PoiDef with dialogue per side quest.
+        ThemePack shipped = ThemePackStore.Default().Load("high_fantasy");
+        ThemePackRegistry.Set(shipped);
+        StoryArcFile arc = new StubArcGenerator().Generate(new ArcRequest("Test", 0, "Premise"));
+        CampaignScript shippedScript = StubScriptGenerator.Generate(arc, shipped);
+        AssertStubPois(shippedScript, "shipped pack");
+
+        string tempRoot = NewRoot();
+        try
+        {
+            System.Text.Json.Nodes.JsonNode node =
+                System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(shipped.RootDir, "manifest.json")))!;
+            foreach (System.Text.Json.Nodes.JsonNode? sqNode in node["side_quests"]!.AsArray())
+            {
+                System.Text.Json.Nodes.JsonArray flags = sqNode!["flags"]!.AsArray();
+                for (int i = flags.Count - 1; i >= 0; i--)
+                {
+                    if (flags[i]!["purpose"]!.GetValue<string>() == "poi")
+                    {
+                        flags.RemoveAt(i);
+                    }
+                }
+            }
+            string variantManifest = Path.Combine(tempRoot, "manifest.json");
+            File.WriteAllText(variantManifest, node.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            ThemePack stripped = ThemePackLoader.Load(variantManifest);
+            Checks.True(stripped.SideQuests.All(s => s.Flags.All(f => f.Purpose != FlagPurpose.Poi)),
+                "stripped variant has no manifest poi flags");
+            CampaignScript strippedScript = StubScriptGenerator.Generate(arc, stripped);
+            AssertStubPois(strippedScript, "poi-stripped pack (synthesized)");
+        }
+        finally
+        {
+            Cleanup(tempRoot);
+        }
+    }
+
+    private static void AssertStubPois(CampaignScript script, string ctx)
+    {
+        Checks.True(script.SideQuests.Count > 0, $"{ctx}: stub script has side quests");
+        foreach (SideQuestScript side in script.SideQuests)
+        {
+            FlagDecl poiFlag = side.Dungeons.SelectMany(d => d.Flags)
+                .Single(f => f.Purpose == FlagPurpose.Poi);
+            PoiDef poi = ScriptOps.PoiByFlag(script, poiFlag.Name)!;
+            Checks.NotNull(poi, $"{ctx}: side quest '{side.Id}' poi flag has a PoiDef");
+            Checks.True(poi.Paragraphs.Count > 0 && poi.Paragraphs.All(p => p.Length > 0),
+                $"{ctx}: side quest '{side.Id}' PoiDef carries dialogue paragraphs");
+            Checks.Equal(poiFlag.Detail, poi.Title, $"{ctx}: PoiDef title is the flag detail");
         }
     }
 
@@ -1328,6 +1422,7 @@ public static class CampaignScriptTests
         public bool TwoStateSideQuestMissingObjective { get; init; }
         public bool SingleCompleteStateSideQuest { get; init; }
         public bool MultiDungeonSideQuest { get; init; }
+        public bool OmitPoiFromSideQuests { get; init; }
         public bool EmitDialogueEvents { get; init; }
         public bool EmitMalformedEventBlock { get; init; }
         public bool FenceOutlineJson { get; init; }
@@ -1613,6 +1708,16 @@ public static class CampaignScriptTests
                 string chest = $"sq_flag_{_sideIndex}";
                 string giver = pack.Npcs[(_sideIndex + 4) % pack.Npcs.Count].Id;
                 var reward = new { gold = 25, items = Array.Empty<object>() };
+                object[] dungeonFlags = OmitPoiFromSideQuests
+                    ? new object[]
+                    {
+                        new { name = chest, purpose = "chest", detail = "a lost chest", encounter = (string?)null },
+                    }
+                    : new object[]
+                    {
+                        new { name = poi, purpose = "poi", detail = "a strange sight", encounter = (string?)null },
+                        new { name = chest, purpose = "chest", detail = "a lost chest", encounter = (string?)null },
+                    };
                 var dungeons = new[]
                 {
                     new
@@ -1620,11 +1725,7 @@ public static class CampaignScriptTests
                         @ref = "crypt",
                         theme_id = themeId,
                         floors = 1,
-                        flags = new object[]
-                        {
-                            new { name = poi, purpose = "poi", detail = "a strange sight", encounter = (string?)null },
-                            new { name = chest, purpose = "chest", detail = "a lost chest", encounter = (string?)null },
-                        },
+                        flags = dungeonFlags,
                     },
                 };
                 object[] states = SingleCompleteStateSideQuest

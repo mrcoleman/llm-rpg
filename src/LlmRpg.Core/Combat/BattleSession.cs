@@ -27,11 +27,13 @@ public sealed class BattleSession
 
     /// <summary>Sets up one interactive battle mirroring CombatEngine.Simulate's setup (working copies — party [0, partyCount), enemies after; SeededRng(BattleRequest.Seed); guard state; empty log), applies the degenerate-input rules (empty / dead party → Defeat; empty enemies → Victory; MaxRounds ≤ 0 → Defeat — all 0 rounds) and advances through any leading enemy actors until the battle either awaits its first living player actor (AwaitingPlayerInput) or has finished.</summary>
     /// <exception cref="ArgumentNullException">request, BattleRequest.Party or BattleRequest.Enemies is null.</exception>
+    /// <exception cref="ArgumentException">A combatant Id is null/blank, a Party/Enemies entry is null, or an Id repeats across Party ∪ Enemies (the message names the duplicate — the shared CombatEngine.ValidateUniqueCombatantIds invariant, so StatusesOf and id-based targeting can only ever match one combatant).</exception>
     public BattleSession(BattleRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Party);
         ArgumentNullException.ThrowIfNull(request.Enemies);
+        CombatEngine.ValidateUniqueCombatantIds(request);
 
         _rng = new SeededRng(request.Seed);
         _working = [];

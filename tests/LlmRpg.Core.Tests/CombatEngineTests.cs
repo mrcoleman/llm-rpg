@@ -70,11 +70,14 @@ public static class CombatEngineTests
         CombatantProjectionCarriesClassAndLevel();
         ActionVocabularyIsExactAndLegacyCompatible();
         AbilityValidationErrorsAreSpecific();
+        ResolveAbilityTargetFailureLeavesStateUntouched();
         PhysicalAndMagicalDamageFormulas();
         TargetingMultiHitAoeAndFallbacks();
         HealingSupportGuardsAndCleanse();
+        HealAndGuardLogActualCappedDeltas();
         StatusVocabularyDurationsAndNonStacking();
         TurnOrderDotDeathAndCurseExpiry();
+        BurnDeathSkipsPoisonTick();
         FreezeAndStunSemantics();
         StatusApplicationChanceResistanceAndLogs();
         AbilityDeterminismAndFixedDrawOrder();
@@ -923,6 +926,76 @@ public static class CombatEngineTests
     }
 
     /// <summary>
+    /// Issue #7 — ResolveAbility is atomic with respect to target
+    /// resolution: an Enemy-target ability whose target resolution throws
+    /// (the named enemy is dead and the seeded re-pick has no living
+    /// enemies to pick from) leaves the actor's TP, both combatants' HP,
+    /// their pre-existing statuses, the guard flags and the log untouched.
+    /// Exercised through the reflection seam (InvokeResolveAbility): a
+    /// public Simulate/BattleSession battle ends the instant the last
+    /// enemy falls, so the all-dead working state is only reachable
+    /// directly. An unknown AbilityTarget is likewise unreachable
+    /// headlessly — ValidateAbility resolves definitions from the active
+    /// theme pack, never from a caller-supplied def. A normal ability
+    /// still deducts TpCost exactly and applies.
+    /// </summary>
+    private static void ResolveAbilityTargetFailureLeavesStateUntouched()
+    {
+        Combatant fighter = MakeAbilityCombatant("p1", "Hero", true, classId: "fighter", level: 1,
+            agi: 20, hp: 100, tp: 10, maxTp: 100, atk: 20, hit: 100, crt: 0);
+        Combatant deadEnemy = MakeAbilityCombatant("e1", "Fallen Foe", false, agi: 1, hp: 0, atk: 1);
+        List<Combatant> working = [fighter, deadEnemy];
+        bool[] guarding = [true, false];
+        List<ActiveStatus>[] statuses =
+            [new() { new ActiveStatus(StatusEffectKind.Burn, 2) },
+             new() { new ActiveStatus(StatusEffectKind.Poison, 3) }];
+        List<BattleLogEntry> log = [];
+
+        Exception? failure = CaptureException(() => InvokeResolveAbility(
+            new SeededRng(1), working, guarding, statuses, log, 1, 0, 1,
+            new BattleAction(BattleActionKind.Skill, "e1", "power_slash")));
+
+        Checks.True(failure is ArgumentOutOfRangeException,
+            "an Enemy ability with no living enemies throws ArgumentOutOfRangeException");
+        Checks.Equal(10, working[0].Tp, "failed target resolution does not deduct TP");
+        Checks.Equal(100, working[0].Hp, "failed target resolution does not change the actor's HP");
+        Checks.Equal(0, working[1].Hp, "failed target resolution does not change the enemy's HP");
+        Checks.Equal(1, statuses[0].Count, "failed target resolution leaves the actor's statuses untouched");
+        Checks.Equal(new ActiveStatus(StatusEffectKind.Burn, 2), statuses[0][0],
+            "failed target resolution leaves the actor's status entries untouched");
+        Checks.Equal(1, statuses[1].Count, "failed target resolution leaves the enemy's statuses untouched");
+        Checks.True(guarding[0] && !guarding[1], "failed target resolution leaves the guard flags untouched");
+        Checks.Equal(0, log.Count, "failed target resolution appends no log entry");
+
+        // Normal path: a living explicit target still deducts exactly the
+        // 3 TP cost and lands damage (hit chances clamp to 0.95, so scan
+        // seeds for a landed hit, the Probe idiom).
+        bool landed = false;
+        for (long seed = 1; seed <= 50 && !landed; seed++)
+        {
+            Combatant livingEnemy = MakeAbilityCombatant("e1", "Foe", false, agi: 1, hp: 1000, def: 0, hit: 100);
+            List<Combatant> normalWorking = [fighter, livingEnemy];
+            List<BattleLogEntry> normalLog = [];
+            InvokeResolveAbility(new SeededRng(seed), normalWorking, [false, false],
+                [new(), new()], normalLog, 1, 0, 1,
+                new BattleAction(BattleActionKind.Skill, "e1", "power_slash"));
+            if (normalLog[0].Detail.Contains(" damage", StringComparison.Ordinal)
+                && !normalLog[0].Detail.Contains("MISS", StringComparison.Ordinal))
+            {
+                landed = true;
+                Checks.Equal(7, normalWorking[0].Tp, "a normal ability still deducts TpCost exactly (10 − 3 = 7)");
+                Checks.Equal(1000 - 30, normalWorking[1].Hp, "a normal ability still applies its damage (20 × 1.5 − 0 = 30)");
+                Checks.Equal(1, normalLog.Count, "a normal ability appends exactly one log entry");
+                Checks.Equal(0, normalLog[0].ActorIndex, "a normal ability stamps ActorIndex");
+                Checks.Equal("1", string.Join(",", normalLog[0].TargetIndexes ?? []),
+                    "a normal ability stamps TargetIndexes parallel to the target");
+            }
+        }
+
+        Checks.True(landed, "a landed power_slash occurs within 50 seeds");
+    }
+
+    /// <summary>
     /// Criterion 5 — physical/magical formulas: Attack power 100 reproduces
     /// M1; power_slash 150%; arcane_bolt MDef power vs target MDef ignores
     /// elemental resistances (element null); holy_smite 150% holy is halved
@@ -1318,7 +1391,8 @@ public static class CombatEngineTests
         InvokeResolveAbility(new SeededRng(1), mendWorking, mendGuarding, mendStatuses, mendLog, 1, 0, 2,
             new BattleAction(BattleActionKind.Spell, "p_a", "mend"));
         Checks.Equal(100, mendWorking[1].Hp, "mend caps the heal at target MaxHp (95 + 14 → 100)");
-        Checks.True(mendLog[0].Detail.Contains("+14 HP", StringComparison.Ordinal), "mend heals 14 (MDef × 1.0)");
+        Checks.True(mendLog[0].Detail.Contains("+5 HP", StringComparison.Ordinal),
+            "mend logs the ACTUAL capped delta (95 → 100 = +5 HP, not the uncapped +14)");
         Checks.Equal(17, mendWorking[0].Tp, "mend deducts 3 TP");
 
         Combatant zeroMdefCaster = mendCaster with { MDef = 0 };
@@ -1447,13 +1521,78 @@ public static class CombatEngineTests
                 found = true;
                 Checks.Equal(expectedDamage, DamageOf(entry), $"{abilityId} lands its expected raw damage");
                 Checks.True(guarding[0], $"{abilityId} grants self-guard after damage");
-                Checks.True(entry.Detail.Contains("guarded", StringComparison.Ordinal),
-                    $"{abilityId} logs guarded");
+                Checks.True(!guarding[1], $"{abilityId} does not guard the target");
+                Checks.Equal(0, entry.ActorIndex, $"{abilityId} entry actor identity is the actor (slot 0)");
+                Checks.Equal("1", string.Join(",", entry.TargetIndexes ?? []),
+                    $"{abilityId} entry target identity is the foe (slot 1)");
+                // The guarded indication belongs to the ACTOR, not the
+                // target: an actor-named parenthetical suffix, with no
+                // "guarded" token in the per-target segment before it.
+                Checks.True(entry.Detail.EndsWith("(Actor guarded)", StringComparison.Ordinal),
+                    $"{abilityId} logs the guard as an actor-side suffix naming the actor: {entry.Detail}");
+                int suffixStart = entry.Detail.LastIndexOf(" (", StringComparison.Ordinal);
+                Checks.True(suffixStart > 0
+                    && !entry.Detail[..suffixStart].Contains("guarded", StringComparison.Ordinal),
+                    $"{abilityId} appends no guarded token to the target's damage segment: {entry.Detail}");
                 Checks.Equal(20 - cost, working[0].Tp, $"{abilityId} deducts only its TP cost (no Guard gain)");
             }
 
             Checks.True(found, $"{abilityId} landed within 50 seeds");
         }
+
+        // The self-guard riposte grants still halve the ACTOR's next
+        // incoming hit: foe Atk 10 vs actor Def 4 is an even raw 6, so the
+        // guarded reply is exactly 3 against the unguarded 6. The guarded
+        // run takes its guard from riposte itself (not a preset flag); the
+        // baseline uses a fresh attack with the same seed and no guard.
+        Combatant halvingActor = MakeAbilityCombatant("p_s", "Actor", true, classId: "fencer", level: 5,
+            agi: 20, hp: 100, tp: 20, maxTp: 100, atk: 20, def: 4, hit: 100, crt: 0);
+        Combatant halvingFoe = MakeAbilityCombatant("e1", "Foe", false, agi: 1, hp: 1000,
+            atk: 10, def: 0, hit: 100, crt: 0, eva: 0);
+        bool halvingFound = false;
+        for (long seed = 1; seed <= 50 && !halvingFound; seed++)
+        {
+            List<Combatant> guardedWorking = [halvingActor, halvingFoe];
+            bool[] guardedGuarding = [false, false];
+            List<ActiveStatus>[] guardedStatuses = [new(), new()];
+            List<BattleLogEntry> riposteLog = [];
+            InvokeResolveAbility(new SeededRng(seed), guardedWorking, guardedGuarding, guardedStatuses,
+                riposteLog, 1, 0, 1, new BattleAction(BattleActionKind.Skill, "e1", "riposte"));
+            if (!guardedGuarding[0] || !riposteLog[0].Detail.Contains(" damage", StringComparison.Ordinal)
+                || riposteLog[0].Detail.Contains("MISS", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            List<BattleLogEntry> guardedAttackLog = [];
+            InvokeResolveAttack(new SeededRng(seed), guardedWorking, guardedGuarding, guardedStatuses,
+                guardedAttackLog, 1, 1, 0);
+            if (!guardedAttackLog[0].Detail.Contains(" damage", StringComparison.Ordinal)
+                || guardedAttackLog[0].Detail.Contains("MISS", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            List<Combatant> plainWorking = [halvingActor, halvingFoe];
+            List<BattleLogEntry> plainAttackLog = [];
+            InvokeResolveAttack(new SeededRng(seed), plainWorking, [false, false], [new(), new()],
+                plainAttackLog, 1, 1, 0);
+            if (!plainAttackLog[0].Detail.Contains(" damage", StringComparison.Ordinal)
+                || plainAttackLog[0].Detail.Contains("MISS", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            int guardedDamage = DamageOf(guardedAttackLog[0]);
+            int plainDamage = DamageOf(plainAttackLog[0]);
+            Checks.Equal(6, plainDamage, "the unguarded foe reply is the even raw hit (10 - 4)");
+            Checks.Equal(3, guardedDamage, "riposte's self-guard halves the actor's next incoming hit (6 -> 3)");
+            Checks.True(guardedDamage * 2 == plainDamage,
+                "the self-guarded hit is exactly half the unguarded hit");
+            halvingFound = true;
+        }
+
+        Checks.True(halvingFound, "a landed riposte + landed foe reply within 50 seeds");
 
         // divine_guard heals + guards all living allies.
         Combatant paladin = MakeAbilityCombatant("p_p", "Paladin", true, classId: "paladin", level: 12,
@@ -1494,6 +1633,66 @@ public static class CombatEngineTests
             && !hexLog[0].Detail.Contains(" damage", StringComparison.Ordinal),
             "hex logs Cursed with no damage token");
         Checks.Equal(16, hexWorking[0].Tp, "hex deducts 4 TP");
+    }
+
+    /// <summary>
+    /// Issue #6 — heal/TP tokens report the ACTUAL capped delta, not the
+    /// uncapped amount: mend (MDef 10 → uncapped 10) on an ally at
+    /// MaxHp−1 logs "+1 HP" and ends at MaxHp; a full-HP ally still logs
+    /// "+0 HP" (zero-delta tokens are kept) with the TP cost still
+    /// deducted. Guard's TP regen follows the same rule (MaxTp−1 → "Tp
+    /// +1", full TP → "Tp +0", guard still raised).
+    /// </summary>
+    private static void HealAndGuardLogActualCappedDeltas()
+    {
+        Combatant caster = MakeAbilityCombatant("p_c", "Caster", true, classId: "acolyte", level: 1,
+            agi: 20, hp: 100, tp: 20, maxTp: 100, mdef: 10);
+        Combatant dummyFoe = MakeAbilityCombatant("e1", "Foe", false, agi: 1, hp: 1000);
+
+        Combatant nearlyFull = MakeAbilityCombatant("p_a", "Ally", true, classId: "fighter", level: 1,
+            agi: 10, hp: 99, maxHp: 100);
+        List<Combatant> nearlyWorking = [caster, nearlyFull, dummyFoe];
+        List<BattleLogEntry> nearlyLog = [];
+        InvokeResolveAbility(new SeededRng(1), nearlyWorking, [false, false, false],
+            [new(), new(), new()], nearlyLog, 1, 0, 2,
+            new BattleAction(BattleActionKind.Spell, "p_a", "mend"));
+        Checks.Equal(100, nearlyWorking[1].Hp, "mend at MaxHp-1 ends at MaxHp");
+        Checks.True(nearlyLog[0].Detail.Contains("+1 HP", StringComparison.Ordinal)
+            && !nearlyLog[0].Detail.Contains("+10 HP", StringComparison.Ordinal),
+            "mend at MaxHp-1 logs the actual delta (+1 HP), not the uncapped amount");
+        Checks.Equal(17, nearlyWorking[0].Tp, "mend at MaxHp-1 still deducts its 3 TP cost");
+
+        Combatant full = MakeAbilityCombatant("p_a", "Ally", true, classId: "fighter", level: 1,
+            agi: 10, hp: 100, maxHp: 100);
+        List<Combatant> fullWorking = [caster, full, dummyFoe];
+        List<BattleLogEntry> fullLog = [];
+        InvokeResolveAbility(new SeededRng(1), fullWorking, [false, false, false],
+            [new(), new(), new()], fullLog, 1, 0, 2,
+            new BattleAction(BattleActionKind.Spell, "p_a", "mend"));
+        Checks.Equal(100, fullWorking[1].Hp, "mend on a full-HP ally leaves HP at MaxHp");
+        Checks.True(fullLog[0].Detail.Contains("+0 HP", StringComparison.Ordinal),
+            "mend on a full-HP ally logs the zero-delta token (+0 HP)");
+        Checks.Equal(17, fullWorking[0].Tp, "mend on a full-HP ally still deducts its 3 TP cost");
+
+        Combatant guardNear = MakeAbilityCombatant("p1", "Hero", true, agi: 20, hp: 100, tp: 9, maxTp: 10);
+        List<Combatant> guardWorking = [guardNear, dummyFoe];
+        bool[] guardGuarding = [false, false];
+        List<BattleLogEntry> guardLog = [];
+        InvokeResolveGuard(guardWorking, guardGuarding, guardLog, 1, 0);
+        Checks.Equal(10, guardWorking[0].Tp, "Guard at MaxTp-1 ends at MaxTp");
+        Checks.True(guardGuarding[0], "Guard at MaxTp-1 still raises the guard flag");
+        Checks.True(guardLog[0].Detail.EndsWith("Tp +1", StringComparison.Ordinal),
+            "Guard at MaxTp-1 logs the actual delta (Tp +1), not the uncapped gain");
+
+        Combatant guardFull = MakeAbilityCombatant("p1", "Hero", true, agi: 20, hp: 100, tp: 10, maxTp: 10);
+        List<Combatant> guardFullWorking = [guardFull, dummyFoe];
+        bool[] guardFullGuarding = [false, false];
+        List<BattleLogEntry> guardFullLog = [];
+        InvokeResolveGuard(guardFullWorking, guardFullGuarding, guardFullLog, 1, 0);
+        Checks.Equal(10, guardFullWorking[0].Tp, "Guard at full TP leaves TP at MaxTp");
+        Checks.True(guardFullGuarding[0], "Guard at full TP still raises the guard flag");
+        Checks.True(guardFullLog[0].Detail.EndsWith("Tp +0", StringComparison.Ordinal),
+            "Guard at full TP logs the zero-delta token (Tp +0)");
     }
 
     /// <summary>
@@ -1845,6 +2044,93 @@ public static class CombatEngineTests
         }
 
         Checks.True(sawSkippedPlayer, "rune_seal stunned a player actor within 50 seeds");
+    }
+
+    /// <summary>
+    /// Issue #5 — a Burn tick that kills must stop turn-start resolution:
+    /// Poison (and Freeze/Stun) must not tick on a corpse, so the actor
+    /// takes Burn-only damage and returns Died. Burn not killing still
+    /// lets Poison tick (both durations decrement), a Poison tick after a
+    /// surviving Burn can still kill, and a Poison-only death still works.
+    /// MaxHp 100 throughout: Burn = 5, Poison = 4.
+    /// </summary>
+    private static void BurnDeathSkipsPoisonTick()
+    {
+        // (a) HP 4 <= Burn 5, with Poison and Freeze also active: Burn only.
+        Combatant burnDoomed = MakeAbilityCombatant("p1", "Burn Doomed", true, classId: "fighter", level: 1,
+            agi: 10, hp: 4, maxHp: 100);
+        List<Combatant> burnWorking = [burnDoomed];
+        bool[] burnGuarding = [true];
+        List<ActiveStatus>[] burnStatuses =
+        [
+            [
+                new ActiveStatus(StatusEffectKind.Burn, 3),
+                new ActiveStatus(StatusEffectKind.Poison, 4),
+                new ActiveStatus(StatusEffectKind.Freeze, 1),
+            ],
+        ];
+        List<BattleLogEntry> burnLog = [];
+        string burnResult = InvokeResolveTurnStart(burnWorking, burnGuarding, burnStatuses, burnLog, 1, 0);
+        Checks.Equal("Died", burnResult, "Burn killing the actor returns Died, not Skipped");
+        Checks.Equal(-1, burnWorking[0].Hp, "Burn-only damage: 4 - 5 = -1, no Poison overshoot to -5");
+        Checks.Equal(1, burnLog.Count, "only the Burn tick is logged on a Burn death");
+        Checks.Equal("Burn Doomed suffers 5 burn damage", burnLog[0].Detail, "Burn tick detail");
+        Checks.True(burnLog[0].ActorIndex == 0 && burnLog[0].TargetIndexes?.SequenceEqual([0]) == true,
+            "Burn death tick keeps ActorIndex/TargetIndexes identity");
+        Checks.True(!burnLog.Any(e => e.Detail.Contains("poison damage", StringComparison.Ordinal)),
+            "no Poison tick after a Burn death");
+        Checks.True(!burnLog.Any(e => e.Detail.Contains("frozen", StringComparison.Ordinal)),
+            "no Freeze skip after a Burn death");
+        Checks.Equal(0, burnStatuses[0].Count, "a Burn death clears the actor's statuses");
+        Checks.True(!burnGuarding[0], "guard still clears at turn start on a Burn death");
+
+        // (b) HP 100 > Burn 5: both ticks land and both durations decrement.
+        Combatant bothTicked = MakeAbilityCombatant("p1", "Both Ticked", true, classId: "fighter", level: 1,
+            agi: 10, hp: 100, maxHp: 100);
+        List<Combatant> bothWorking = [bothTicked];
+        List<ActiveStatus>[] bothStatuses =
+        [
+            [new ActiveStatus(StatusEffectKind.Burn, 3), new ActiveStatus(StatusEffectKind.Poison, 4)],
+        ];
+        List<BattleLogEntry> bothLog = [];
+        string bothResult = InvokeResolveTurnStart(bothWorking, [false], bothStatuses, bothLog, 1, 0);
+        Checks.Equal("Act", bothResult, "surviving both DoT ticks acts normally");
+        Checks.Equal(91, bothWorking[0].Hp, "Burn 5 + Poison 4 tick when Burn does not kill");
+        Checks.Equal(2, bothLog.Count, "both DoT ticks are logged when Burn does not kill");
+        Checks.Equal("Both Ticked suffers 5 burn damage", bothLog[0].Detail, "Burn ticks first");
+        Checks.Equal("Both Ticked suffers 4 poison damage", bothLog[1].Detail, "Poison ticks second");
+        Checks.True(bothStatuses[0].Any(s => s.Kind == StatusEffectKind.Burn && s.RemainingTurns == 2),
+            "Burn duration decrements when its tick lands (3 -> 2)");
+        Checks.True(bothStatuses[0].Any(s => s.Kind == StatusEffectKind.Poison && s.RemainingTurns == 3),
+            "Poison duration decrements when its tick lands (4 -> 3)");
+
+        // (c) Poison-only death still works.
+        Combatant poisonDoomed = MakeAbilityCombatant("p1", "Poison Doomed", true, classId: "fighter", level: 1,
+            agi: 10, hp: 3, maxHp: 100);
+        List<Combatant> poisonWorking = [poisonDoomed];
+        List<ActiveStatus>[] poisonStatuses = [[new ActiveStatus(StatusEffectKind.Poison, 4)]];
+        List<BattleLogEntry> poisonLog = [];
+        string poisonResult = InvokeResolveTurnStart(poisonWorking, [false], poisonStatuses, poisonLog, 1, 0);
+        Checks.Equal("Died", poisonResult, "Poison-only tick death returns Died");
+        Checks.Equal(-1, poisonWorking[0].Hp, "Poison-only damage: 3 - 4 = -1");
+        Checks.Equal(1, poisonLog.Count, "only the Poison tick is logged");
+        Checks.Equal("Poison Doomed suffers 4 poison damage", poisonLog[0].Detail, "Poison tick detail");
+        Checks.Equal(0, poisonStatuses[0].Count, "a Poison death clears the actor's statuses");
+
+        // (d) Burn survives, Poison kills: both ticks land, then Died.
+        Combatant poisonFinisher = MakeAbilityCombatant("p1", "Poison Finisher", true, classId: "fighter", level: 1,
+            agi: 10, hp: 8, maxHp: 100);
+        List<Combatant> finisherWorking = [poisonFinisher];
+        List<ActiveStatus>[] finisherStatuses =
+        [
+            [new ActiveStatus(StatusEffectKind.Burn, 3), new ActiveStatus(StatusEffectKind.Poison, 4)],
+        ];
+        List<BattleLogEntry> finisherLog = [];
+        string finisherResult = InvokeResolveTurnStart(finisherWorking, [false], finisherStatuses, finisherLog, 1, 0);
+        Checks.Equal("Died", finisherResult, "Poison killing after a surviving Burn returns Died");
+        Checks.Equal(-1, finisherWorking[0].Hp, "both ticks land: 8 - 5 - 4 = -1");
+        Checks.Equal(2, finisherLog.Count, "both ticks are logged when Poison is the killing tick");
+        Checks.Equal(0, finisherStatuses[0].Count, "a Poison death after Burn clears the actor's statuses");
     }
 
     /// <summary>
@@ -2494,6 +2780,19 @@ public static class CombatEngineTests
             BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new InvalidOperationException("CombatEngine.ResolveAbility not found.");
         Invoke(method, [rng, working, guarding, statuses, log, round, actorIndex, partyCount, action]);
+    }
+
+    private static void InvokeResolveGuard(
+        List<Combatant> working,
+        bool[] guarding,
+        List<BattleLogEntry> log,
+        int round,
+        int actorIndex)
+    {
+        MethodInfo method = typeof(CombatEngine).GetMethod("ResolveGuard",
+            BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new InvalidOperationException("CombatEngine.ResolveGuard not found.");
+        Invoke(method, [working, guarding, log, round, actorIndex]);
     }
 
     private static void InvokeResolveAttack(

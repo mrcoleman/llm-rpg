@@ -326,7 +326,8 @@ public static class ThemePackLoader
     private sealed record FlagDto(
         [property: JsonPropertyName("name")] string? Name,
         [property: JsonPropertyName("purpose")] string? Purpose,
-        [property: JsonPropertyName("detail")] string? Detail);
+        [property: JsonPropertyName("detail")] string? Detail,
+        [property: JsonPropertyName("encounter")] string? Encounter = null);
 
     private sealed record RewardDto(
         [property: JsonPropertyName("gold")] int Gold,
@@ -959,10 +960,13 @@ public static class ThemePackLoader
                     "door" => FlagPurpose.Door,
                     "teleport" => FlagPurpose.Teleport,
                     "monster" => FlagPurpose.Monster,
+                    "poi" => FlagPurpose.Poi,
                     _ => throw Error(file, $"side quest '{qid}' flag '{flagName}'.purpose",
                         $"unknown purpose '{purposeRaw}'"),
                 };
-                flags.Add(new FlagDecl(flagName, purpose, Req(f.Detail, $"side quest '{qid}' flag '{flagName}'.detail", file)));
+                flags.Add(new FlagDecl(flagName, purpose,
+                    Req(f.Detail, $"side quest '{qid}' flag '{flagName}'.detail", file),
+                    string.IsNullOrWhiteSpace(f.Encounter) ? null : f.Encounter.Trim()));
             }
             if (flags.Count is < 1 or > 4)
             {

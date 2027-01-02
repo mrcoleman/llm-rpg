@@ -26,6 +26,7 @@ public static class IoTests
         AppendixA3ExampleParsesVerbatim();            // complete A.3 shape
         UnknownFieldsAreTolerated();                  // forward-compatible reads
         NullMembersAreOmittedPerA3Style();            // WhenWritingNull switch
+        RosterDungeonsRoundTrip();                    // Phase 1 rosters
     }
 
     /// <summary>
@@ -282,6 +283,59 @@ public static class IoTests
             "omitted feature nulls parse back as null");
         Checks.True(parsed.Flags[0].PartyId is null, "omitted flag party_id parses back as null");
         Checks.Equal("dg_io_nulls", parsed.Id, "the null-omitted dungeon round-trips");
+    }
+
+    /// <summary>Phase 1: a dungeon with a feature roster, a POI placement
+    /// roster, an encounter pool and FormatVersion round-trips byte
+    /// identically, with roster fields preserved and snake_case keys
+    /// emitted.</summary>
+    private static void RosterDungeonsRoundTrip()
+    {
+        PartyRoster tileRoster = new("f0_2_1", "crypt_band0_vermin", 12,
+            [new RosterMember("Ratling", false), new RosterMember("Cave Bat", false, ["infernal"])]);
+        PartyRoster poiRoster = new("flag:poi_vermin", "boss_skeleton_warlord", 12,
+            [new RosterMember("Skeleton Warlord", true)]);
+        DungeonFile dungeon = new(
+            Id: "dg_io_roster", Name: "Roster IO", ThemeId: "crypt", Level: 12, Seed: 5,
+            EncounterRate: 12, CreatedDay: 1, Status: "accessible",
+            Floors: [new FloorFile(0, 5, 3, "#####\n#E..#\n#####",
+                [new FeatureEntry("monster_party", 2, 1, 12, "crypt_band0_vermin", null, Roster: tileRoster)])],
+            Flags: [new FlagPlacement("poi_vermin", "poi", 0, 3, 1, "boss_skeleton_warlord", Roster: poiRoster)],
+            EncounterPool: [tileRoster], FormatVersion: 2);
+
+        string json = DungeonFileIo.ToJson(dungeon);
+        Checks.True(json.Contains("\"party_roster\"", StringComparison.Ordinal), "roster key emitted");
+        Checks.True(json.Contains("\"instance_id\": \"f0_2_1\"", StringComparison.Ordinal), "instance_id emitted");
+        Checks.True(json.Contains("\"template_id\"", StringComparison.Ordinal), "template_id emitted");
+        Checks.True(json.Contains("\"affix_ids\"", StringComparison.Ordinal), "affix_ids emitted");
+        Checks.True(json.Contains("\"encounter_pool\"", StringComparison.Ordinal), "encounter_pool emitted");
+        Checks.True(json.Contains("\"format_version\": 2", StringComparison.Ordinal), "format_version emitted");
+
+        DungeonFile parsed = DungeonFileIo.FromJson(json);
+        Checks.True(DungeonFileIo.ToJson(parsed) == json, "roster dungeon re-serializes byte-identically");
+        Checks.Equal(2, parsed.FormatVersion, "format_version round-trips");
+        Checks.Equal(1, parsed.EncounterPool!.Count, "encounter_pool round-trips");
+        // Records compare IReadOnlyList members by reference, so roster
+        // round-trips are asserted field-wise (plus the byte identity above).
+        PartyRoster poolRoster = parsed.EncounterPool[0];
+        Checks.Equal(tileRoster.InstanceId, poolRoster.InstanceId, "encounter_pool instance_id round-trips");
+        Checks.Equal(tileRoster.TemplateId, poolRoster.TemplateId, "encounter_pool template_id round-trips");
+        Checks.Equal(tileRoster.Members.Count, poolRoster.Members.Count, "encounter_pool member count round-trips");
+        PartyRoster featureRoster = parsed.Floors[0].Features[0].Roster!;
+        Checks.Equal(tileRoster.InstanceId, featureRoster.InstanceId, "feature roster instance_id round-trips");
+        Checks.Equal(tileRoster.Members[0].Name, featureRoster.Members[0].Name, "feature roster member round-trips");
+        PartyRoster placementRoster = parsed.Flags[0].Roster!;
+        Checks.Equal(poiRoster.InstanceId, placementRoster.InstanceId, "placement roster instance_id round-trips");
+        Checks.True(placementRoster.Members[0].IsBoss, "placement roster boss flag round-trips");
+        Checks.Equal("infernal", parsed.Floors[0].Features[0].Roster!.Members[1].AffixIds![0],
+            "member affix_ids round-trip");
+
+        // Legacy files without the new fields still parse (defaults).
+        DungeonFile legacy = DungeonFileIo.FromJson(A3ExampleJson(withUnknownFields: false));
+        Checks.Equal(1, legacy.FormatVersion, "legacy file defaults FormatVersion to 1");
+        Checks.True(legacy.EncounterPool is null, "legacy file has no encounter pool");
+        Checks.True(legacy.Floors[0].Features[0].Roster is null, "legacy feature has no roster");
+        Checks.True(legacy.Flags[0].Roster is null, "legacy placement has no roster");
     }
 
     /// <summary>

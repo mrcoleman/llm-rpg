@@ -1,3 +1,4 @@
+using LlmRpg.Core.Combat;
 using LlmRpg.Core.Dungeons;
 using LlmRpg.Core.Models;
 using LlmRpg.Core.Rng;
@@ -33,6 +34,11 @@ public static class QuestBinderTests
         BindingIsDeterministicPerSeed();                 // card c
         EightFlagsKeepPlacementsUniqueAndCorrect();      // card d
         OverridePathCleansStaleEntries();                // card e
+        PoiPlacementsCarryRosters();                     // Phase 1
+        BossMonsterRosterRollsMinions();                 // Phase 2
+        BoundQuestDungeonsRetainMonsterPartyGuarantee(); // ≥8 after binding
+        LastResortChestSacrificeIsRefilled();            // all degree-1 monster/structural
+        Campaign5153RetainsMonsterPartyGuarantee();      // the reported 5153 case
     }
 
     /// <summary>
@@ -91,14 +97,13 @@ public static class QuestBinderTests
             AssertPlacementInvariants(bound, quest, p, ctx);
         }
 
-        // The band clamp for level 12 is band 1 (documented convention).
-        int bandIndex = Math.Clamp(dungeon.Level / 10, 0, 2);
-        Checks.Equal(1, bandIndex, $"{ctx}: the band clamp picks band 1 for level 12");
+        // Floor-aware band: level 12 → band 1 on floor 0, band 2 deeper.
+        FlagPlacement monster = bound.Flags.First(f => f.Purpose == "monster");
+        int bandIndex = DungeonGenerator.EffectiveBandIndex(dungeon.Level, monster.Floor);
         var bandPartyIds = new HashSet<string>(
             crypt.Bands.First(b => b.LevelBandIndex == bandIndex).Parties.Select(party => party.Id));
-        FlagPlacement monster = bound.Flags.First(f => f.Purpose == "monster");
         Checks.True(bandPartyIds.Contains(monster.PartyId ?? ""),
-            $"{ctx}: the monster party '{monster.PartyId}' lies in the crypt band-1 parties");
+            $"{ctx}: the monster party '{monster.PartyId}' lies in the crypt band-{bandIndex} parties (floor {monster.Floor})");
 
         // The BossId variant (run TWICE per the card): the monster placement
         // AND its feature carry "boss_" + BossId.
@@ -526,6 +531,10 @@ public static class QuestBinderTests
             case "monster":
                 Checks.Equal(TileCode.QuestTrigger, grid.Get(p.X, p.Y), $"{pctx}: the tile is 'Q'");
                 Checks.NotNull(p.PartyId, $"{pctx}: the monster placement carries a party id");
+                // Phase 1 invariant: quest Monster rosters live on the
+                // FeatureEntry only — the placement's Roster stays null.
+                Checks.True(p.Roster is null,
+                    $"{pctx}: the monster placement carries no roster (feature-only)");
                 FeatureEntry? monsterEntry = FindFeatureAt(bound.Floors[p.Floor], cell);
                 Checks.NotNull(monsterEntry, $"{pctx}: a monster_party feature sits at the cell");
                 if (monsterEntry is not null)
@@ -536,10 +545,67 @@ public static class QuestBinderTests
                         $"{pctx}: the feature carries the dungeon level {bound.Level}");
                     Checks.Equal(p.PartyId, monsterEntry.PartyId,
                         $"{pctx}: the feature carries the placement's party id");
+                    Checks.NotNull(monsterEntry.Roster,
+                        $"{pctx}: the feature carries a persisted roster");
+                    if (monsterEntry.Roster is PartyRoster roster)
+                    {
+                        Checks.Equal($"f{p.Floor}_{p.X}_{p.Y}", roster.InstanceId,
+                            $"{pctx}: roster instance id is f{{floor}}_{{x}}_{{y}}");
+                        Checks.Equal(p.PartyId, roster.TemplateId,
+                            $"{pctx}: roster template equals the party id");
+                        Checks.Equal(bound.Level, roster.Level, $"{pctx}: roster level is the dungeon level");
+                        AssertPreRolledRoster(roster, $"{pctx} (Phase 4 pre-roll)");
+                        if (quest.BossId is not null)
+                        {
+                            BossDef? bossDef = BossCatalog.All.FirstOrDefault(b => b.Id == quest.BossId);
+                            Checks.NotNull(bossDef, $"{pctx}: the quest boss resolves in BossCatalog");
+                            if (bossDef is not null)
+                            {
+                                Checks.True(roster.Members.Count >= 1, $"{pctx}: boss roster has at least the boss");
+                                Checks.True(roster.Members[0].IsBoss, $"{pctx}: boss roster slot 0 is a boss");
+                                Checks.Equal(bossDef.Name, roster.Members[0].Name,
+                                    $"{pctx}: boss roster slot 0 name is the BossDef name");
+                                if (bossDef.MinionSpecies is { Count: > 0 } && bossDef.MinionCountMax != 0)
+                                {
+                                    Checks.Between(roster.Members.Count - 1, bossDef.MinionCountMin, bossDef.MinionCountMax,
+                                        $"{pctx}: boss roster minion count within [{bossDef.MinionCountMin}..{bossDef.MinionCountMax}]");
+                                    for (int mi = 1; mi < roster.Members.Count; mi++)
+                                    {
+                                        Checks.True(!roster.Members[mi].IsBoss, $"{pctx}: minion {mi} is not a boss");
+                                        Checks.True(bossDef.MinionSpecies.Contains(roster.Members[mi].Name),
+                                            $"{pctx}: minion {mi} species '{roster.Members[mi].Name}' is in MinionSpecies");
+                                        Checks.Equal(bossDef.MinionSpecies[(mi - 1) % bossDef.MinionSpecies.Count],
+                                            roster.Members[mi].Name,
+                                            $"{pctx}: minion {mi} cycles MinionSpecies in order");
+                                    }
+                                }
+                                else
+                                {
+                                    Checks.Equal(1, roster.Members.Count,
+                                        $"{pctx}: boss roster is boss-only when the BossDef declares no minions");
+                                }
+                            }
+                        }
+                        else
+                        {
+                            int bandIndex = DungeonGenerator.EffectiveBandIndex(bound.Level, p.Floor);
+                            PartyDef template = ThemeCatalog.ById(bound.ThemeId)
+                                .Bands.First(b => b.LevelBandIndex == bandIndex)
+                                .Parties.Single(party => party.Id == p.PartyId);
+                            Checks.Between(roster.Members.Count, template.MinSize, template.MaxSize,
+                                $"{pctx}: roster size within template bounds");
+                            for (int i = 0; i < roster.Members.Count; i++)
+                            {
+                                Checks.Equal(template.Species[i % template.Species.Count], roster.Members[i].Name,
+                                    $"{pctx}: member {i} cycles the template species");
+                                Checks.True(!roster.Members[i].IsBoss, $"{pctx}: member {i} is not a boss");
+                            }
+                        }
+                    }
                 }
 
                 // The party id itself: the quest's boss party when set (no
-                // draw), else the clamped band's parties (POC convention).
+                // draw), else the floor-aware effective band's parties.
                 if (quest.BossId is not null)
                 {
                     Checks.Equal("boss_" + quest.BossId, p.PartyId,
@@ -547,7 +613,7 @@ public static class QuestBinderTests
                 }
                 else
                 {
-                    int bandIndex = Math.Clamp(bound.Level / 10, 0, 2);
+                    int bandIndex = DungeonGenerator.EffectiveBandIndex(bound.Level, p.Floor);
                     var bandPartyIds = new HashSet<string>(
                         ThemeCatalog.ById(bound.ThemeId)
                             .Bands.First(b => b.LevelBandIndex == bandIndex).Parties.Select(party => party.Id));
@@ -556,6 +622,371 @@ public static class QuestBinderTests
                 }
                 break;
         }
+    }
+
+    /// <summary>Phase 4 pre-roll invariants for one bound roster:
+    /// AffixIds non-null on every member (empty = unmodified), every
+    /// stored id resolves, ≤ 1 affix on non-boss members, ≤ 2 on the
+    /// boss slot.</summary>
+    private static void AssertPreRolledRoster(PartyRoster roster, string ctx)
+    {
+        foreach (RosterMember member in roster.Members)
+        {
+            Checks.NotNull(member.AffixIds,
+                $"{ctx}: {roster.InstanceId} member '{member.Name}' AffixIds is non-null (Phase 4)");
+            foreach (string id in member.AffixIds!)
+            {
+                Checks.NotNull(Affixes.Find(id),
+                    $"{ctx}: {roster.InstanceId} stored affix id '{id}' resolves");
+            }
+            Checks.True(member.AffixIds!.Count <= (member.IsBoss ? 2 : 1),
+                $"{ctx}: {roster.InstanceId} member '{member.Name}' carries ≤ {(member.IsBoss ? 2 : 1)} affix(es)");
+        }
+    }
+
+    /// <summary>Phase 1 POI rosters: a normal-party encounter puts a roster
+    /// on the FlagPlacement (instance flag:{name}, size within template
+    /// bounds, species-cycled); a boss_ encounter puts a boss + minions
+    /// roster there (Phase 2); a null/empty encounter gets no roster; an
+    /// unknown encounter gets no roster (legacy string path only).</summary>
+    private static void PoiPlacementsCarryRosters()
+    {
+        DungeonFile dungeon = GenerateDungeon(4242);
+        const string ctx = "poi rosters";
+
+        Quest quest = MakeQuest("q_poi_roster",
+        [
+            new FlagDecl("poi_vermin", FlagPurpose.Poi, "vermin encounter", Encounter: "crypt_band0_vermin"),
+            new FlagDecl("poi_boss", FlagPurpose.Poi, "boss encounter", Encounter: "boss_skeleton_warlord"),
+            new FlagDecl("poi_plain", FlagPurpose.Poi, "no encounter"),
+            new FlagDecl("poi_unknown", FlagPurpose.Poi, "unknown encounter", Encounter: "no_such_party"),
+        ]);
+        DungeonFile bound = QuestBinder.BindQuest(dungeon, quest, new SeededRng(1234));
+
+        FlagPlacement vermin = bound.Flags.Single(f => f.Name == "poi_vermin");
+        Checks.Equal("crypt_band0_vermin", vermin.PartyId, $"{ctx}: vermin placement party id");
+        Checks.NotNull(vermin.Roster, $"{ctx}: vermin POI carries a roster on the placement");
+        if (vermin.Roster is PartyRoster vr)
+        {
+            Checks.Equal("flag:poi_vermin", vr.InstanceId, $"{ctx}: POI instance id is flag:{{name}}");
+            Checks.Equal("crypt_band0_vermin", vr.TemplateId, $"{ctx}: POI roster template");
+            Checks.Equal(dungeon.Level, vr.Level, $"{ctx}: POI roster level");
+            PartyDef template = ThemeCatalog.ById("crypt").Bands
+                .SelectMany(b => b.Parties).Single(p => p.Id == "crypt_band0_vermin");
+            Checks.Between(vr.Members.Count, template.MinSize, template.MaxSize,
+                $"{ctx}: POI roster size within template bounds");
+            AssertPreRolledRoster(vr, $"{ctx}: vermin POI (Phase 4 pre-roll)");
+            for (int i = 0; i < vr.Members.Count; i++)
+            {
+                Checks.Equal(template.Species[i % template.Species.Count], vr.Members[i].Name,
+                    $"{ctx}: POI member {i} cycles the template species");
+                Checks.True(!vr.Members[i].IsBoss, $"{ctx}: POI member {i} is not a boss");
+            }
+        }
+
+        FlagPlacement boss = bound.Flags.Single(f => f.Name == "poi_boss");
+        Checks.Equal("boss_skeleton_warlord", boss.PartyId, $"{ctx}: boss placement party id");
+        Checks.NotNull(boss.Roster, $"{ctx}: boss POI carries a roster on the placement");
+        if (boss.Roster is PartyRoster br)
+        {
+            Checks.Equal("flag:poi_boss", br.InstanceId, $"{ctx}: boss POI instance id");
+            Checks.Equal("boss_skeleton_warlord", br.TemplateId, $"{ctx}: boss POI template");
+            BossDef skeletonWarlord = BossCatalog.All.Single(b => b.Id == "skeleton_warlord");
+            Checks.True(br.Members.Count >= 1, $"{ctx}: boss POI roster has at least the boss");
+            Checks.True(br.Members[0].IsBoss, $"{ctx}: boss POI slot 0 is a boss");
+            Checks.Equal(skeletonWarlord.Name, br.Members[0].Name, $"{ctx}: boss POI name from BossCatalog");
+            AssertPreRolledRoster(br, $"{ctx}: boss POI (Phase 4 pre-roll)");
+            Checks.Between(br.Members.Count - 1, skeletonWarlord.MinionCountMin, skeletonWarlord.MinionCountMax,
+                $"{ctx}: boss POI minion count within [{skeletonWarlord.MinionCountMin}..{skeletonWarlord.MinionCountMax}]");
+            IReadOnlyList<string> poiSpecies = skeletonWarlord.MinionSpecies!;
+            for (int mi = 1; mi < br.Members.Count; mi++)
+            {
+                Checks.True(!br.Members[mi].IsBoss, $"{ctx}: boss POI minion {mi} is not a boss");
+                Checks.True(poiSpecies.Contains(br.Members[mi].Name),
+                    $"{ctx}: boss POI minion {mi} species is in MinionSpecies");
+                Checks.Equal(poiSpecies[(mi - 1) % poiSpecies.Count],
+                    br.Members[mi].Name, $"{ctx}: boss POI minion {mi} cycles MinionSpecies in order");
+            }
+        }
+
+        Checks.True(bound.Flags.Single(f => f.Name == "poi_plain").Roster is null,
+            $"{ctx}: null encounter → no roster");
+        Checks.True(bound.Flags.Single(f => f.Name == "poi_unknown").Roster is null,
+            $"{ctx}: unknown encounter → no roster");
+    }
+
+    /// <summary>Phase 2 boss minions: binding a Monster flag for every boss
+    /// with declared minions yields slot 0 = the boss (IsBoss, BossDef
+    /// name) and a minion count within [MinionCountMin..MinionCountMax],
+    /// cycling MinionSpecies in order. Bosses declaring no minions stay
+    /// boss-only.</summary>
+    private static void BossMonsterRosterRollsMinions()
+    {
+        DungeonFile dungeon = DungeonGenerator.Generate(
+            new DungeonRequest(DungeonId, "crypt", 1, 12, 4242, Name: "The Boss Minion Test"));
+        const string ctx = "boss minions";
+        int withMinions = 0;
+        foreach (BossDef boss in BossCatalog.All)
+        {
+            Quest quest = MakeQuest($"q_boss_{boss.Id}",
+                [new FlagDecl($"slain_{boss.Id}", FlagPurpose.Monster, "slay the boss")],
+                bossId: boss.Id);
+            DungeonFile bound = QuestBinder.BindQuest(dungeon, quest, new SeededRng(2027));
+            FlagPlacement placement = bound.Flags.Single(f => f.Purpose == "monster");
+            Checks.Equal("boss_" + boss.Id, placement.PartyId, $"{ctx}: {boss.Id} placement party id");
+            FeatureEntry feature = bound.Floors[placement.Floor].Features
+                .Single(f => f.X == placement.X && f.Y == placement.Y);
+            Checks.NotNull(feature.Roster, $"{ctx}: {boss.Id} feature carries a roster");
+            PartyRoster roster = feature.Roster!;
+            Checks.Equal("boss_" + boss.Id, roster.TemplateId, $"{ctx}: {boss.Id} roster template");
+            Checks.True(roster.Members.Count >= 1, $"{ctx}: {boss.Id} roster has at least the boss");
+            Checks.True(roster.Members[0].IsBoss, $"{ctx}: {boss.Id} slot 0 is a boss");
+            Checks.Equal(boss.Name, roster.Members[0].Name, $"{ctx}: {boss.Id} slot 0 name is the BossDef name");
+            AssertPreRolledRoster(roster, $"{ctx}: {boss.Id} (Phase 4 pre-roll)");
+            if (boss.MinionSpecies is { Count: > 0 } && boss.MinionCountMax != 0)
+            {
+                withMinions++;
+                Checks.Between(roster.Members.Count - 1, boss.MinionCountMin, boss.MinionCountMax,
+                    $"{ctx}: {boss.Id} minion count within [{boss.MinionCountMin}..{boss.MinionCountMax}]");
+                for (int mi = 1; mi < roster.Members.Count; mi++)
+                {
+                    Checks.True(!roster.Members[mi].IsBoss, $"{ctx}: {boss.Id} minion {mi} is not a boss");
+                    Checks.True(boss.MinionSpecies.Contains(roster.Members[mi].Name),
+                        $"{ctx}: {boss.Id} minion {mi} species is in MinionSpecies");
+                    Checks.Equal(boss.MinionSpecies[(mi - 1) % boss.MinionSpecies.Count],
+                        roster.Members[mi].Name, $"{ctx}: {boss.Id} minion {mi} cycles MinionSpecies in order");
+                }
+            }
+            else
+            {
+                Checks.Equal(1, roster.Members.Count, $"{ctx}: {boss.Id} stays boss-only with no declared minions");
+            }
+        }
+        Checks.True(withMinions > 0, $"{ctx}: at least one catalog boss declares minions");
+    }
+
+    /// <summary>
+    /// Regression: the ≥8 monster-party guarantee must hold on the BOUND
+    /// file, not just the raw dungeon. A chest-heavy quest (3 chests +
+    /// door + teleport + monster) is bound onto every V1 theme × floor
+    /// counts 1..4 × seeds 0..3 (levels rotating 3/12/25), plus dungeon
+    /// seed 5153 across themes/floors, plus a second sequential chest
+    /// bind on the first bind's result (the side-quest path). Every bound
+    /// file keeps ≥ per-floor minimum per floor, ≥ 8 total, and every
+    /// monster_party feature keeps its roster intact (tile 'M' or 'Q',
+    /// roster template = party id, roster level = dungeon level).
+    /// </summary>
+    private static void BoundQuestDungeonsRetainMonsterPartyGuarantee()
+    {
+        FlagDecl[] chestHeavy =
+        [
+            new FlagDecl("guarantee_chest_1", FlagPurpose.Chest, "the first chest"),
+            new FlagDecl("guarantee_chest_2", FlagPurpose.Chest, "the second chest"),
+            new FlagDecl("guarantee_chest_3", FlagPurpose.Chest, "the third chest"),
+            new FlagDecl("guarantee_door", FlagPurpose.Door, "the door"),
+            new FlagDecl("guarantee_teleport", FlagPurpose.Teleport, "the teleport"),
+            new FlagDecl("guarantee_monster", FlagPurpose.Monster, "the monster"),
+        ];
+
+        void BindAndAssert(DungeonFile dungeon, Quest quest, long rngSeed, string ctx)
+        {
+            DungeonFile bound = QuestBinder.BindQuest(dungeon, quest, new SeededRng(rngSeed));
+            AssertBoundMonsterGuarantee(bound, ctx);
+        }
+
+        foreach (ThemeDef theme in ThemeCatalog.V1)
+        {
+            foreach (int floors in new[] { 1, 2, 3, 4 })
+            {
+                foreach (int seed in Enumerable.Range(0, 4))
+                {
+                    int level = new[] { 3, 12, 25 }[seed % 3];
+                    DungeonFile dungeon = DungeonGenerator.Generate(
+                        new DungeonRequest($"dg_guarantee_bind_{theme.Id}_{floors}_{seed}", theme.Id, floors, level, seed));
+                    BindAndAssert(dungeon, MakeQuest($"q_guarantee_{theme.Id}_{floors}_{seed}", chestHeavy),
+                        rngSeed: seed * 31 + 7, ctx: $"theme '{theme.Id}' floors={floors} seed={seed}");
+                }
+                // Dungeon seed 5153 (the reported campaign's seed, at the
+                // dungeon-generation level) across every floor count.
+                DungeonFile d5153 = DungeonGenerator.Generate(
+                    new DungeonRequest($"dg_guarantee_bind_{theme.Id}_{floors}_5153", theme.Id, floors, 12, 5153));
+                BindAndAssert(d5153, MakeQuest($"q_guarantee_{theme.Id}_{floors}_5153", chestHeavy),
+                    rngSeed: 5153, ctx: $"theme '{theme.Id}' floors={floors} seed=5153");
+            }
+        }
+
+        // Sequential bind: a second, chest-only BindQuest on the first
+        // bind's result (CampaignFactory's side-quest path) must also
+        // preserve the guarantee.
+        DungeonFile baseDungeon = DungeonGenerator.Generate(
+            new DungeonRequest("dg_guarantee_bind_seq", "crypt", 2, 12, 60606));
+        DungeonFile first = QuestBinder.BindQuest(baseDungeon,
+            MakeQuest("q_guarantee_seq_1",
+            [
+                new FlagDecl("seq_g_chest_1", FlagPurpose.Chest, "the first chest"),
+                new FlagDecl("seq_g_chest_2", FlagPurpose.Chest, "the second chest"),
+            ]), new SeededRng(48));
+        AssertBoundMonsterGuarantee(first, "sequential bind 1");
+        DungeonFile second = QuestBinder.BindQuest(first,
+            MakeQuest("q_guarantee_seq_2",
+            [
+                new FlagDecl("seq_g_chest_3", FlagPurpose.Chest, "the third chest"),
+                new FlagDecl("seq_g_chest_4", FlagPurpose.Chest, "the fourth chest"),
+            ]), new SeededRng(85));
+        AssertBoundMonsterGuarantee(second, "sequential bind 2");
+    }
+
+    /// <summary>
+    /// The last-resort path, hand-built: 4 floors each holding exactly
+    /// its per-floor minimum (2) of monster_party features, and every
+    /// degree-1 cell on every floor is structural (E/U/N/X) or a monster
+    /// — there is no safe degree-1 chest cell anywhere. The chest bind
+    /// must still place the chest (last-resort sacrifice on floor 0),
+    /// then the post-bind refill must restore floor 0 to 2 parties from
+    /// a safe plain-Floor cell (with a roster), leaving every floor at
+    /// its minimum and the total at ≥ 8. Binding twice is byte-identical.
+    /// </summary>
+    private static void LastResortChestSacrificeIsRefilled()
+    {
+        const string ctx = "last-resort chest refill";
+        var floors = new List<FloorFile>();
+        for (int index = 0; index < 4; index++)
+        {
+            string firstRow = index switch
+            {
+                0 => "#E.NMX#",
+                3 => "#U..MX#",
+                _ => "#U.NMX#",
+            };
+            string[] rows =
+            [
+                "#######",
+                firstRow,
+                "##.####",
+                "##M####",
+                "#######",
+            ];
+            floors.Add(new FloorFile(index, 7, 5, string.Join("\n", rows),
+            [
+                new FeatureEntry("monster_party", 4, 1, Level: 12, PartyId: "crypt_band0_vermin", ItemId: null),
+                new FeatureEntry("monster_party", 2, 3, Level: 12, PartyId: "crypt_band0_vermin", ItemId: null),
+            ]));
+        }
+        DungeonFile dungeon = new DungeonFile(
+            "dg_last_resort", "The Last Resort Test", "crypt", 12, 99, 12, 1, "accessible", floors, []);
+        Quest quest = MakeQuest("q_last_resort",
+            [new FlagDecl("last_resort_chest", FlagPurpose.Chest, "the only chest")]);
+
+        DungeonFile bound = QuestBinder.BindQuest(dungeon, quest, new SeededRng(5));
+        DungeonFile boundAgain = QuestBinder.BindQuest(dungeon, quest, new SeededRng(5));
+        Checks.True(DungeonFileIo.ToJson(bound) == DungeonFileIo.ToJson(boundAgain),
+            $"{ctx}: last-resort bind is deterministic (byte-identical)");
+
+        Checks.Equal(1, bound.Flags.Count, $"{ctx}: one placement appended");
+        FlagPlacement p = bound.Flags[0];
+        Checks.Equal(0, p.Floor, $"{ctx}: the last-resort chest lands on floor 0 (index-order scan)");
+        Checks.True((p.X, p.Y) is (4, 1) or (2, 3),
+            $"{ctx}: the chest sacrifices a monster degree-1 cell (got ({p.X},{p.Y}))");
+        Grid boundGrid0 = Parse(bound.Floors[0]);
+        Checks.Equal(TileCode.Chest, boundGrid0.Get(p.X, p.Y), $"{ctx}: the sacrificed cell is now 'C'");
+        Checks.Equal(1, WalkableDegree(boundGrid0, new Point(p.X, p.Y)), $"{ctx}: the chest stays degree-1");
+
+        // The refill restored floor 0 to its minimum of 2, with a roster
+        // on the refilled party (the surviving original has none).
+        var floor0Monsters = bound.Floors[0].Features.Where(f => f.Kind == "monster_party").ToList();
+        Checks.Equal(2, floor0Monsters.Count, $"{ctx}: floor 0 is refilled to its per-floor minimum of 2");
+        Checks.Equal(1, floor0Monsters.Count(f => f.Roster is not null),
+            $"{ctx}: exactly one floor-0 party is the refilled one (roster-carrying)");
+        FeatureEntry refilled = floor0Monsters.Single(f => f.Roster is not null);
+        Checks.Equal(TileCode.MonsterSpawn, boundGrid0.Get(refilled.X, refilled.Y),
+            $"{ctx}: the refilled party sits on 'M'");
+        Checks.Equal(12, refilled.Roster!.Level, $"{ctx}: the refilled roster level is the dungeon level");
+        Checks.Equal(refilled.PartyId, refilled.Roster.TemplateId,
+            $"{ctx}: the refilled roster template is the party id");
+
+        // Counts only (requireRosters: false — the hand-built input
+        // monsters carry no roster; only the refilled one must, checked
+        // above). Every floor stays at its minimum of 2, total ≥ 8.
+        AssertBoundMonsterGuarantee(bound, ctx, requireRosters: false);
+    }
+
+    /// <summary>
+    /// The reported 5153 case, reproduced end-to-end: a campaign created
+    /// with seed 5153 (the default stub arc) writes bound dungeon files
+    /// for every quest, including side-quest binds onto already-bound
+    /// files — every file read back from disk must keep ≥ per-floor
+    /// minimum per floor, ≥ 8 total, and roster-intact monster_party
+    /// features. Before the fix, dg_crypt_01 dropped 4+4 → 4+3 when the
+    /// barkeep chest converted a floor-1 monster.
+    /// </summary>
+    private static void Campaign5153RetainsMonsterPartyGuarantee()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "opencode",
+            "llm-rpg-guarantee-5153-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            SaveRepository repo = new(root);
+            CampaignSummary summary = new CampaignFactory().Create(
+                new CampaignOptions("Guarantee 5153", null, 5153, repo, null));
+            WorldState world = repo.ReadWorld(summary.Id);
+            Checks.True(world.Dungeons.Count > 0, "5153: the campaign has dungeons");
+            foreach (DungeonIndexEntry entry in world.Dungeons)
+            {
+                DungeonFile dungeon = repo.ReadDungeon(summary.Id, entry.Id);
+                AssertBoundMonsterGuarantee(dungeon, $"5153 campaign '{entry.Id}'");
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The bound-file guarantee assertion shared by the sweep and the
+    /// 5153 test: ≥ <see cref="DungeonGenerator.MinimumMonsterPartiesForFloor"/>
+    /// monster_party features per floor, ≥
+    /// <see cref="DungeonGenerator.MinimumMonsterPartiesPerDungeon"/>
+    /// total, and every monster_party feature roster-intact (tile 'M'
+    /// or 'Q', non-null roster with template = party id and level =
+    /// dungeon level).
+    /// </summary>
+    private static void AssertBoundMonsterGuarantee(DungeonFile bound, string ctx, bool requireRosters = true)
+    {
+        int total = 0;
+        foreach (FloorFile floor in bound.Floors)
+        {
+            Grid grid = Parse(floor);
+            var monsters = floor.Features.Where(f => f.Kind == "monster_party").ToList();
+            Checks.True(monsters.Count >= DungeonGenerator.MinimumMonsterPartiesForFloor(bound.Floors.Count),
+                $"{ctx}: floor {floor.Index} holds ≥ "
+                + $"{DungeonGenerator.MinimumMonsterPartiesForFloor(bound.Floors.Count)} monster_party features (got {monsters.Count})");
+            total += monsters.Count;
+            foreach (FeatureEntry monster in monsters)
+            {
+                Checks.True(grid.Get(monster.X, monster.Y) is TileCode.MonsterSpawn or TileCode.QuestTrigger,
+                    $"{ctx}: floor {floor.Index} party at ({monster.X},{monster.Y}) sits on 'M' or 'Q'");
+                Checks.NotNull(monster.PartyId,
+                    $"{ctx}: floor {floor.Index} party at ({monster.X},{monster.Y}) carries a party id");
+                if (requireRosters)
+                {
+                    Checks.NotNull(monster.Roster,
+                        $"{ctx}: floor {floor.Index} party at ({monster.X},{monster.Y}) carries a roster");
+                }
+                if (monster.Roster is not null)
+                {
+                    Checks.Equal(monster.PartyId, monster.Roster.TemplateId,
+                        $"{ctx}: floor {floor.Index} party roster template is the party id");
+                    Checks.Equal(bound.Level, monster.Roster.Level,
+                        $"{ctx}: floor {floor.Index} party roster level is the dungeon level");
+                }
+            }
+        }
+        Checks.True(total >= DungeonGenerator.MinimumMonsterPartiesPerDungeon,
+            $"{ctx}: bound file holds ≥ {DungeonGenerator.MinimumMonsterPartiesPerDungeon} monster_party features (got {total})");
     }
 
     /// <summary>The suite's synthetic dungeon: 2 floors, crypt theme, level 12.</summary>

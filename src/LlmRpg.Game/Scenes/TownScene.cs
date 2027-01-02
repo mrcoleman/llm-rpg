@@ -58,14 +58,14 @@ public sealed class TownScene : ITownScene
     // index casts directly to it.
     private enum TownLocation
     {
+        SunlitInn,
         GuildHall,
         BlacksmithsForge,
         ApothecaryShop,
-        SunlitInn,
-        HolyCathedral,
         Castle,
-        LabyrinthEntrance,
+        HolyCathedral,
         BarTavern,
+        LabyrinthEntrance,
     }
 
     private readonly TownGame _host;
@@ -158,14 +158,14 @@ public sealed class TownScene : ITownScene
         TownDef town = ThemePackRegistry.Current.Town;
         MenuRow[] rows =
         [
+            new MenuRow(town.Location("inn").Label),
             new MenuRow(town.Location("guild").Label),
             new MenuRow(town.Location("blacksmith").Label),
             new MenuRow(town.Location("apothecary").Label),
-            new MenuRow(town.Location("inn").Label),
-            new MenuRow(town.Location("cathedral").Label),
             new MenuRow(Loc.Format("Town_CastleRow", town.Location("castle").Label, ResolveCastleLabel(meta.CastleVariant))),
-            new MenuRow(town.Location("labyrinth").Label),
+            new MenuRow(town.Location("cathedral").Label),
             new MenuRow(town.Location("tavern").Label),
+            new MenuRow(town.Location("labyrinth").Label),
         ];
 
         _locations = new MenuList(
@@ -498,6 +498,10 @@ public sealed class TownScene : ITownScene
         // Index casts safely: the enum mirrors the fixed row order 1:1.
         switch ((TownLocation)index)
         {
+            case TownLocation.SunlitInn: // rest, eat
+                PushTownScene(new InnScene(_host));
+                break;
+
             case TownLocation.GuildHall: // roster/hire + party management + class change
                 PushTownScene(new GuildScene(_host));
                 break;
@@ -510,24 +514,20 @@ public sealed class TownScene : ITownScene
                 PushTownScene(new ShopScene(_host, "apothecary"));
                 break;
 
-            case TownLocation.SunlitInn: // rest, eat
-                PushTownScene(new InnScene(_host));
+            case TownLocation.Castle: // audience hall + the variant's role-slot NPCs
+                PushTownScene(new CastleScene(_host));
                 break;
 
             case TownLocation.HolyCathedral: // revive, curses, blessings
                 PushTownScene(new CathedralScene(_host));
                 break;
 
-            case TownLocation.Castle: // audience hall + the variant's role-slot NPCs
-                PushTownScene(new CastleScene(_host));
+            case TownLocation.BarTavern: // drink, rumor, request board
+                PushTownScene(new TavernScene(_host));
                 break;
 
             case TownLocation.LabyrinthEntrance:
                 PushTownScene(new LabyrinthScene(_host));
-                break;
-
-            case TownLocation.BarTavern: // drink, rumor, request board
-                PushTownScene(new TavernScene(_host));
                 break;
         }
     }

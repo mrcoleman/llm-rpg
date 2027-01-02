@@ -25,12 +25,15 @@ namespace LlmRpg.Core.Tests;
 //   2. Dead ends — ≥ 3 per floor (the degree-1 scan excludes the 'E'/'X'
 //      cells and the root — the connectivity-target definition); the global
 //      minimum observed is printed as evidence.
-//   3. Feature weights — the §12.2 table (monster 40 / chest 25 / door 15 /
-//      teleport 10 / decor 10) within ±8pp, measured over the RAW dungeons
-//      ONLY: campaign dead-end tiles may carry QuestBinder overrides (chest
-//      flags repaint generator dead ends), which would distort the pure-
-//      generator distribution (orchestrator clarification 4 — documented
-//      scoping decision).
+//   3. Monster-party guarantee — every RAW dungeon holds ≥ 8
+//      monster_party features (structural per-floor deficit fill, not the
+//      §12.2 40% dead-end roll, which averages ~1.3/floor), every BOUND
+//      campaign dungeon file holds the same per-floor/total minimum after
+//      quest binding (CheckBoundMonsterGuarantee), and every
+//      feature category still occurs batch-wide. The old ±8pp weight gate
+//      is retired: the fill legitimately shifts the raw distribution
+//      (monsters dominate by design); the weighted table itself is still
+//      pinned at the PlaceDeadEndFeatures level in GeneratorTests.
 //   4. Stairs/entrance — exactly one 'X' per floor; 'E' exactly one and only
 //      on index 0; 'U' exactly one and only on indices ≥ 1; 'N' exactly one
 //      and only on indices ≤ floorCount−2 (strict, per floor).
@@ -133,6 +136,7 @@ public static class AcceptanceTests
                     string ctx = $"acceptance: campaign {run.Index} '{dungeonId}' ({questsOnFile.Count} quest(s))";
                     all.Add(new BatchDungeon(dungeon, ctx));
                     CheckBoundPlacements(dungeon, questsOnFile, stats, ctx);
+                    CheckBoundMonsterGuarantee(dungeon, ctx);
                     CheckDungeonRoundTrip(run, dungeonId, stats);
                 }
             }
@@ -367,6 +371,7 @@ public static class AcceptanceTests
                 "door" => TileCode.LockedDoor,
                 "teleport" => TileCode.Teleport,
                 "monster" => TileCode.QuestTrigger,
+                "poi" => TileCode.PointOfInterest,
                 _ => TileCode.Wall, // unknown purpose — the equality fails loudly
             };
             Grid grid = Grid.FromRowStrings(dungeon.Floors[placement.Floor].Tiles.Split('\n'));
@@ -374,6 +379,39 @@ public static class AcceptanceTests
                 $"{pctx}: the tile at ({placement.X},{placement.Y}) matches the purpose");
             stats.PlacementsChecked++;
         }
+    }
+
+    /// <summary>
+    /// The ≥8 monster-party guarantee on BOUND (saved) campaign dungeons:
+    /// binding must not drop a floor below its per-floor generation
+    /// minimum (a chest override converting a monster_party cell is the
+    /// only drop path — <see cref="QuestBinder"/> gates it on surplus
+    /// and refills any last-resort sacrifice). Every floor holds ≥
+    /// <see cref="DungeonGenerator.MinimumMonsterPartiesForFloor"/>
+    /// monster_party features, the file holds ≥
+    /// <see cref="DungeonGenerator.MinimumMonsterPartiesPerDungeon"/>
+    /// total, and every monster_party feature carries a roster. This is
+    /// the bound-file counterpart of <see cref="CheckFeatureWeights"/>
+    /// (raw dungeons only).
+    /// </summary>
+    private static void CheckBoundMonsterGuarantee(DungeonFile dungeon, string ctx)
+    {
+        int total = 0;
+        foreach (FloorFile floor in dungeon.Floors)
+        {
+            var monsters = floor.Features.Where(f => f.Kind == "monster_party").ToList();
+            Checks.True(monsters.Count >= DungeonGenerator.MinimumMonsterPartiesForFloor(dungeon.Floors.Count),
+                $"{ctx}: bound floor {floor.Index} holds ≥ "
+                + $"{DungeonGenerator.MinimumMonsterPartiesForFloor(dungeon.Floors.Count)} monster_party features (got {monsters.Count})");
+            total += monsters.Count;
+            foreach (FeatureEntry monster in monsters)
+            {
+                Checks.NotNull(monster.Roster,
+                    $"{ctx}: bound floor {floor.Index} party at ({monster.X},{monster.Y}) carries a roster");
+            }
+        }
+        Checks.True(total >= DungeonGenerator.MinimumMonsterPartiesPerDungeon,
+            $"{ctx}: bound file holds ≥ {DungeonGenerator.MinimumMonsterPartiesPerDungeon} monster_party features (got {total})");
     }
 
     /// <summary>
@@ -395,19 +433,26 @@ public static class AcceptanceTests
     // ---- Item 3 — feature weights (RAW dungeons only) ----
 
     /// <summary>
-    /// The §12.2 dead-end feature weights (monster 40 / chest 25 / door 15 /
-    /// teleport 10 / decor 10) within ±8pp — measured over the RAW dungeons
-    /// ONLY (the documented scoping decision: campaign dead-end tiles may
-    /// carry QuestBinder overrides, which would distort the pure-generator
-    /// distribution). The distribution is the tile scan of M/C/D/T/* across
-    /// every floor of every raw dungeon.
+    /// The ≥8 monster-party guarantee over the RAW dungeons: every raw
+    /// dungeon carries at least <see cref="DungeonGenerator.MinimumMonsterPartiesPerDungeon"/>
+    /// <c>monster_party</c> features (per-floor fill, so also every floor
+    /// meets its per-floor minimum), and every feature category (M/C/D/T/*)
+    /// still occurs somewhere in the batch — the fill converts only plain
+    /// Floor cells, never original dead-end features. Replaces the old
+    /// ±8pp weight gate, which the guarantee legitimately breaks.
     /// </summary>
     private static void CheckFeatureWeights(Batch batch, Stats stats)
     {
         foreach (DungeonFile dungeon in batch.RawDungeons)
         {
+            int monsters = 0;
             foreach (FloorFile floor in dungeon.Floors)
             {
+                int floorMonsters = floor.Features.Count(f => f.Kind == "monster_party");
+                Checks.True(floorMonsters >= DungeonGenerator.MinimumMonsterPartiesForFloor(dungeon.Floors.Count),
+                    $"acceptance: raw '{dungeon.Id}' floor {floor.Index} holds ≥ "
+                    + $"{DungeonGenerator.MinimumMonsterPartiesForFloor(dungeon.Floors.Count)} monster_party features (got {floorMonsters})");
+                monsters += floorMonsters;
                 foreach (char c in floor.Tiles)
                 {
                     switch (c)
@@ -420,25 +465,17 @@ public static class AcceptanceTests
                     }
                 }
             }
+            Checks.True(monsters >= DungeonGenerator.MinimumMonsterPartiesPerDungeon,
+                $"acceptance: raw '{dungeon.Id}' holds ≥ {DungeonGenerator.MinimumMonsterPartiesPerDungeon} monster_party features (got {monsters})");
         }
 
         int total = stats.RawMonster + stats.RawChest + stats.RawDoor + stats.RawTeleport + stats.RawDecor;
         Checks.True(total > 0, "acceptance: the raw batch carries feature tiles to measure");
-        if (total == 0) { return; }
-
-        CheckWeight(stats.RawMonster, 40, total, "monster");
-        CheckWeight(stats.RawChest, 25, total, "chest");
-        CheckWeight(stats.RawDoor, 15, total, "door");
-        CheckWeight(stats.RawTeleport, 10, total, "teleport");
-        CheckWeight(stats.RawDecor, 10, total, "decor");
-    }
-
-    /// <summary>One category's observed share must lie within ±8pp of the §12.2 target.</summary>
-    private static void CheckWeight(int count, int targetPercent, int total, string category)
-    {
-        double percent = count * 100.0 / total;
-        Checks.Between(percent, targetPercent - 8.0, targetPercent + 8.0,
-            $"acceptance: the raw {category} share lies within ±8pp of {targetPercent}%");
+        Checks.True(stats.RawMonster > 0, "acceptance: the raw batch carries monster tiles");
+        Checks.True(stats.RawChest > 0, "acceptance: the raw batch still carries chest tiles");
+        Checks.True(stats.RawDoor > 0, "acceptance: the raw batch still carries locked-door tiles");
+        Checks.True(stats.RawTeleport > 0, "acceptance: the raw batch still carries teleport tiles");
+        Checks.True(stats.RawDecor > 0, "acceptance: the raw batch still carries decor tiles");
     }
 
     // ---- Item 6 — determinism & variety ----
@@ -524,9 +561,11 @@ public static class AcceptanceTests
     /// Every <c>monster_party</c> feature of one dungeon (raw AND campaign —
     /// the quest-bound monster features carry dungeon.Level too): Level ==
     /// the dungeon's level; a non-"boss_" PartyId resolves in the theme's
-    /// POC-simple band (clamp(level/10, 0, 2)) with MinSize/MaxSize ∈
-    /// [2, 4] (§12.3 / §15.1); "boss_" ids skip catalog resolution — the
-    /// batch/campaign boss parties are placeholders (documented).
+    /// floor-aware effective band (clamp(level/10, 0, 2) + floorIndex,
+    /// capped 2 — weaker on lower floors, harder deeper) with
+    /// MinSize/MaxSize ∈ [2, 4] (§12.3 / §15.1); "boss_" ids skip catalog
+    /// resolution — the batch/campaign boss parties are placeholders
+    /// (documented).
     /// </summary>
     private static void CheckMonsterFeatures(BatchDungeon entry, Stats stats)
     {
@@ -547,17 +586,41 @@ public static class AcceptanceTests
                     $"{ctx}, floor {floor.Index}: the monster_party carries a party id");
                 if (feature.PartyId is null) { continue; }
 
-                // Boss parties are placeholders — no catalog entry (documented).
+                // Boss parties: the persisted roster (when present) is the
+                // boss at slot 0 plus minions cycling the BossDef's
+                // MinionSpecies within its count band (Phase 2).
                 if (feature.PartyId.StartsWith("boss_", StringComparison.Ordinal))
                 {
                     stats.BossPartySkips++;
+                    if (feature.Roster is PartyRoster bossRoster)
+                    {
+                        string bossId = feature.PartyId["boss_".Length..];
+                        BossDef? bossDef = BossCatalog.All.FirstOrDefault(b => b.Id == bossId);
+                        Checks.True(bossRoster.Members.Count >= 1
+                            && bossRoster.Members[0].IsBoss
+                            && bossRoster.Members.Skip(1).All(m => !m.IsBoss),
+                            $"{ctx}, floor {floor.Index}: boss roster has exactly one boss at slot 0");
+                        if (bossDef is not null && bossDef.MinionSpecies is { Count: > 0 } && bossDef.MinionCountMax != 0)
+                        {
+                            Checks.Between(bossRoster.Members.Count - 1, bossDef.MinionCountMin, bossDef.MinionCountMax,
+                                $"{ctx}, floor {floor.Index}: boss roster minion count within the BossDef band");
+                            Checks.Equal(bossDef.Name, bossRoster.Members[0].Name,
+                                $"{ctx}, floor {floor.Index}: boss roster slot 0 name is the BossDef name");
+                            for (int mi = 1; mi < bossRoster.Members.Count; mi++)
+                            {
+                                Checks.Equal(bossDef.MinionSpecies[(mi - 1) % bossDef.MinionSpecies.Count],
+                                    bossRoster.Members[mi].Name,
+                                    $"{ctx}, floor {floor.Index}: boss roster minion {mi} cycles MinionSpecies");
+                            }
+                        }
+                    }
                     continue;
                 }
 
-                // Resolve in the theme's POC-simple band; the size range must
+                // Resolve in the floor's effective band; the size range must
                 // lie in [2, 4].
                 theme ??= ThemeCatalog.ById(entry.File.ThemeId);
-                int bandIndex = Math.Clamp(entry.File.Level / 10, 0, 2);
+                int bandIndex = DungeonGenerator.EffectiveBandIndex(entry.File.Level, floor.Index);
                 ThemeBand? band = theme.Bands.FirstOrDefault(b => b.LevelBandIndex == bandIndex);
                 Checks.NotNull(band, $"{ctx}: the theme has band {bandIndex}");
                 if (band is null) { continue; }

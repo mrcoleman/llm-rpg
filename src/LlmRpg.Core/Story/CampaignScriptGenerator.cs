@@ -1268,6 +1268,17 @@ public sealed class CampaignScriptGenerator
             dungeonDrafts.Add(new DungeonDraft("dungeon_a", defaultTheme, 1, []));
         }
 
+        // Every side quest gets a point of interest: a poi flag is the only
+        // thing QuestBinder paints as a 'P' tile, and the poi dialogue pass
+        // below turns each poi flag into a PoiDef. Synthesize one into the
+        // first dungeon when the model omitted it, so a side quest never
+        // ships without a discoverable POI (or a PoiDef-less 'P' tile).
+        if (!dungeonDrafts.Any(d => d.Flags.Any(f => f.Purpose == FlagPurpose.Poi)))
+        {
+            EnsureSynthesizedFlag("sidequest_poi", sideIndex + 1, dungeonDrafts, flagsUsed, sideFlagNames,
+                FlagPurpose.Poi, "A point of interest in this dungeon.");
+        }
+
         // States (array, or object map keyed by state id).
         var stateDrafts = new List<StateDraft>();
         var stateIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -1774,7 +1785,9 @@ public sealed class CampaignScriptGenerator
         int sideNumber,
         List<DungeonDraft> dungeons,
         HashSet<string> flagsUsed,
-        HashSet<string> sideFlagNames)
+        HashSet<string> sideFlagNames,
+        FlagPurpose purpose = FlagPurpose.Chest,
+        string detail = "A side-quest objective.")
     {
         string name = $"{baseName}_{sideNumber}";
         string unique = name;
@@ -1785,8 +1798,8 @@ public sealed class CampaignScriptGenerator
         }
 
         DungeonDraft first = dungeons[0];
-        first.Flags.Add(new FlagDecl(unique, FlagPurpose.Chest, "A side-quest objective.", null));
-        Log($"side quest {sideNumber}: synthesized flag '{unique}' in dungeon '{first.Ref}'");
+        first.Flags.Add(new FlagDecl(unique, purpose, detail, null));
+        Log($"side quest {sideNumber}: synthesized flag '{unique}' ({purpose}) in dungeon '{first.Ref}'");
         return unique;
     }
 

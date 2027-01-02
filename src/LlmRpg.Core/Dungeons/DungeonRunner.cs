@@ -168,6 +168,36 @@ public sealed class DungeonRunner
         };
     }
 
+    /// <summary>The roster at the persisted <see cref="DungeonState.NextEncounterPoolIndex"/>
+    /// of the dungeon's encounter pool, or null when the pool is null/empty.
+    /// The index is normalized modulo the pool length, so an out-of-range
+    /// persisted value never throws.</summary>
+    public PartyRoster? NextEncounterRoster()
+    {
+        if (_dungeon.EncounterPool is not { Count: > 0 } pool)
+        {
+            return null;
+        }
+        int index = ((_state.NextEncounterPoolIndex % pool.Count) + pool.Count) % pool.Count;
+        return pool[index];
+    }
+
+    /// <summary>Advances <see cref="DungeonState.NextEncounterPoolIndex"/>
+    /// by one modulo the pool length, via the same <c>with</c> rebinding as
+    /// every other state mutation. A no-op when the pool is null/empty;
+    /// never throws on exhaustion — the pool cycles as-is.</summary>
+    public void AdvanceEncounterPool()
+    {
+        if (_dungeon.EncounterPool is not { Count: > 0 } pool)
+        {
+            return;
+        }
+        _state = _state with
+        {
+            NextEncounterPoolIndex = ((_state.NextEncounterPoolIndex + 1) % pool.Count + pool.Count) % pool.Count,
+        };
+    }
+
     /// <summary>The parsed grid of the current floor — lazily parsed and cached per floor index (a revisited floor reuses its cache), always reflecting FloorIndex.</summary>
     public Grid CurrentGrid => GetGrid(_state.FloorIndex);
 
@@ -626,9 +656,35 @@ public sealed class DungeonRunner
             $"party {ResolveMonsterPartyId(x, y)} — combat TBD — simulate victory"));
     }
 
-    /// <summary>Resolves the monster party id for the marker at (x, y) on the current floor (spec D7): the "monster_party" FeatureEntry's PartyId first (the generator's dead-end 'M' cells AND the binder's 'Q' cells both carry one — for bound cells the feature and the placement carry the same id), then a monster/poi-purpose FlagPlacement's PartyId, else "unknown".</summary>
+    /// <summary>Resolves the persisted party roster at (x, y) on the current
+    /// floor: the "monster_party" FeatureEntry's Roster first, then a
+    /// monster/poi-purpose FlagPlacement's Roster (POI placements carry
+    /// rosters; quest Monster placements keep theirs on the feature).
+    /// Null when no roster is persisted at the cell (legacy file).</summary>
+    public PartyRoster? ResolvePartyRoster(int x, int y)
+    {
+        foreach (FeatureEntry feature in _dungeon.Floors[_state.FloorIndex].Features)
+        {
+            if (feature.Kind == "monster_party" && feature.X == x && feature.Y == y
+                && feature.Roster is PartyRoster roster)
+            {
+                return roster;
+            }
+        }
+
+        FlagPlacement? placement = FindFlagPlacement(_state.FloorIndex, x, y, "monster")
+            ?? FindFlagPlacement(_state.FloorIndex, x, y, "poi");
+        return placement?.Roster;
+    }
+
+    /// <summary>Resolves the monster party id for the marker at (x, y) on the current floor (spec D7): the template id of the persisted roster when one is present (<see cref="ResolvePartyRoster"/>), otherwise the legacy string lookup — the "monster_party" FeatureEntry's PartyId first (the generator's dead-end 'M' cells AND the binder's 'Q' cells both carry one — for bound cells the feature and the placement carry the same id), then a monster/poi-purpose FlagPlacement's PartyId, else "unknown".</summary>
     public string ResolveMonsterPartyId(int x, int y)
     {
+        if (ResolvePartyRoster(x, y) is PartyRoster roster)
+        {
+            return roster.TemplateId;
+        }
+
         foreach (FeatureEntry feature in _dungeon.Floors[_state.FloorIndex].Features)
         {
             if (feature.Kind == "monster_party" && feature.X == x && feature.Y == y

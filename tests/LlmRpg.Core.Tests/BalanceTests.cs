@@ -1152,33 +1152,19 @@ public static class BalanceTests
     }
 
     /// <summary>
-    /// M7 T2.4 battle-prep seam: the opt-in affix roll in
-    /// <see cref="DungeonBattleFlow"/> is deterministic (same seeds → equal
-    /// affixed enemies), leaves the default raw plan untouched
-    /// (<see cref="MonsterStats.ForParty"/> with null carriers), derives the
-    /// stable unique spawn index = trigger step × SpawnIndexStride + ordinal
-    /// (same spawn → same roll; different spawns → distinct indices), uses
-    /// the Normal class for band-party monsters and Boss for the elite boss,
-    /// and stores the rolled ids in the value-comparable carrier.
+    /// Phase 4 battle-prep seam: roster battles resolve the
+    /// pre-rolled stored AffixIds (no battle-time roll, no campaign
+    /// seed — identical across battleSeed and StepsTaken, carriers
+    /// exactly the stored ids), while roster-less legacy battles
+    /// roll affixes deterministically keyed on dungeon.Seed + the
+    /// cell hash (also identical across battleSeed/StepsTaken, with
+    /// resolvable carriers and non-negative bonuses over the base
+    /// ForParty/ForBoss combatants). The legacy roll still observes
+    /// carried spawns across dungeon seeds, for both a band party
+    /// and the elite boss.
     /// </summary>
     private static void AffixBattlePrepSeamIsDeterministicAndUnique()
     {
-        int stride = PrivateConstInt(typeof(DungeonBattleFlow), "SpawnIndexStride");
-        Checks.True(stride > 1, "the spawn-index stride is > 1");
-        var indices = new HashSet<int>();
-        for (int step = 0; step <= 20; step++)
-        {
-            for (int ordinal = 0; ordinal < 7; ordinal++)
-            {
-                int spawnIndex = step * stride + ordinal;
-                Checks.True(spawnIndex >= 0, $"step {step} ordinal {ordinal}: spawn index ≥ 0");
-                Checks.True(indices.Add(spawnIndex),
-                    $"step {step} ordinal {ordinal}: spawn index {spawnIndex} is unique");
-                Checks.Equal(spawnIndex, step * stride + ordinal,
-                    $"step {step} ordinal {ordinal}: spawn index derives from trigger step + ordinal");
-            }
-        }
-
         string root = Path.Combine(Path.GetTempPath(), "opencode",
             "llm-rpg-balance-affix-" + Guid.NewGuid().ToString("N"));
         try
@@ -1186,75 +1172,96 @@ public static class BalanceTests
             SaveRepository repo = new(root);
             CampaignSummary summary = new CampaignFactory().Create(new CampaignOptions(
                 "Balance Affix Campaign", "The roads are quiet.", 12345, repo, null));
-            long campaignSeed = summary.Meta.Seed;
-            const int step = 3;
-            DungeonFile dungeon = MakeAffixTileDungeon("crypt", 3, "crypt_band0_vermin");
-            DungeonRunner runner = AffixRunnerAt(dungeon, 2, 1, step);
 
             const long battleSeed = 4242;
-            DungeonBattlePlan raw = DungeonBattleFlow.PrepareTileBattle(repo, summary.Id, runner, battleSeed);
-            Checks.True(raw.Enemies.All(e => e.AffixId1 is null && e.AffixId2 is null),
-                "default PrepareTileBattle keeps raw un-affixed enemies");
-            Checks.True(raw.Enemies.SequenceEqual(
-                    MonsterStats.ForParty("crypt", "crypt_band0_vermin", 3, raw.Enemies.Count)),
-                "default PrepareTileBattle enemies equal MonsterStats.ForParty");
 
+            // Stored-affix path: a generated dungeon's roster battles
+            // apply exactly the stored ids.
+            DungeonFile generated = DungeonGenerator.Generate(
+                new DungeonRequest("dg_balance_stored", "crypt", 1, 12, 4242));
+            FeatureEntry feature = generated.Floors[0].Features.First(f => f.Kind == "monster_party");
+            PartyRoster roster = feature.Roster!;
+            IReadOnlyList<Combatant> baseEnemies = MonsterStats.ForRoster("crypt", roster, generated.Level);
+            DungeonBattlePlan storedA = DungeonBattleFlow.PrepareTileBattle(
+                repo, summary.Id,
+                new DungeonRunner(generated, DungeonState.Spawn(generated) with { X = feature.X, Y = feature.Y, StepsTaken = 3 }),
+                battleSeed);
+            DungeonBattlePlan storedB = DungeonBattleFlow.PrepareTileBattle(
+                repo, summary.Id,
+                new DungeonRunner(generated, DungeonState.Spawn(generated) with { X = feature.X, Y = feature.Y, StepsTaken = 99 }),
+                123456);
+            Checks.Equal(baseEnemies.Count, storedA.Enemies.Count, "stored prep: one enemy per roster member");
+            for (int i = 0; i < storedA.Enemies.Count; i++)
+            {
+                Checks.Equal(Affixes.ApplyByIds(baseEnemies[i], roster.Members[i].AffixIds),
+                    storedA.Enemies[i],
+                    $"stored prep enemy[{i}]: ApplyByIds(base, stored AffixIds)");
+                Checks.Equal(storedA.Enemies[i], storedB.Enemies[i],
+                    $"stored prep enemy[{i}]: identical across battleSeed and StepsTaken");
+            }
+
+            // Legacy path: roster-less tile battles are deterministic
+            // across battleSeed/StepsTaken, base-shaped over ForParty,
+            // with resolvable carriers.
+            DungeonFile legacy = MakeAffixTileDungeon("crypt", 3, "crypt_band0_vermin");
             DungeonBattlePlan first = DungeonBattleFlow.PrepareTileBattle(
-                repo, summary.Id, runner, battleSeed, applyAffixes: true);
+                repo, summary.Id, AffixRunnerAt(legacy, 2, 1, 3), battleSeed);
             DungeonBattlePlan second = DungeonBattleFlow.PrepareTileBattle(
-                repo, summary.Id, runner, battleSeed, applyAffixes: true);
-            Checks.Equal(raw.Enemies.Count, first.Enemies.Count, "affix opt-in keeps the party size");
-            bool sawAffixedEnemy = false;
+                repo, summary.Id, AffixRunnerAt(legacy, 2, 1, 99), 123456);
             for (int i = 0; i < first.Enemies.Count; i++)
             {
-                IReadOnlyList<AffixDef> expectedRoll = Affixes.Roll(
-                    "crypt", campaignSeed, step * stride + i, AffixSpawnClass.Normal);
-                Combatant expected = Affixes.Apply(raw.Enemies[i], expectedRoll) with
+                Combatant baseEnemy = MonsterStats.ForParty("crypt", "crypt_band0_vermin", 3, first.Enemies.Count)[i];
+                Checks.Equal(baseEnemy.Id, first.Enemies[i].Id, $"legacy enemy[{i}]: id is the base party id");
+                Checks.Equal(baseEnemy.Name, first.Enemies[i].Name, $"legacy enemy[{i}]: name is the base party name");
+                Checks.True(first.Enemies[i].Hp >= baseEnemy.Hp && first.Enemies[i].Atk >= baseEnemy.Atk
+                        && first.Enemies[i].Def >= baseEnemy.Def && first.Enemies[i].Crt >= baseEnemy.Crt
+                        && first.Enemies[i].Eva >= baseEnemy.Eva && first.Enemies[i].Agi >= baseEnemy.Agi,
+                    $"legacy enemy[{i}]: affix bonuses are non-negative over base");
+                if (first.Enemies[i].AffixId1 is not null)
                 {
-                    AffixId1 = expectedRoll.Count > 0 ? expectedRoll[0].Id : null,
-                    AffixId2 = expectedRoll.Count > 1 ? expectedRoll[1].Id : null,
-                };
-                Checks.Equal(expected, first.Enemies[i],
-                    $"enemy[{i}]: prep roll = Roll(theme, campaignSeed, step×stride+ordinal, Normal) + Apply + carrier");
+                    Checks.NotNull(Affixes.Find(first.Enemies[i].AffixId1),
+                        $"legacy enemy[{i}]: AffixId1 resolves");
+                }
+                if (first.Enemies[i].AffixId2 is not null)
+                {
+                    Checks.NotNull(Affixes.Find(first.Enemies[i].AffixId2),
+                        $"legacy enemy[{i}]: AffixId2 resolves");
+                }
                 Checks.Equal(first.Enemies[i], second.Enemies[i],
-                    $"enemy[{i}]: same seeds → equal affixed enemy");
-                sawAffixedEnemy |= first.Enemies[i].AffixId1 is not null;
+                    $"legacy enemy[{i}]: identical across battleSeed and StepsTaken (dungeon.Seed + cell hash)");
             }
 
-            // Sweep trigger steps: the affixed prep observes carried spawns.
-            bool sawAffixedAcrossSteps = sawAffixedEnemy;
-            for (int sweepStep = 0; sweepStep < 20 && !sawAffixedAcrossSteps; sweepStep++)
+            bool sawAffixedAcrossInstances = first.Enemies.Any(e => e.AffixId1 is not null);
+            for (long dungeonSeed = 1; dungeonSeed <= 20 && !sawAffixedAcrossInstances; dungeonSeed++)
             {
-                DungeonRunner sweptRunner = AffixRunnerAt(dungeon, 2, 1, sweepStep);
-                DungeonBattlePlan swept = DungeonBattleFlow.PrepareTileBattle(
-                    repo, summary.Id, sweptRunner, battleSeed, applyAffixes: true);
-                sawAffixedAcrossSteps |= swept.Enemies.Any(e => e.AffixId1 is not null);
+                DungeonFile swept = MakeAffixTileDungeon("crypt", 3, "crypt_band0_vermin")
+                    with { Seed = dungeonSeed };
+                DungeonBattlePlan sweptPlan = DungeonBattleFlow.PrepareTileBattle(
+                    repo, summary.Id, AffixRunnerAt(swept, 2, 1, 0), battleSeed);
+                sawAffixedAcrossInstances |= sweptPlan.Enemies.Any(e => e.AffixId1 is not null);
             }
+            Checks.True(sawAffixedAcrossInstances,
+                "the legacy affix prep observes carried spawns across dungeon seeds");
 
-            Checks.True(sawAffixedAcrossSteps, "the affix prep seam observes carried spawns across trigger steps");
-
-            // Boss spawn class: the single elite boss uses AffixSpawnClass.Boss.
+            // Legacy boss: one elite, base-shaped over ForBoss, affixes
+            // observed across dungeon seeds.
             DungeonFile bossDungeon = MakeAffixBossDungeon("crypt", 15);
             bool sawBossAffixed = false;
-            for (int bossStep = 0; bossStep <= 6; bossStep++)
+            for (long dungeonSeed = 1; dungeonSeed <= 20 && !sawBossAffixed; dungeonSeed++)
             {
-                DungeonRunner bossRunner = AffixRunnerAt(bossDungeon, 3, 1, bossStep);
+                DungeonFile seededBoss = bossDungeon with { Seed = dungeonSeed };
                 DungeonBattlePlan bossPlan = DungeonBattleFlow.PrepareTileBattle(
-                    repo, summary.Id, bossRunner, battleSeed, applyAffixes: true);
+                    repo, summary.Id, AffixRunnerAt(seededBoss, 3, 1, 0), battleSeed);
+                Checks.Equal(1, bossPlan.Enemies.Count,
+                    $"legacy boss dungeon seed {dungeonSeed}: ONE elite combatant");
                 Combatant rawBoss = MonsterStats.ForBoss("crypt", "skeleton_warlord", 15)[0];
-                IReadOnlyList<AffixDef> expectedRoll = Affixes.Roll(
-                    "crypt", campaignSeed, bossStep * stride, AffixSpawnClass.Boss);
-                Combatant expected = Affixes.Apply(rawBoss, expectedRoll) with
-                {
-                    AffixId1 = expectedRoll.Count > 0 ? expectedRoll[0].Id : null,
-                    AffixId2 = expectedRoll.Count > 1 ? expectedRoll[1].Id : null,
-                };
-                Checks.Equal(expected, bossPlan.Enemies[0],
-                    $"boss step {bossStep}: prep roll uses the Boss spawn class");
+                Checks.True(bossPlan.Enemies[0].IsBoss, "legacy boss: IsBoss");
+                Checks.True(bossPlan.Enemies[0].Hp >= rawBoss.Hp && bossPlan.Enemies[0].Atk >= rawBoss.Atk
+                        && bossPlan.Enemies[0].Def >= rawBoss.Def,
+                    "legacy boss: affix bonuses are non-negative over ForBoss");
                 sawBossAffixed |= bossPlan.Enemies[0].AffixId1 is not null;
             }
-
-            Checks.True(sawBossAffixed, "the boss prep seam observes a carried boss affix");
+            Checks.True(sawBossAffixed, "the legacy boss prep observes a carried boss affix");
         }
         finally
         {

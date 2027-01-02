@@ -973,6 +973,7 @@ public static class CampaignFactoryTests
                 "door" => TileCode.LockedDoor,
                 "teleport" => TileCode.Teleport,
                 "monster" => TileCode.QuestTrigger,
+                "poi" => TileCode.PointOfInterest,
                 _ => TileCode.Wall, // unknown purpose — the equality fails loudly
             };
             Grid grid = Grid.FromRowStrings(dungeon.Floors[placement.Floor].Tiles.Split('\n'));

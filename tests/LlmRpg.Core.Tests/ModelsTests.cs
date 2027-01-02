@@ -17,6 +17,35 @@ public static class ModelsTests
         SerializedShapeMatchesAppendixA3();
         NullableMembersRoundTripAsJsonNulls();
         EnumsSerializeAsSnakeCaseStrings();
+        RostersRoundTripWithDefaults();
+    }
+
+    /// <summary>Phase 1 rosters serialize snake_case under default options,
+    /// default AffixIds to null, and round-trip field-wise; FeatureEntry /
+    /// FlagPlacement / DungeonFile defaults leave Roster / pool null and
+    /// FormatVersion 1.</summary>
+    private static void RostersRoundTripWithDefaults()
+    {
+        PartyRoster roster = new("f0_2_1", "crypt_band0_vermin", 12,
+            [new RosterMember("Ratling", false), new RosterMember("Cave Bat", false, ["infernal"])]);
+        string json = JsonSerializer.Serialize(roster);
+        Checks.True(json.Contains("\"instance_id\":\"f0_2_1\"", StringComparison.Ordinal), "roster instance_id snake_case");
+        Checks.True(json.Contains("\"template_id\":\"crypt_band0_vermin\"", StringComparison.Ordinal), "roster template_id snake_case");
+        Checks.True(json.Contains("\"affix_ids\":null", StringComparison.Ordinal), "default affix_ids emits null");
+        PartyRoster parsed = JsonSerializer.Deserialize<PartyRoster>(json)!;
+        Checks.Equal(roster.InstanceId, parsed.InstanceId, "roster instance_id round-trip");
+        Checks.Equal(roster.TemplateId, parsed.TemplateId, "roster template_id round-trip");
+        Checks.Equal(roster.Level, parsed.Level, "roster level round-trip");
+        Checks.Equal(2, parsed.Members.Count, "roster member count round-trip");
+        Checks.Equal("infernal", parsed.Members[1].AffixIds![0], "roster member affix_ids round-trip");
+
+        FeatureEntry bare = new("decor", 1, 1, null, null, null);
+        Checks.True(bare.Roster is null, "FeatureEntry Roster defaults to null");
+        FlagPlacement bareFlag = new("stash", "chest", 0, 1, 1, null);
+        Checks.True(bareFlag.Roster is null, "FlagPlacement Roster defaults to null");
+        DungeonFile file = SmallDungeon();
+        Checks.True(file.EncounterPool is null, "DungeonFile EncounterPool defaults to null");
+        Checks.Equal(1, file.FormatVersion, "DungeonFile FormatVersion defaults to 1");
     }
 
     /// <summary>

@@ -1,6 +1,8 @@
+using LlmRpg.Core.Combat;
 using LlmRpg.Core.Dungeons;
 using LlmRpg.Core.Models;
 using LlmRpg.Core.Rng;
+using LlmRpg.Core.Save;
 
 namespace LlmRpg.Core.Tests;
 
@@ -53,6 +55,136 @@ public static class GeneratorTests
         GenerateFloorAssemblesSpecialTilesDeterministically(); // T2.5
         BfsValidationRejectsUnreachableTargetsAndRetryIsDeterministic(); // T2.6
         DungeonOrchestratorAssemblesFilesDeterministically(); // T2.7
+        DeadEndMonsterFeaturesCarryDeterministicRosters(); // Phase 1
+        EncounterPoolIsDeterministicAndBounded(); // Phase 3
+    }
+
+    /// <summary>Phase 1: every generated monster_party feature carries a
+    /// roster with instance id f{floor}_{x}_{y}, TemplateId == PartyId,
+    /// level == dungeon level, member count within the template bounds,
+    /// members cycling the template species with no boss flag; non-monster
+    /// features carry no roster. Generate is deterministic (rosters
+    /// included).</summary>
+    private static void DeadEndMonsterFeaturesCarryDeterministicRosters()
+    {
+        foreach ((string themeId, int level, long seed) in new[]
+        {
+            ("crypt", 12, 4242L), ("ember", 25, 77L), ("frost", 45, 1234567L),
+        })
+        {
+            DungeonFile dungeon = DungeonGenerator.Generate(
+                new DungeonRequest($"dg_roster_{themeId}", themeId, 2, level, seed));
+            DungeonFile again = DungeonGenerator.Generate(
+                new DungeonRequest($"dg_roster_{themeId}", themeId, 2, level, seed));
+            Checks.True(DungeonFileIo.ToJson(dungeon) == DungeonFileIo.ToJson(again),
+                $"{themeId}: Generate is byte-identical including rosters");
+
+            ThemeDef theme = ThemeCatalog.ById(themeId);
+            int monsters = 0;
+            for (int f = 0; f < dungeon.Floors.Count; f++)
+            {
+                foreach (FeatureEntry feature in dungeon.Floors[f].Features)
+                {
+                    if (feature.Kind != "monster_party")
+                    {
+                        Checks.True(feature.Roster is null,
+                            $"{themeId} f{f}: {feature.Kind} carries no roster");
+                        continue;
+                    }
+                    monsters++;
+                    Checks.NotNull(feature.Roster, $"{themeId} f{f}: monster_party carries a roster");
+                    PartyRoster roster = feature.Roster!;
+                    Checks.Equal($"f{f}_{feature.X}_{feature.Y}", roster.InstanceId,
+                        $"{themeId}: roster instance id is f{{floor}}_{{x}}_{{y}}");
+                    Checks.Equal(feature.PartyId, roster.TemplateId,
+                        $"{themeId}: roster template equals the feature party id");
+                    Checks.Equal(level, roster.Level, $"{themeId}: roster level is the dungeon level");
+                    PartyDef template = theme.Bands
+                        .SelectMany(b => b.Parties).Single(p => p.Id == feature.PartyId);
+                    Checks.Between(roster.Members.Count, template.MinSize, template.MaxSize,
+                        $"{themeId}: roster size within template bounds");
+                    for (int i = 0; i < roster.Members.Count; i++)
+                    {
+                        Checks.Equal(template.Species[i % template.Species.Count], roster.Members[i].Name,
+                            $"{themeId}: member {i} cycles the template species");
+                        Checks.True(!roster.Members[i].IsBoss, $"{themeId}: member {i} is not a boss");
+                        Checks.NotNull(roster.Members[i].AffixIds,
+                            $"{themeId}: member {i} has pre-rolled AffixIds (Phase 4 — empty = unmodified, never null)");
+                        foreach (string affixId in roster.Members[i].AffixIds!)
+                        {
+                            Checks.NotNull(Affixes.Find(affixId),
+                                $"{themeId}: member {i} stored affix id '{affixId}' resolves");
+                        }
+                        Checks.True(roster.Members[i].AffixIds!.Count <= 1,
+                            $"{themeId}: member {i} carries at most one affix (Normal class)");
+                    }
+                }
+            }
+            Checks.True(monsters > 0, $"{themeId}: generated dungeons carry monster features ({monsters})");
+        }
+    }
+
+    /// <summary>Phase 3: generated dungeons carry FormatVersion 2 and an
+    /// encounter pool of <c>12 + 4 * Floors</c> band rosters — instance
+    /// ids <c>enc_{ordinal}</c> for ordinals 0..size-1 (pre-shuffle
+    /// positions, so the shuffled pool still holds exactly that set),
+    /// levels equal to the dungeon level, sizes within template bounds,
+    /// members cycling the template species, no boss flags. The pool is
+    /// deterministic per request and byte-identical across regenerations.</summary>
+    private static void EncounterPoolIsDeterministicAndBounded()
+    {
+        foreach ((string themeId, int floors, int level, long seed) in new[]
+        {
+            ("crypt", 1, 3, 4242L), ("ember", 2, 15, 77L), ("frost", 4, 30, 1234567L),
+        })
+        {
+            var req = new DungeonRequest($"dg_pool_{themeId}", themeId, floors, level, seed);
+            DungeonFile dungeon = DungeonGenerator.Generate(req);
+            DungeonFile again = DungeonGenerator.Generate(req);
+            Checks.True(DungeonFileIo.ToJson(dungeon) == DungeonFileIo.ToJson(again),
+                $"{themeId}: pool generation is byte-identical across regenerations");
+            Checks.Equal(2, dungeon.FormatVersion, $"{themeId}: generated files are FormatVersion 2");
+            Checks.NotNull(dungeon.EncounterPool, $"{themeId}: generated files carry an encounter pool");
+            IReadOnlyList<PartyRoster> pool = dungeon.EncounterPool!;
+            Checks.Equal(12 + 4 * floors, pool.Count, $"{themeId}: pool size is 12 + 4 * Floors");
+
+            ThemeDef theme = ThemeCatalog.ById(themeId);
+            int bandIndex = Math.Clamp(level / 10, 0, 2);
+            ThemeBand band = theme.Bands.Single(b => b.LevelBandIndex == bandIndex);
+            var expectedIds = new HashSet<string>(
+                Enumerable.Range(0, pool.Count).Select(i => $"enc_{i}"));
+            var seenIds = new HashSet<string>();
+            foreach (PartyRoster roster in pool)
+            {
+                Checks.True(seenIds.Add(roster.InstanceId),
+                    $"{themeId}: pool instance id {roster.InstanceId} is unique");
+                Checks.Equal(level, roster.Level, $"{themeId}: pool roster level is the dungeon level");
+                PartyDef template = band.Parties.SingleOrDefault(p => p.Id == roster.TemplateId)
+                    ?? throw new InvalidOperationException(
+                        $"pool roster {roster.InstanceId} template '{roster.TemplateId}' is not in band {bandIndex}");
+                Checks.Between(roster.Members.Count, template.MinSize, template.MaxSize,
+                    $"{themeId}: pool roster {roster.InstanceId} size within template bounds");
+                for (int i = 0; i < roster.Members.Count; i++)
+                {
+                    Checks.Equal(template.Species[i % template.Species.Count], roster.Members[i].Name,
+                        $"{themeId}: pool roster {roster.InstanceId} member {i} cycles the template species");
+                    Checks.True(!roster.Members[i].IsBoss,
+                        $"{themeId}: pool roster {roster.InstanceId} member {i} is not a boss");
+                    // Phase 4: pool members are pre-rolled from req.Seed.
+                    Checks.NotNull(roster.Members[i].AffixIds,
+                        $"{themeId}: pool roster {roster.InstanceId} member {i} AffixIds is non-null (empty = unmodified)");
+                    foreach (string affixId in roster.Members[i].AffixIds!)
+                    {
+                        Checks.NotNull(Affixes.Find(affixId),
+                            $"{themeId}: pool roster {roster.InstanceId} member {i} stored affix id '{affixId}' resolves");
+                    }
+                    Checks.True(roster.Members[i].AffixIds!.Count <= 1,
+                        $"{themeId}: pool roster {roster.InstanceId} member {i} carries at most one affix");
+                }
+            }
+            Checks.True(expectedIds.SetEquals(seenIds),
+                $"{themeId}: pool holds exactly enc_0..enc_{pool.Count - 1} (pre-shuffle ordinals)");
+        }
     }
 
     private static void MainPathCarvesADeterministicNonRevisitingCorridor()
@@ -2115,6 +2247,13 @@ public static class GeneratorTests
         Checks.Equal(expected.Status, actual.Status, $"{ctx}: status");
         Checks.Equal(expected.Floors.Count, actual.Floors.Count, $"{ctx}: floor count");
         Checks.Equal(expected.Flags.Count, actual.Flags.Count, $"{ctx}: flags count");
+        Checks.Equal(expected.FormatVersion, actual.FormatVersion, $"{ctx}: format version");
+        Checks.Equal(expected.EncounterPool?.Count, actual.EncounterPool?.Count, $"{ctx}: encounter pool count");
+        if (expected.EncounterPool is not null && actual.EncounterPool is not null)
+        {
+            Checks.True(expected.EncounterPool.SequenceEqual(actual.EncounterPool),
+                $"{ctx}: encounter pool (element-wise record equality)");
+        }
         for (int i = 0; i < expected.Floors.Count && i < actual.Floors.Count; i++)
         {
             FloorFile e = expected.Floors[i];

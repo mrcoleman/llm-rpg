@@ -20,10 +20,44 @@ public enum BattleOutcome
     Fled,
 }
 
-/// <summary>One combat log entry (spec §9 "colored battle log per actor"): one entry per action taken — Round the 1-based round, the acting combatant's name, Action the action kind's name ("Attack" / "Guard" / "Flee") and Detail the human-readable line: attack lines carry the damage number plus the "MISS" / "CRITICAL!" markers (§9 feedback), guard lines the Tp regen and flee lines the attempt's fate.</summary>
-public record BattleLogEntry(int Round, string ActorName, string Action, string Detail);
+/// <summary>One combat log entry (spec §9 "colored battle log per actor"): one entry per action taken — Round the 1-based round, the acting combatant's name, Action the action kind's name ("Attack" / "Guard" / "Flee") and Detail the human-readable line: attack lines carry the damage number plus the "MISS" / "CRITICAL!" markers (§9 feedback), guard lines the Tp regen and flee lines the attempt's fate. ActorIndex / TargetIndexes carry the IDENTITY of the actor and affected combatant(s) as indices into the battle's stable working order (party then enemies — the FinalState order), so presentation can anchor floaters and turn-order tokens to the exact combatant even when names repeat (e.g. two "giant_rat" enemies); TargetIndexes is parallel to the Detail's per-target segments for multi-target actions and null for actor-only actions (Guard/Flee). Entries built without identity (legacy / synthetic) leave both null — consumers must not fall back to name matching. Equality compares TargetIndexes by sequence, not by reference.</summary>
+public record BattleLogEntry(
+    int Round,
+    string ActorName,
+    string Action,
+    string Detail,
+    int? ActorIndex = null,
+    IReadOnlyList<int>? TargetIndexes = null)
+{
+    /// <summary>Record equality with TargetIndexes compared by sequence (null and empty are equivalent) — Simulate and BattleSession build separate list instances for the same entry.</summary>
+    public virtual bool Equals(BattleLogEntry? other) =>
+        other is not null
+        && Round == other.Round
+        && string.Equals(ActorName, other.ActorName, StringComparison.Ordinal)
+        && string.Equals(Action, other.Action, StringComparison.Ordinal)
+        && string.Equals(Detail, other.Detail, StringComparison.Ordinal)
+        && ActorIndex == other.ActorIndex
+        && (TargetIndexes ?? []).SequenceEqual(other.TargetIndexes ?? []);
 
-/// <summary>The inputs of one CombatEngine.Simulate battle: the deterministic Seed driving EVERY roll, the party and enemy combatant lists (the engine works on copies and never mutates the inputs) and the round cap MaxRounds (default 100; exceeding it stalemates the battle into a Defeat — the documented placeholder).</summary>
+    /// <summary>Hash consistent with <see cref="Equals(BattleLogEntry?)"/> (sequence hash over TargetIndexes).</summary>
+    public override int GetHashCode()
+    {
+        HashCode hash = new();
+        hash.Add(Round);
+        hash.Add(ActorName, StringComparer.Ordinal);
+        hash.Add(Action, StringComparer.Ordinal);
+        hash.Add(Detail, StringComparer.Ordinal);
+        hash.Add(ActorIndex);
+        foreach (int target in TargetIndexes ?? [])
+        {
+            hash.Add(target);
+        }
+
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>The inputs of one CombatEngine.Simulate battle: the deterministic Seed driving EVERY roll, the party and enemy combatant lists (the engine works on copies and never mutates the inputs) and the round cap MaxRounds (default 100; exceeding it stalemates the battle into a Defeat — the documented placeholder). Combatant Ids are the identity key for every id-based lookup (targeting, StatusesOf, FinalState overlay), so they must be unique across Party ∪ Enemies — Simulate and BattleSession reject duplicates (and null/blank Ids) at battle construction; duplicate names are fine, only Ids must differ.</summary>
 public record BattleRequest(
     long Seed,
     IReadOnlyList<Combatant> Party,
@@ -60,7 +94,7 @@ public enum BattleActionKind
     Item,
 }
 
-/// <summary>One battle action decision: the Kind plus the target id the action names, the ability id (for BattleActionKind.Skill / BattleActionKind.Spell) and the item id (for BattleActionKind.Item). For Attack and enemy-target abilities a null / unknown / dead TargetId falls back to a seeded re-pick over the living enemies (equal ids resolve to the first match in input order); for Ally-target abilities it falls back to the actor itself with no RNG draw.</summary>
+/// <summary>One battle action decision: the Kind plus the target id the action names, the ability id (for BattleActionKind.Skill / BattleActionKind.Spell) and the item id (for BattleActionKind.Item). For Attack and enemy-target abilities a null / unknown / dead TargetId falls back to a seeded re-pick over the living enemies (combatant Ids are unique per battle — enforced at battle construction — so a named id resolves to at most one combatant); for Ally-target abilities it falls back to the actor itself with no RNG draw.</summary>
 public record BattleAction(BattleActionKind Kind, string? TargetId, string? AbilityId = null, string? ItemId = null);
 
 /// <summary>The outcome of a finished CombatEngine.Simulate battle: the Outcome, the number of rounds played ( — a cap-hit stalemate reports MaxRounds), the full (one entry per action, in execution order) and the hp/tp snapshot of ALL combatants (living AND dead) in the stable input order — the original Party order then the Enemies order. Deterministic: the same request + policy yields an equal result every run.</summary>
@@ -89,6 +123,7 @@ public static class CombatEngine
 {
     /// <summary>Simulates one battle (spec §9): working copies of the request's combatants (the inputs are never mutated), a round loop ordered by seeded initiative (Agi descending, ties shuffled per round), one log entry per action and the end conditions — all enemies dead → Victory, all party dead → Defeat, a successful party flee → Fled, round &gt; MaxRounds → Defeat (the documented stalemate placeholder).</summary>
     /// <exception cref="ArgumentNullException">request, partyPolicy, , BattleRequest.Enemies or the policy's returned action is null.</exception>
+    /// <exception cref="ArgumentException">A combatant Id is null/blank, a Party/Enemies entry is null, or an Id repeats across Party ∪ Enemies (the message names the duplicate).</exception>
     /// <exception cref="ArgumentOutOfRangeException">The policy returned an unknown BattleActionKind value.</exception>
     public static BattleResult Simulate(BattleRequest request, Func<BattleContext, BattleAction> partyPolicy)
     {
@@ -96,6 +131,7 @@ public static class CombatEngine
         ArgumentNullException.ThrowIfNull(partyPolicy);
         ArgumentNullException.ThrowIfNull(request.Party);
         ArgumentNullException.ThrowIfNull(request.Enemies);
+        ValidateUniqueCombatantIds(request);
 
         // ONE generator drives EVERY roll in a FIXED draw order — the
         SeededRng rng = new(request.Seed);
@@ -227,6 +263,42 @@ public static class CombatEngine
             consumed.Count > 0 ? consumed : null);
     }
 
+    /// <summary>Enforces the battle's Id-uniqueness invariant once, at battle construction, shared by <see cref="Simulate"/> and <see cref="BattleSession"/>: every combatant in Party ∪ Enemies must carry a distinct, non-blank Id (ordinal comparison, party scanned before enemies so the first repeat in working order is reported). Id is the identity key for every id-based lookup (ResolveEnemyTarget / ability and item targets, BattleSession.StatusesOf, CombatFlow's FinalState overlay), so a duplicate would silently collapse explicit targeting to the first match; null/blank Ids are rejected too (they are not usable identities — cf. PartyOps' blank-id rejection — and two of them would be duplicates in any case). Duplicate <em>names</em> remain legal. Callers must have null-checked request / Party / Enemies first.</summary>
+    /// <exception cref="ArgumentException">A Party/Enemies entry is null, a combatant Id is null/blank, or an Id repeats across Party ∪ Enemies (the message names the duplicate Id).</exception>
+    internal static void ValidateUniqueCombatantIds(BattleRequest request)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        ValidateSide(request.Party, "Party");
+        ValidateSide(request.Enemies, "Enemies");
+
+        void ValidateSide(IReadOnlyList<Combatant> side, string sideName)
+        {
+            for (int i = 0; i < side.Count; i++)
+            {
+                Combatant combatant = side[i];
+                if (combatant is null)
+                {
+                    throw new ArgumentException(
+                        $"BattleRequest.{sideName}[{i}] is a null combatant.", nameof(request));
+                }
+
+                if (string.IsNullOrWhiteSpace(combatant.Id))
+                {
+                    throw new ArgumentException(
+                        $"Combatant '{combatant.Name}' in BattleRequest.{sideName}[{i}] has a null or blank Id — combatant Ids must be non-blank and unique across Party and Enemies.",
+                        nameof(request));
+                }
+
+                if (!seen.Add(combatant.Id))
+                {
+                    throw new ArgumentException(
+                        $"Duplicate combatant id '{combatant.Id}' in BattleRequest.{sideName}[{i}] — combatant Ids must be unique across Party and Enemies (id-based targeting resolves to the first match, so duplicates silently collapse explicit targeting).",
+                        nameof(request));
+                }
+            }
+        }
+    }
+
     // Engine internals — the draw order above is FIXED; keep it.
 
     /// <summary>Builds the round's initiative order (§9 "AGI nudges order"): the LIVING combatants ordered by EFFECTIVE Agi DESCENDING (a stable sort — the input order breaks equal effective Agi pre-shuffle), then each maximal run of EQUAL effective Agi is shuffled IN PLACE with the seeded rng. Effective Agi folds in the affix nudges (Enraged AgiPoints while below its threshold, Swift's FirstStrike nudge); an un-affixed combatant's effective Agi is its raw Agi, so the order and draws are unchanged.</summary>
@@ -269,7 +341,7 @@ public static class CombatEngine
         return order;
     }
 
-    /// <summary>Resolves the working index a player Attack targets: must name a LIVING enemy. A null / unknown / dead id falls back to a SEEDED re-pick over the living enemies — one deterministic draw keeps the stream fixed (the documented invalid-target fallback; equal ids resolve to the first match in input order).</summary>
+    /// <summary>Resolves the working index a player Attack targets: must name a LIVING enemy. A null / unknown / dead id falls back to a SEEDED re-pick over the living enemies — one deterministic draw keeps the stream fixed (the documented invalid-target fallback). A named id resolves to at most one combatant because battle construction enforces unique Ids across Party ∪ Enemies.</summary>
     internal static int ResolveEnemyTarget(SeededRng rng, List<Combatant> working, int partyCount, string? targetId)
     {
         if (targetId is not null)
@@ -396,7 +468,7 @@ public static class CombatEngine
         _ => throw new ArgumentOutOfRangeException(nameof(kind), $"Unknown status effect kind '{kind}'."),
     };
 
-    /// <summary>Resolves an actor's turn start (docs/design/combat.md §3 steps 1–4): guard clears at the start of the turn even if the turn is skipped → Burn ticks (5% MaxHp, min 1, duration −1, Status log) → Poison ticks (4% MaxHp, min 1, duration −1, Status log) → a tick death clears the actor's statuses and returns (the caller checks end conditions at once) → Freeze skips (duration −1, log) else Stun skips (duration −1, log) → otherwise TurnStartOutcome.Act. Status ticks and skips draw NO RNG.</summary>
+    /// <summary>Resolves an actor's turn start (docs/design/combat.md §3 steps 1–4): guard clears at the start of the turn even if the turn is skipped → Burn ticks (5% MaxHp, min 1, duration −1, Status log) → a Burn death clears the actor's statuses and returns at once (Poison / Freeze / Stun never tick on a corpse) → Poison ticks (4% MaxHp, min 1, duration −1, Status log) → a tick death clears the actor's statuses and returns (the caller checks end conditions at once) → Freeze skips (duration −1, log) else Stun skips (duration −1, log) → otherwise TurnStartOutcome.Act. Status ticks and skips draw NO RNG.</summary>
     internal static TurnStartOutcome ResolveTurnStart(
         List<Combatant> working,
         bool[] guarding,
@@ -416,7 +488,12 @@ public static class CombatEngine
             actor = working[index];
             DecrementStatus(actorStatuses, StatusEffectKind.Burn);
             log.Add(new BattleLogEntry(round, actor.Name, "Status",
-                $"{actor.Name} suffers {damage} burn damage"));
+                $"{actor.Name} suffers {damage} burn damage", ActorIndex: index, TargetIndexes: [index]));
+            if (actor.Hp <= 0)
+            {
+                actorStatuses.Clear();
+                return TurnStartOutcome.Died;
+            }
         }
 
         if (HasStatus(actorStatuses, StatusEffectKind.Poison))
@@ -426,7 +503,7 @@ public static class CombatEngine
             actor = working[index];
             DecrementStatus(actorStatuses, StatusEffectKind.Poison);
             log.Add(new BattleLogEntry(round, actor.Name, "Status",
-                $"{actor.Name} suffers {damage} poison damage"));
+                $"{actor.Name} suffers {damage} poison damage", ActorIndex: index, TargetIndexes: [index]));
         }
 
         if (actor.Hp <= 0)
@@ -439,7 +516,7 @@ public static class CombatEngine
         {
             DecrementStatus(actorStatuses, StatusEffectKind.Freeze);
             log.Add(new BattleLogEntry(round, actor.Name, "Status",
-                $"{actor.Name} is frozen and loses the turn"));
+                $"{actor.Name} is frozen and loses the turn", ActorIndex: index, TargetIndexes: [index]));
             return TurnStartOutcome.Skipped;
         }
 
@@ -447,7 +524,7 @@ public static class CombatEngine
         {
             DecrementStatus(actorStatuses, StatusEffectKind.Stun);
             log.Add(new BattleLogEntry(round, actor.Name, "Status",
-                $"{actor.Name} is stunned and loses the turn"));
+                $"{actor.Name} is stunned and loses the turn", ActorIndex: index, TargetIndexes: [index]));
             return TurnStartOutcome.Skipped;
         }
 
@@ -519,7 +596,7 @@ public static class CombatEngine
         if (!rng.Chance(hitChance))
         {
             log.Add(new BattleLogEntry(round, attacker.Name, BattleActionKind.Attack.ToString(),
-                $"{attacker.Name} attacks {target.Name}: MISS"));
+                $"{attacker.Name} attacks {target.Name}: MISS", ActorIndex: actorIndex, TargetIndexes: [targetIndex]));
             return;
         }
 
@@ -578,7 +655,8 @@ public static class CombatEngine
             detail += " CRITICAL!";
         }
 
-        log.Add(new BattleLogEntry(round, attacker.Name, BattleActionKind.Attack.ToString(), detail));
+        log.Add(new BattleLogEntry(round, attacker.Name, BattleActionKind.Attack.ToString(), detail,
+            ActorIndex: actorIndex, TargetIndexes: [targetIndex]));
     }
 
     /// <summary>Enumerates the affixes carried by combatant from its value-comparable id carrier (AffixId1 then AffixId2 — stack order); an un-affixed combatant yields nothing (empty — zero work, zero RNG).</summary>
@@ -735,6 +813,41 @@ public static class CombatEngine
         return ability;
     }
 
+    /// <summary>Validates the effect-side preconditions that the per-target loop would otherwise only discover mid-resolution — an unknown Target/Effect kind, a spell-Damage element with no resistance axis, or an unknown status kind in Statuses. All are checked before ResolveAbilityTargets and before any TP deduction or working-state mutation, so a corrupt ability definition fails atomically (the loop's own ElementalMitigationFactor / ResistAxis / Duration / StatusDisplayName throws are then unreachable). Draws no RNG.</summary>
+    private static void ValidateAbilityEffectPreconditions(AbilityDef ability)
+    {
+        if (!Enum.IsDefined(ability.Target))
+        {
+            throw new ArgumentOutOfRangeException(nameof(ability), $"Unknown ability target '{ability.Target}'.");
+        }
+
+        if (!Enum.IsDefined(ability.Effect))
+        {
+            throw new ArgumentOutOfRangeException(nameof(ability), $"Unknown ability effect '{ability.Effect}'.");
+        }
+
+        if (ability.Kind == AbilityKind.Spell
+            && ability.Effect == AbilityEffect.Damage
+            && ability.Element is not null
+            && ability.Element is not ("fire" or "ice" or "volt" or "holy" or "dark"))
+        {
+            throw new ArgumentException(
+                $"Unknown damage element '{ability.Element}' (spec §8.3 axes).", nameof(ability));
+        }
+
+        if (ability.Statuses is not null)
+        {
+            foreach (StatusApplication application in ability.Statuses)
+            {
+                if (!Enum.IsDefined(application.Kind))
+                {
+                    throw new ArgumentOutOfRangeException(nameof(ability),
+                        $"Unknown status effect kind '{application.Kind}'.");
+                }
+            }
+        }
+    }
+
     /// <summary>Resolves the working target indices of an ability at action start (docs/design/combat.md §5 target rules): Enemy = one living enemy named by TargetId or one seeded rng.Pick fallback; Ally = one living party member named by TargetId or the actor itself with NO RNG draw; Self = the actor; AllEnemies / AllAllies = living targets at action start in input order.</summary>
     private static List<int> ResolveAbilityTargets(
         SeededRng rng,
@@ -827,7 +940,7 @@ public static class CombatEngine
         }
     }
 
-    /// <summary>Resolves one Skill/Spell action (docs/design/combat.md §5) shared by Simulate and BattleSession: validate the ability → deduct TpCost before effects (never negative) → resolve targets → per target: damaging effects roll hit (Freeze zeros Eva) → crit on hit → physical or magical damage (spell = MDef power vs target MDef; element mitigated by the matching resistance axis; arcane element null unmitigated) → guard ×0.5 → FinalDamage floor → status applications in list order; heals scale MDef and cap at MaxHp with no RNG; Support applies statuses/guards/cleanse with no hit/crit.</summary>
+    /// <summary>Resolves one Skill/Spell action (docs/design/combat.md §5) shared by Simulate and BattleSession: validate the ability, its effect preconditions and its targets BEFORE any mutation (mirroring ResolveItem — a target-resolution throw, e.g. an Enemy pick over no living enemies, or an unknown target/effect/element/status kind, leaves Tp, Hp, statuses, guard flags and the log untouched) → deduct TpCost (never negative) → per target: damaging effects roll hit (Freeze zeros Eva) → crit on hit → physical or magical damage (spell = MDef power vs target MDef; element mitigated by the matching resistance axis; arcane element null unmitigated) → guard ×0.5 → FinalDamage floor → status applications in list order; heals scale MDef and cap at MaxHp with no RNG and log the ACTUAL capped delta (newHp − oldHp, "+0 HP" at full HP); Support applies statuses/guards/cleanse with no hit/crit.</summary>
     internal static void ResolveAbility(
         SeededRng rng,
         List<Combatant> working,
@@ -851,11 +964,18 @@ public static class CombatEngine
         }
 
         AbilityDef ability = ValidateAbility(actor, action);
+        ValidateAbilityEffectPreconditions(ability);
+
+        // Resolve targets BEFORE deducting TP or mutating anything: a throw
+        // here (unknown target kind, or an Enemy re-pick over no living
+        // enemies) must leave the paused turn exactly as it was, so a
+        // BattleSession caller can retry. Target resolution is the only
+        // RNG draw before the effects, and the TP deduction draws none, so
+        // reordering it after resolution does not change the draw order.
+        List<int> targets = ResolveAbilityTargets(rng, working, actorIndex, partyCount, ability.Target, action.TargetId);
 
         working[actorIndex] = actor with { Tp = actor.Tp - ability.TpCost };
-
-        List<int> targets = ResolveAbilityTargets(rng, working, actorIndex, partyCount, ability.Target, action.TargetId);
-        List<(string Name, string Result)> results = new(targets.Count);
+        List<(string Name, string Result, int TargetIndex)> results = new(targets.Count);
 
         foreach (int targetIndex in targets)
         {
@@ -938,11 +1058,13 @@ public static class CombatEngine
                     bool casterCursed = HasStatus(statuses[actorIndex], StatusEffectKind.Curse);
                     int amount = DamageModel.HealAmount(working[actorIndex], ability.PowerPercent, casterCursed);
                     Combatant healTarget = working[targetIndex];
-                    working[targetIndex] = healTarget with
-                    {
-                        Hp = Math.Min(healTarget.MaxHp, healTarget.Hp + amount),
-                    };
-                    tokens.Add($"+{amount} HP");
+                    int newHp = Math.Min(healTarget.MaxHp, healTarget.Hp + amount);
+                    working[targetIndex] = healTarget with { Hp = newHp };
+                    // Log the ACTUAL capped delta (newHp - oldHp), not the
+                    // uncapped amount: a target at MaxHp-1 logs "+1 HP" and
+                    // a full-HP target still logs "+0 HP" (zero-delta
+                    // tokens are kept — see ResolveItem/ResolveGuard).
+                    tokens.Add($"+{newHp - healTarget.Hp} HP");
                     if (working[targetIndex].Hp > 0)
                     {
                         ApplyAbilityStatuses(rng, working, statuses, targetIndex, ability, tokens);
@@ -972,17 +1094,14 @@ public static class CombatEngine
                 tokens.Add("cleansed");
             }
 
-            results.Add((targetName, string.Join(" ", tokens)));
+            results.Add((targetName, string.Join(" ", tokens), targetIndex));
         }
 
+        bool selfGuarded = false;
         if (ability.SelfGuard && working[actorIndex].Hp > 0)
         {
             guarding[actorIndex] = true;
-            if (results.Count > 0)
-            {
-                (string name, string result) = results[^1];
-                results[^1] = (name, result.Length > 0 ? result + " guarded" : "guarded");
-            }
+            selfGuarded = true;
         }
 
         string detail;
@@ -1000,10 +1119,25 @@ public static class CombatEngine
                 string.Join("; ", results.Select(r => $"{r.Name} {r.Result}"));
         }
 
-        log.Add(new BattleLogEntry(round, actor.Name, ability.Kind.ToString(), detail));
+        if (selfGuarded)
+        {
+            // Actor-side indication only: the guard belongs to the actor
+            // (guarding[actorIndex] above), not to the last target. Name the
+            // actor explicitly in a parenthetical suffix so the token cannot
+            // be read as part of a target's result segment; TargetIndexes
+            // stays parallel to the per-target segments, and the entry's
+            // ActorIndex carries the actor's identity.
+            detail += $" ({actor.Name} guarded)";
+        }
+
+        // TargetIndexes stays parallel to the Detail's per-target segments
+        // (results order == targets order), so a multi-target entry's segment
+        // k belongs to targets[k] even when target names repeat.
+        log.Add(new BattleLogEntry(round, actor.Name, ability.Kind.ToString(), detail,
+            ActorIndex: actorIndex, TargetIndexes: [.. targets]));
     }
 
-    /// <summary>Resolves one Item action shared by Simulate and BattleSession: validates the actor (player only), the item id (known catalog consumable with a ConsumableEffects row), the held stock and the ally target — all BEFORE mutating state, so an invalid use throws and leaves the paused turn and stock intact.</summary>
+    /// <summary>Resolves one Item action shared by Simulate and BattleSession: validates the actor (player only), the item id (known catalog consumable with a ConsumableEffects row), the held stock and the ally target — all BEFORE mutating state, so an invalid use throws and leaves the paused turn and stock intact. HP/TP restores log the ACTUAL capped delta (new − old, "+0 HP"/"+0 TP" at full) while consumption is unchanged.</summary>
     /// <exception cref="ArgumentException">The actor is not a player, the kind is not Item, ItemId is null / unknown / non-consumable / has no effect row, or TargetId does not name a living party member.</exception>
     /// <exception cref="InvalidOperationException">The actor's side holds no unit of the item.</exception>
     internal static void ResolveItem(
@@ -1072,21 +1206,22 @@ public static class CombatEngine
         if (effect.HealsHp)
         {
             int amount = effect.HealAmount(target.MaxHp);
-            working[targetIndex] = target with
-            {
-                Hp = Math.Min(target.MaxHp, target.Hp + amount),
-            };
-            tokens.Add($"+{amount} HP");
+            int newHp = Math.Min(target.MaxHp, target.Hp + amount);
+            working[targetIndex] = target with { Hp = newHp };
+            // Log the ACTUAL capped delta, not the uncapped amount; a
+            // full-HP target still logs "+0 HP" (zero-delta tokens are
+            // kept so the token shape and consumption stay unchanged).
+            tokens.Add($"+{newHp - target.Hp} HP");
         }
 
         if (effect.RestoreTp > 0)
         {
             Combatant current = working[targetIndex];
-            working[targetIndex] = current with
-            {
-                Tp = Math.Min(current.MaxTp, current.Tp + effect.RestoreTp),
-            };
-            tokens.Add($"+{effect.RestoreTp} TP");
+            int newTp = Math.Min(current.MaxTp, current.Tp + effect.RestoreTp);
+            working[targetIndex] = current with { Tp = newTp };
+            // Log the ACTUAL capped delta; a full-TP target still logs
+            // "+0 TP".
+            tokens.Add($"+{newTp - current.Tp} TP");
         }
 
         if (effect.CureStatuses is not null)
@@ -1112,7 +1247,8 @@ public static class CombatEngine
         }
 
         log.Add(new BattleLogEntry(round, actor.Name, BattleActionKind.Item.ToString(),
-            $"{actor.Name} uses {def.Name} on {target.Name}: {string.Join(" ", tokens)}"));
+            $"{actor.Name} uses {def.Name} on {target.Name}: {string.Join(" ", tokens)}",
+            ActorIndex: actorIndex, TargetIndexes: [targetIndex]));
     }
 
     /// <summary>Resolves the working index an Item action targets: a null TargetId targets the acting actor itself; otherwise the id must name a LIVING party member — an unknown, enemy or fallen id throws ArgumentException naming the id. Draws no RNG.</summary>
@@ -1171,7 +1307,7 @@ public static class CombatEngine
         _ => throw new ArgumentOutOfRangeException(nameof(kind), $"Unknown status effect kind '{kind}'."),
     };
 
-    /// <summary>Resolves one Guard action (§9 "damage reduction, TP regen"): the actor's engine-internal guard flag goes up — incoming damage × GuardMultiplier until the actor's NEXT action — and GuardTpGain Tp is added to the working copy, capped at MaxTp (placeholders, D7).</summary>
+    /// <summary>Resolves one Guard action (§9 "damage reduction, TP regen"): the actor's engine-internal guard flag goes up — incoming damage × GuardMultiplier until the actor's NEXT action — and GuardTpGain Tp is added to the working copy, capped at MaxTp (placeholders, D7); the log reports the ACTUAL capped delta (newTp − oldTp, "Tp +0" at full TP).</summary>
     internal static void ResolveGuard(
         List<Combatant> working,
         bool[] guarding,
@@ -1181,9 +1317,14 @@ public static class CombatEngine
     {
         Combatant actor = working[actorIndex];
         guarding[actorIndex] = true;
-        working[actorIndex] = actor with { Tp = Math.Min(actor.Tp + DamageModel.GuardTpGain, actor.MaxTp) };
+        int newTp = Math.Min(actor.Tp + DamageModel.GuardTpGain, actor.MaxTp);
+        working[actorIndex] = actor with { Tp = newTp };
+        // Log the ACTUAL capped delta (newTp - oldTp), not GuardTpGain: an
+        // actor at MaxTp-1 logs "Tp +1" and a full-TP actor still logs
+        // "Tp +0".
         log.Add(new BattleLogEntry(round, actor.Name, BattleActionKind.Guard.ToString(),
-            $"{actor.Name} guards: incoming damage halved, Tp +{DamageModel.GuardTpGain}"));
+            $"{actor.Name} guards: incoming damage halved, Tp +{newTp - actor.Tp}",
+            ActorIndex: actorIndex));
     }
 
     /// <summary>Resolves one Flee attempt (§9 "AGI-based chance; failure = lose turn"): a PARTY-LEVEL roll — the living party's average Agi against the living enemies' (chance clamped to [ChanceFloor, ChanceCeil]; a degenerate Agi pool ≤ 0 falls to the floor). Success returns true — the caller ends the battle with outcome Fled immediately; failure logs the spent turn (no other action this turn).</summary>
@@ -1206,12 +1347,12 @@ public static class CombatEngine
         if (rng.Chance(chance))
         {
             log.Add(new BattleLogEntry(round, actor.Name, BattleActionKind.Flee.ToString(),
-                $"{actor.Name}'s flee succeeds: the party escapes"));
+                $"{actor.Name}'s flee succeeds: the party escapes", ActorIndex: actorIndex));
             return true;
         }
 
         log.Add(new BattleLogEntry(round, actor.Name, BattleActionKind.Flee.ToString(),
-            $"{actor.Name}'s flee fails: the turn is spent"));
+            $"{actor.Name}'s flee fails: the turn is spent", ActorIndex: actorIndex));
         return false;
     }
 

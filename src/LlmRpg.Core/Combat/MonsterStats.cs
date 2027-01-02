@@ -5,8 +5,8 @@ namespace LlmRpg.Core.Combat;
 
 // Monster stats come from band archetypes (no per-species table), scaled
 // by dungeon level for HP/ATK/DEF only; other parameters are flat per band.
-// Bosses are one elite band-2 combatant with a bonus. Resistances follow
-// the theme's elemental hook.
+// Bosses are one elite band-2 combatant with a bonus; boss-roster minions
+// are band-2 without the bonus. Resistances follow the theme's elemental hook.
 
 /// <summary>Derives deterministic monster combatants from band archetypes scaled by dungeon level.</summary>
 public static class MonsterStats
@@ -113,6 +113,119 @@ public static class MonsterStats
                 Crt: archetype.Crt,
                 Resistances: resistances),
         ];
+    }
+
+    /// <summary>
+    /// Builds combatants from a persisted <see cref="PartyRoster"/>: the
+    /// band archetype resolves via the roster's TemplateId, and each member
+    /// contributes its stored name in slot order (ids
+    /// <c>{templateId}_{i}</c>, matching <see cref="ForParty"/> for a
+    /// species-cycled roster). A boss roster has exactly one IsBoss at
+    /// slot 0: slot 0 delegates to <see cref="ForBoss"/> (band-2 archetype
+    /// + boss bonus, id = the boss id), and any minions after it use the
+    /// band-2 archetype WITHOUT the boss bonus, IsBoss=false, with the
+    /// member's stored name and id <c>{templateId}_{i}</c>. Validation
+    /// throws, never clamps: at least one member; a boss roster has
+    /// exactly one IsBoss at slot 0; a non-boss roster has no boss members
+    /// and its size lies within the template's [MinSize, MaxSize].
+    /// </summary>
+    public static IReadOnlyList<Combatant> ForRoster(string themeId, PartyRoster roster, int dungeonLevel)
+    {
+        ArgumentNullException.ThrowIfNull(roster);
+        ArgumentNullException.ThrowIfNull(roster.Members);
+        if (roster.Members.Count < 1)
+        {
+            throw new ArgumentException(
+                $"Roster '{roster.InstanceId}' must have at least one member.", nameof(roster));
+        }
+
+        bool hasBoss = roster.Members.Any(m => m.IsBoss);
+        if (hasBoss)
+        {
+            if (!roster.Members[0].IsBoss || roster.Members.Count(m => m.IsBoss) != 1)
+            {
+                throw new ArgumentException(
+                    $"Boss roster '{roster.InstanceId}' must have exactly one IsBoss member at slot 0.",
+                    nameof(roster));
+            }
+            string bossId = roster.TemplateId.StartsWith("boss_", StringComparison.Ordinal)
+                ? roster.TemplateId["boss_".Length..]
+                : roster.TemplateId;
+            // Slot 0: band-2 + boss bonus (validates boss id and theme).
+            List<Combatant> bossMonsters = [.. ForBoss(themeId, bossId, dungeonLevel)];
+            if (roster.Members.Count == 1)
+            {
+                return bossMonsters;
+            }
+
+            // Minions: band-2 WITHOUT the boss bonus, species per roster member.
+            ThemeDef minionTheme = ThemeCatalog.ById(themeId);
+            BandArchetype minionArchetype = Band2;
+            CharacterResistances minionResistances = HookResistances(minionTheme.ElementalHook);
+            int minionHp = Scaled(minionArchetype.Hp, dungeonLevel);
+            int minionAtk = Scaled(minionArchetype.Atk, dungeonLevel);
+            int minionDef = Scaled(minionArchetype.Def, dungeonLevel);
+            for (int i = 1; i < roster.Members.Count; i++)
+            {
+                bossMonsters.Add(new Combatant(
+                    Id: $"{roster.TemplateId}_{i}",
+                    Name: roster.Members[i].Name,
+                    IsPlayer: false,
+                    IsBoss: false,
+                    Hp: minionHp,
+                    Tp: 0,
+                    MaxHp: minionHp,
+                    MaxTp: 0,
+                    Agi: minionArchetype.Agi,
+                    Atk: minionAtk,
+                    Def: minionDef,
+                    MDef: minionArchetype.MDef,
+                    Hit: minionArchetype.Hit,
+                    Eva: minionArchetype.Eva,
+                    Crt: minionArchetype.Crt,
+                    Resistances: minionResistances));
+            }
+            return bossMonsters;
+        }
+
+        ThemeDef theme = ThemeCatalog.ById(themeId);
+        (ThemeBand band, PartyDef party) = ResolveParty(theme, roster.TemplateId);
+        if (roster.Members.Count < party.MinSize || roster.Members.Count > party.MaxSize)
+        {
+            throw new ArgumentException(
+                $"Roster '{roster.InstanceId}' has {roster.Members.Count} members, outside template "
+                + $"'{party.Id}' bounds [{party.MinSize}, {party.MaxSize}].", nameof(roster));
+        }
+
+        BandArchetype archetype = ArchetypeFor(band.LevelBandIndex);
+        CharacterResistances resistances = HookResistances(theme.ElementalHook);
+        int hp = Scaled(archetype.Hp, dungeonLevel);
+        int atk = Scaled(archetype.Atk, dungeonLevel);
+        int def = Scaled(archetype.Def, dungeonLevel);
+
+        List<Combatant> monsters = new(roster.Members.Count);
+        for (int i = 0; i < roster.Members.Count; i++)
+        {
+            monsters.Add(new Combatant(
+                Id: $"{roster.TemplateId}_{i}",
+                Name: roster.Members[i].Name,
+                IsPlayer: false,
+                IsBoss: false,
+                Hp: hp,
+                Tp: 0,
+                MaxHp: hp,
+                MaxTp: 0,
+                Agi: archetype.Agi,
+                Atk: atk,
+                Def: def,
+                MDef: archetype.MDef,
+                Hit: archetype.Hit,
+                Eva: archetype.Eva,
+                Crt: archetype.Crt,
+                Resistances: resistances));
+        }
+
+        return monsters;
     }
 
     /// <summary>Finds the party in the theme's bands, or throws naming the id.</summary>

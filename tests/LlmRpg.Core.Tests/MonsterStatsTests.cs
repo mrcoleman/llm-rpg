@@ -38,6 +38,11 @@ public static class MonsterStatsTests
         InvalidSizeThrows();
         BandOrderingHoldsAtRetunedLevels();
         AllThemesPartiesAndBossesResolve();
+        ForRosterBuildsFromMembersInSlotOrder();
+        ForRosterSpeciesCyclingMatchesForParty();
+        ForRosterBossDelegatesToForBoss();
+        ForRosterBossWithMinionsUsesBand2WithoutBonus();
+        ForRosterValidationThrows();
     }
 
     private static void FromCharacterProjectsTheDerivedStats()
@@ -518,6 +523,152 @@ public static class MonsterStatsTests
         }
 
         Checks.Equal(36, bosses, "all 36 bosses resolve");
+    }
+
+    /// <summary>ForRoster uses each member's stored name in slot order and
+    /// <c>{templateId}_{i}</c> ids, with the template's band stats.</summary>
+    private static void ForRosterBuildsFromMembersInSlotOrder()
+    {
+        PartyRoster roster = new("f0_2_1", "crypt_band0_vermin", 10,
+            [new RosterMember("Ratling", false), new RosterMember("Cave Bat", false)]);
+        IReadOnlyList<Combatant> monsters = MonsterStats.ForRoster("crypt", roster, 10);
+        Checks.Equal(2, monsters.Count, "ForRoster: one combatant per member");
+        Checks.Equal("Ratling", monsters[0].Name, "ForRoster: slot 0 name from the member");
+        Checks.Equal("Cave Bat", monsters[1].Name, "ForRoster: slot 1 name from the member");
+        Checks.Equal("crypt_band0_vermin_0", monsters[0].Id, "ForRoster: slot 0 id");
+        Checks.Equal("crypt_band0_vermin_1", monsters[1].Id, "ForRoster: slot 1 id");
+        Checks.True(monsters.All(m => !m.IsBoss && !m.IsPlayer), "ForRoster: members are non-boss enemies");
+        // Band stats match the equivalent ForParty member.
+        Combatant reference = MonsterStats.ForParty("crypt", "crypt_band0_vermin", 10, 1)[0];
+        Checks.Equal(reference.Hp, monsters[0].Hp, "ForRoster: Hp matches the band archetype");
+        Checks.Equal(reference.Atk, monsters[0].Atk, "ForRoster: Atk matches the band archetype");
+        Checks.Equal(reference.Def, monsters[0].Def, "ForRoster: Def matches the band archetype");
+    }
+
+    /// <summary>A species-cycled roster (the generator's construction)
+    /// composes exactly like ForParty at the same size, for every party.</summary>
+    private static void ForRosterSpeciesCyclingMatchesForParty()
+    {
+        ForEachParty((theme, _, party) =>
+        {
+            foreach (int size in new[] { party.MinSize, party.MaxSize })
+            {
+                PartyRoster roster = new($"f0_1_1", party.Id, 10,
+                    Enumerable.Range(0, size).Select(i =>
+                        new RosterMember(party.Species[i % party.Species.Count], IsBoss: false)).ToArray());
+                IReadOnlyList<Combatant> fromRoster = MonsterStats.ForRoster(theme.Id, roster, 10);
+                IReadOnlyList<Combatant> fromParty = MonsterStats.ForParty(theme.Id, party.Id, 10, size);
+                string where = $"{theme.Id}/{party.Id}@size{size}";
+                Checks.Equal(fromParty.Count, fromRoster.Count, $"{where}: counts match");
+                for (int i = 0; i < fromParty.Count; i++)
+                {
+                    Checks.Equal(fromParty[i], fromRoster[i], $"{where}: combatant {i} matches ForParty");
+                }
+            }
+        });
+    }
+
+    /// <summary>A boss-only roster delegates to ForBoss (band-2 + bonus),
+    /// whether TemplateId carries the boss_ prefix or not.</summary>
+    private static void ForRosterBossDelegatesToForBoss()
+    {
+        foreach (BossDef boss in BossCatalog.All)
+        {
+            PartyRoster prefixed = new("f0_3_1", "boss_" + boss.Id, 12,
+                [new RosterMember(boss.Name, IsBoss: true)]);
+            Checks.Equal(MonsterStats.ForBoss(boss.ThemeId, boss.Id, 12)[0],
+                MonsterStats.ForRoster(boss.ThemeId, prefixed, 12)[0],
+                $"{boss.Id}: prefixed boss roster equals ForBoss");
+            PartyRoster bare = prefixed with { TemplateId = boss.Id };
+            Checks.Equal(MonsterStats.ForBoss(boss.ThemeId, boss.Id, 12)[0],
+                MonsterStats.ForRoster(boss.ThemeId, bare, 12)[0],
+                $"{boss.Id}: bare-id boss roster equals ForBoss");
+        }
+    }
+
+    /// <summary>ForRoster boss + minions: slot 0 is the ForBoss elite
+    /// (band-2 + boss bonus); minions are band-2 WITHOUT the bonus,
+    /// IsBoss=false, named per roster member (species cycling), with ids
+    /// <c>{templateId}_{i}</c>. Boss-only rosters still delegate to
+    /// ForBoss (see ForRosterBossDelegatesToForBoss).</summary>
+    private static void ForRosterBossWithMinionsUsesBand2WithoutBonus()
+    {
+        foreach (BossDef boss in BossCatalog.All.Where(b => b.MinionSpecies is { Count: > 0 } && b.MinionCountMax > 0))
+        {
+            // Max minions, species-cycled from slot 1.
+            IReadOnlyList<string> species = boss.MinionSpecies!;
+            var members = new List<RosterMember> { new(boss.Name, IsBoss: true) };
+            for (int i = 0; i < boss.MinionCountMax; i++)
+            {
+                members.Add(new RosterMember(species[i % species.Count], IsBoss: false));
+            }
+            PartyRoster roster = new("f0_3_1", "boss_" + boss.Id, 12, members);
+            IReadOnlyList<Combatant> monsters = MonsterStats.ForRoster(boss.ThemeId, roster, 12);
+            string where = $"{boss.Id} boss+minions";
+            Checks.Equal(members.Count, monsters.Count, $"{where}: one combatant per member");
+            Checks.Equal(MonsterStats.ForBoss(boss.ThemeId, boss.Id, 12)[0], monsters[0],
+                $"{where}: slot 0 equals ForBoss (band-2 + bonus)");
+            Checks.True(monsters[0].IsBoss, $"{where}: slot 0 is the boss");
+
+            // Reference band-2 stats without bonus: a band-2 party member.
+            PartyDef band2Party = ThemeCatalog.ById(boss.ThemeId).Bands
+                .First(b => b.LevelBandIndex == 2).Parties[0];
+            Combatant band2Ref = MonsterStats.ForParty(boss.ThemeId, band2Party.Id, 12, 1)[0];
+            for (int i = 1; i < monsters.Count; i++)
+            {
+                Checks.True(!monsters[i].IsBoss && !monsters[i].IsPlayer, $"{where}: minion {i} is a non-boss enemy");
+                Checks.Equal(members[i].Name, monsters[i].Name, $"{where}: minion {i} name from the roster member");
+                Checks.Equal($"boss_{boss.Id}_{i}", monsters[i].Id, $"{where}: minion {i} id");
+                Checks.Equal(band2Ref.Hp, monsters[i].Hp, $"{where}: minion {i} Hp is band-2 without bonus");
+                Checks.Equal(band2Ref.Atk, monsters[i].Atk, $"{where}: minion {i} Atk is band-2 without bonus");
+                Checks.Equal(band2Ref.Def, monsters[i].Def, $"{where}: minion {i} Def is band-2 without bonus");
+                Checks.True(monsters[i].Hp < monsters[0].Hp && monsters[i].Atk < monsters[0].Atk
+                    && monsters[i].Def < monsters[0].Def,
+                    $"{where}: minion {i} is weaker than the bonus-carrying boss");
+            }
+        }
+    }
+
+    /// <summary>ForRoster validation is validate-and-throw: empty members,
+    /// out-of-bounds sizes, a boss flag outside slot 0 / duplicated, and
+    /// unknown templates / themes. A boss roster WITH minions is valid
+    /// (Phase 2) and is covered by
+    /// ForRosterBossWithMinionsUsesBand2WithoutBonus.</summary>
+    private static void ForRosterValidationThrows()
+    {
+        PartyDef template = ThemeCatalog.ById("crypt").Bands
+            .SelectMany(b => b.Parties).First(p => p.Id == "crypt_band0_vermin");
+        RosterMember Member(string name = "Ratling", bool boss = false) => new(name, boss);
+
+        Checks.True(Throws<ArgumentException>(() => MonsterStats.ForRoster("crypt",
+            new PartyRoster("f0_0_0", template.Id, 10, []), 10)), "ForRoster: empty roster throws");
+        Checks.True(Throws<ArgumentException>(() => MonsterStats.ForRoster("crypt",
+            new PartyRoster("f0_0_0", template.Id, 10,
+                Enumerable.Range(0, template.MinSize - 1).Select(_ => Member()).ToArray()), 10)),
+            "ForRoster: below MinSize throws");
+        Checks.True(Throws<ArgumentException>(() => MonsterStats.ForRoster("crypt",
+            new PartyRoster("f0_0_0", template.Id, 10,
+                Enumerable.Range(0, template.MaxSize + 1).Select(_ => Member()).ToArray()), 10)),
+            "ForRoster: above MaxSize throws");
+        Checks.True(Throws<ArgumentException>(() => MonsterStats.ForRoster("crypt",
+            new PartyRoster("f0_0_0", template.Id, 10, [Member(), Member(boss: true)]), 10)),
+            "ForRoster: IsBoss outside slot 0 throws");
+        Checks.True(Throws<ArgumentException>(() => MonsterStats.ForRoster("crypt",
+            new PartyRoster("f0_0_0", template.Id, 10, [Member(boss: true), Member(boss: true)]), 10)),
+            "ForRoster: two boss members throws");
+        // A boss roster with a minion is valid in Phase 2 (no throw).
+        IReadOnlyList<Combatant> withMinion = MonsterStats.ForRoster("crypt",
+            new PartyRoster("f0_0_0", "boss_skeleton_warlord", 10,
+                [new RosterMember("Skeleton Warlord", IsBoss: true), Member("skeleton_warrior")]), 10);
+        Checks.Equal(2, withMinion.Count, "ForRoster: boss roster with a minion composes both");
+        Checks.True(withMinion[0].IsBoss && !withMinion[1].IsBoss,
+            "ForRoster: boss roster with a minion keeps exactly one boss at slot 0");
+        Checks.True(Throws<ArgumentException>(() => MonsterStats.ForRoster("crypt",
+            new PartyRoster("f0_0_0", "no_such_party", 10, [Member(), Member()]), 10)),
+            "ForRoster: unknown template throws");
+        Checks.True(Throws<KeyNotFoundException>(() => MonsterStats.ForRoster("no_such_theme",
+            new PartyRoster("f0_0_0", template.Id, 10, [Member(), Member()]), 10)),
+            "ForRoster: unknown theme throws KeyNotFoundException");
     }
 
     /// <summary>

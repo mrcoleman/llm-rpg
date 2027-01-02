@@ -19,6 +19,11 @@ namespace LlmRpg.Core.Models;
 /// Successful steps since the last random encounter; 0 on spawn and after
 /// one fires. Documents written before the field existed deserialize to 0.
 /// </param>
+/// <param name="NextEncounterPoolIndex">
+/// Index into the dungeon's encounter pool for the next random encounter;
+/// advanced modulo the pool length. Documents written before the field
+/// existed deserialize to 0.
+/// </param>
 public record DungeonState(
     [property: JsonPropertyName("version")] int Version,
     [property: JsonPropertyName("dungeon_id")] string DungeonId,
@@ -33,7 +38,8 @@ public record DungeonState(
     [property: JsonPropertyName("cleared_cells")] IReadOnlyList<string> ClearedCells,
     [property: JsonPropertyName("flags")] IReadOnlyList<string> Flags,
     [property: JsonPropertyName("encounter_interval")] int EncounterInterval = 0,
-    [property: JsonPropertyName("steps_since_encounter")] int StepsSinceEncounter = 0)
+    [property: JsonPropertyName("steps_since_encounter")] int StepsSinceEncounter = 0,
+    [property: JsonPropertyName("next_encounter_pool_index")] int NextEncounterPoolIndex = 0)
 {
     private const int SpawnFacing = 2; // South
 

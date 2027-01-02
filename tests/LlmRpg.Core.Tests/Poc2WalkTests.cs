@@ -10,8 +10,12 @@ namespace LlmRpg.Core.Tests;
 // §21.2 POC-2 acceptance gate (T4.1) — headless end-to-end acceptance over
 // seeded campaigns (DungeonRunner + WalkTour). Seed 4242 → campaign_00001092
 // (dg_crypt_01, 3-floor crypt — the primary scenario seed); seed 5153 →
-// campaign_00001421 (2-floor crypt whose lone 'T' is the odd leftover that
-// pairs destination-only with the entrance). Tile data is probe-pinned.
+// campaign_00001421 (2-floor crypt whose two 'T' cells pair with each
+// other). Tile data is probe-pinned; the Phase 1 monster-party roster size
+// draw shifts later dead-end feature draws, and the ≥8 monster-party
+// guarantee fill (per-floor minimum on a dedicated stream) shifts the
+// layout again, so pins were re-probed after both changes (generation
+// semantics unchanged — only draw order / fill cells grew).
 
 /// <summary>
 /// §21.2 acceptance scenarios: movement/collision, floor transitions, tile
@@ -24,8 +28,8 @@ public sealed class Poc2WalkTests
     private const long WalkSeed = 4242;
 
     /// <summary>Secondary seed → campaign_00001421: a 2-floor crypt whose
-    /// single 'T' cell is the odd leftover pairing with the entrance.</summary>
-    private const long OddLeftoverSeed = 5153;
+    /// two 'T' cells pair with each other.</summary>
+    private const long PairedTeleportSeed = 5153;
 
     private const string CampaignName = "POC 2 Walk Acceptance";
 
@@ -43,6 +47,7 @@ public sealed class Poc2WalkTests
         DeterminismSameSeedSamePolicy();
         TravelableRuleExcludesHiddenQuestDungeons();
         WorldJsonFlagMergeIsUnionAndIdempotent();
+        PairedTeleportWarpsBetweenPads();
         OddLeftoverTeleportWarpsToTheEntrance();
         RefinedTravelableRulePostedSideQuestStaysTravelable();
     }
@@ -76,17 +81,18 @@ public sealed class Poc2WalkTests
 
             Checks.Equal(TileCode.Entrance, floor0.Get(23, 10), "floor 0 'E' at (23,10)");
             Checks.Equal(TileCode.MonsterSpawn, floor0.Get(0, 0), "floor 0 'M' at (0,0)");
-            Checks.Equal(TileCode.MonsterSpawn, floor0.Get(13, 14), "floor 0 'M' at (13,14)");
+            Checks.Equal(TileCode.MonsterSpawn, floor0.Get(10, 17), "floor 0 'M' at (10,17)");
+            Checks.Equal(TileCode.Chest, floor0.Get(13, 14), "floor 0 'C' at (13,14)");
             Checks.Equal(TileCode.StairsDown, floor0.Get(4, 18), "floor 0 'N' at (4,18)");
             Checks.Equal(TileCode.Exit, floor0.Get(1, 21), "floor 0 'X' at (1,21)");
             Grid floor1 = ParseFloor(dungeon, 1);
             Checks.Equal(TileCode.Chest, floor1.Get(13, 9), "floor 1 'C' at (13,9)");
             Checks.Equal(TileCode.LockedDoor, floor1.Get(16, 14), "floor 1 'D' at (16,14)");
-            Checks.Equal(TileCode.Teleport, floor1.Get(6, 17), "floor 1 'T' at (6,17)");
+            Checks.Equal(TileCode.Teleport, floor1.Get(7, 17), "floor 1 'T' at (7,17)");
             Checks.Equal(TileCode.StairsUp, floor1.Get(18, 21), "floor 1 'U' at (18,21)");
             Grid floor2 = ParseFloor(dungeon, 2);
-            Checks.Equal(TileCode.Chest, floor2.Get(22, 6), "floor 2 'C' at (22,6)");
-            Checks.Equal(TileCode.LockedDoor, floor2.Get(6, 14), "floor 2 'D' at (6,14)");
+            Checks.Equal(TileCode.MonsterSpawn, floor2.Get(22, 6), "floor 2 'M' at (22,6)");
+            Checks.Equal(TileCode.Teleport, floor2.Get(6, 14), "floor 2 'T' at (6,14)");
             Checks.Equal(TileCode.MonsterSpawn, floor2.Get(17, 0), "floor 2 'M' at (17,0)");
             Checks.Equal(TileCode.Teleport, floor2.Get(23, 12), "floor 2 'T' at (23,12)");
 
@@ -273,7 +279,7 @@ public sealed class Poc2WalkTests
     /// Item 2 — floor transitions pinned to the probe's arrival cells
     /// (N→U: floor 0 (4,18) → floor 1's first row-major 'U' (18,21); U→N the
     /// mirror), plus a full greedy tour visiting every floor with the
-    /// probe-pinned totals (357 steps, 15 targets, 3 flags).
+    /// probe-pinned totals (472 steps, 20 targets, 3 flags).
     /// </summary>
     private static void FloorTransitionsArriveExactAndFullTourVisitsEveryFloor()
     {
@@ -380,7 +386,7 @@ public sealed class Poc2WalkTests
             // A flag-bearing teleport target is covered when every placed flag
             // fired; every other target when its cell key is visited.
             IReadOnlyList<(int Floor, int X, int Y)> targets = WalkTour.CollectTargets(tourRunner.Dungeon);
-            Checks.Equal(15, targets.Count, "full tour: the tour collects 15 targets");
+            Checks.Equal(21, targets.Count, "full tour: the tour collects 21 targets (incl. the barkeep poi)");
             int uncovered = 0;
             foreach ((int floor, int x, int y) in targets)
             {
@@ -404,11 +410,15 @@ public sealed class Poc2WalkTests
 
             Checks.Equal(0, uncovered, "full tour: every target is covered");
 
-            // Probe-pinned totals (post-T2.2: the barkeep chest adds a 3rd target/chest/flag).
-            Checks.Equal(357, tourRunner.State.StepsTaken, "full tour: StepsTaken is 357");
-            Checks.Equal(3, tourRunner.State.OpenedChests.Count, "full tour: OpenedChests holds 3");
-            Checks.Equal(2, tourRunner.State.UnlockedDoors.Count, "full tour: UnlockedDoors holds 2");
-            Checks.Equal(3, tourRunner.State.ClearedCells.Count, "full tour: ClearedCells holds 3");
+            // Probe-pinned totals (post-T2.2: the barkeep chest adds a target/chest/flag;
+            // re-pinned after the Phase 1 roster size draw and the ≥8
+            // monster-party guarantee fill shifted the dead-end feature
+            // layout — 9 monsters, 1 door, 3 teleports, 2 chests; the
+            // barkeep chest is now floor 1's (13,9) chest itself).
+            Checks.Equal(472, tourRunner.State.StepsTaken, "full tour: StepsTaken is 472");
+            Checks.Equal(2, tourRunner.State.OpenedChests.Count, "full tour: OpenedChests holds 2");
+            Checks.Equal(1, tourRunner.State.UnlockedDoors.Count, "full tour: UnlockedDoors holds 1");
+            Checks.Equal(9, tourRunner.State.ClearedCells.Count, "full tour: ClearedCells holds 9");
             Checks.Equal(3, tourRunner.State.Flags.Count, "full tour: exactly three flags fired");
             Checks.True(tourRunner.State.Flags.Contains("slain_crypt_warden")
                     && tourRunner.State.Flags.Contains("barkeeps_lost_locket")
@@ -418,48 +428,52 @@ public sealed class Poc2WalkTests
                     .SequenceEqual(new[] { "barkeeps_lost_locket", "opened_crypt_vault", "slain_crypt_warden" }),
                 "full tour: the fired flags set-equal {slain_crypt_warden, barkeeps_lost_locket, opened_crypt_vault}");
             Checks.Equal(1, tourRunner.FloorIndex, "full tour: the run ends on floor 1");
-            Checks.Equal((6, 17), tourRunner.Position, "full tour: the run ends at (6,17) — the last warp's arrival");
+            Checks.Equal((7, 17), tourRunner.Position, "full tour: the run ends at (7,17) — the last warp's arrival");
 
             // Probe-pinned transcript counts (lines are byte-stable across roots).
-            Checks.Equal(3, CountEventLines(transcript, TileEventKind.ChestOpened),
-                "full tour: the transcript holds 3 ChestOpened lines");
-            Checks.Equal(3, CountEventLines(transcript, TileEventKind.MonsterMarker),
-                "full tour: the transcript holds 3 MonsterMarker lines");
-            Checks.Equal(3, CountEventLines(transcript, TileEventKind.SimulatedVictory),
-                "full tour: the transcript holds 3 SimulatedVictory lines");
+            Checks.Equal(2, CountEventLines(transcript, TileEventKind.ChestOpened),
+                "full tour: the transcript holds 2 ChestOpened lines");
+            Checks.Equal(9, CountEventLines(transcript, TileEventKind.MonsterMarker),
+                "full tour: the transcript holds 9 MonsterMarker lines");
+            Checks.Equal(9, CountEventLines(transcript, TileEventKind.SimulatedVictory),
+                "full tour: the transcript holds 9 SimulatedVictory lines");
             Checks.Equal(3, CountEventLines(transcript, TileEventKind.ExitReached),
                 "full tour: the transcript holds 3 ExitReached lines");
-            Checks.Equal(2, CountEventLines(transcript, TileEventKind.DoorLocked),
-                "full tour: the transcript holds 2 DoorLocked lines");
-            Checks.Equal(2, CountEventLines(transcript, TileEventKind.DoorUnlocked),
-                "full tour: the transcript holds 2 DoorUnlocked lines");
-            Checks.Equal(2, CountEventLines(transcript, TileEventKind.Teleported),
-                "full tour: the transcript holds 2 Teleported lines");
+            Checks.Equal(1, CountEventLines(transcript, TileEventKind.DoorLocked),
+                "full tour: the transcript holds 1 DoorLocked line");
+            Checks.Equal(1, CountEventLines(transcript, TileEventKind.DoorUnlocked),
+                "full tour: the transcript holds 1 DoorUnlocked line");
+            Checks.Equal(3, CountEventLines(transcript, TileEventKind.Teleported),
+                "full tour: the transcript holds 3 Teleported lines");
             Checks.Equal(3, CountEventLines(transcript, TileEventKind.FlagSet),
                 "full tour: the transcript holds 3 FlagSet lines");
-            Checks.Equal(3, CountEventLines(transcript, TileEventKind.FloorChanged),
-                "full tour: the transcript holds 3 FloorChanged lines");
+            Checks.Equal(9, CountEventLines(transcript, TileEventKind.FloorChanged),
+                "full tour: the transcript holds 9 FloorChanged lines");
             Checks.True(transcript.Any(l => l.Contains("FloorChanged — floor 0 -> floor 1", StringComparison.Ordinal)),
                 "full tour: the transcript carries the \"floor 0 -> floor 1\" transition");
             Checks.True(transcript.Any(l => l.Contains("FloorChanged — floor 1 -> floor 2", StringComparison.Ordinal)),
                 "full tour: the transcript carries the \"floor 1 -> floor 2\" transition");
 
-            // Chest names resolve through ItemCatalog (D6). The floor-1 chest
-            // pin widened to a gear piece after the M14 D14-5 pool merge
-            // (owner-approved; draw order unchanged).
-            Checks.Equal("Wooden Shield", ResolveChestItemName(dungeon, 1, 13, 9),
-                "full tour: floor 1's chest resolves to \"Wooden Shield\"");
-            Checks.Equal("Bone Dust", ResolveChestItemName(dungeon, 2, 22, 6),
-                "full tour: floor 2's chest resolves to \"Bone Dust\"");
-            Checks.Equal("Minor Healing Herb", ResolveChestItemName(dungeon, 1, 11, 0),
-                "full tour: the barkeep chest (floor 1 (11,0)) resolves to \"Minor Healing Herb\"");
+            // Chest names resolve through ItemCatalog (D6). The barkeep's
+            // chest-purpose placement now lands on floor 1's (13,9) chest
+            // itself (re-probed after the ≥8 guarantee fill), so that one
+            // chest is both floor 1's chest and the barkeep chest.
+            Checks.Equal("Minor Healing Herb", ResolveChestItemName(dungeon, 1, 13, 9),
+                "full tour: floor 1's chest resolves to \"Minor Healing Herb\"");
+            Checks.Equal("Leather Cap", ResolveChestItemName(dungeon, 0, 13, 14),
+                "full tour: floor 0's chest resolves to \"Leather Cap\"");
+            FlagPlacement barkeepFlag = dungeon.Flags.Single(f => f.Name == "barkeeps_lost_locket");
+            Checks.Equal((1, 13, 9), (barkeepFlag.Floor, barkeepFlag.X, barkeepFlag.Y),
+                "full tour: the barkeep chest placement sits on floor 1's chest (13,9)");
+            Checks.Equal("Minor Healing Herb", ResolveChestItemName(dungeon, barkeepFlag.Floor, barkeepFlag.X, barkeepFlag.Y),
+                "full tour: the barkeep chest resolves to \"Minor Healing Herb\"");
             string floor1ChestName = ResolveChestItemName(dungeon, 1, 13, 9);
-            string boneDustName = ResolveChestItemName(dungeon, 2, 22, 6);
-            string barkeepChestName = ResolveChestItemName(dungeon, 1, 11, 0);
+            string floor0ChestName = ResolveChestItemName(dungeon, 0, 13, 14);
+            string barkeepChestName = ResolveChestItemName(dungeon, barkeepFlag.Floor, barkeepFlag.X, barkeepFlag.Y);
             Checks.True(transcript.Any(l => l.Contains($": ChestOpened — {floor1ChestName}", StringComparison.Ordinal)),
                 "full tour: a ChestOpened line carries floor 1's chest display name");
-            Checks.True(transcript.Any(l => l.Contains($": ChestOpened — {boneDustName}", StringComparison.Ordinal)),
-                "full tour: a ChestOpened line carries floor 2's chest display name");
+            Checks.True(transcript.Any(l => l.Contains($": ChestOpened — {floor0ChestName}", StringComparison.Ordinal)),
+                "full tour: a ChestOpened line carries floor 0's chest display name");
             Checks.True(transcript.Any(l => l.Contains($": ChestOpened — {barkeepChestName}", StringComparison.Ordinal)),
                 "full tour: a ChestOpened line carries the barkeep chest's display name");
         }
@@ -472,10 +486,10 @@ public sealed class Poc2WalkTests
 
     /// <summary>
     /// Item 3 — tile events on seed 4242, each run from a positioned runner
-    /// at probe-pinned coordinates: chest opens once (no flag at (13,9)),
-    /// teleport fires its flag + warps to the seeded partner (2,23,12), the
-    /// monster marker clears via SimulateVictory, the exit re-fires on
-    /// re-step.
+    /// at probe-pinned coordinates: chest opens once and fires the barkeep
+    /// flag at (13,9), teleport fires its flag + warps to the seeded partner
+    /// (2,23,12) from (1,7,17), the monster marker clears via
+    /// SimulateVictory, the exit re-fires on re-step.
     /// </summary>
     private static void TileEventsFireOnceWithPinnedDetails()
     {
@@ -497,17 +511,20 @@ public sealed class Poc2WalkTests
                 StepResult result = runner.Move(Direction.West);
                 Checks.Equal(StepResult.Moved, result, "chest: stepping onto floor 1's 'C' (13,9) moves");
                 IReadOnlyList<TileEvent> events = runner.DrainEvents();
-                Checks.Equal(1, events.Count, "chest: the opening emits exactly one event");
-                Checks.True(events.Count == 1 && events[0].Kind == TileEventKind.ChestOpened
-                        && events[0].Detail == chalkName,
-                    $"chest: the single event is ChestOpened with the display name \"{chalkName}\"");
+                Checks.Equal(2, events.Count, "chest: the opening emits exactly two events");
+                Checks.True(events.Count == 2
+                        && events[0].Kind == TileEventKind.ChestOpened && events[0].Detail == chalkName
+                        && events[1].Kind == TileEventKind.FlagSet && events[1].Detail == "barkeeps_lost_locket",
+                    $"chest: the events are [ChestOpened \"{chalkName}\", FlagSet barkeeps_lost_locket] "
+                    + "in that order (the barkeep's chest-purpose placement sits on (13,9) itself)");
                 Checks.True(runner.State.OpenedChests.Contains(DungeonCells.CellKey(1, 13, 9)),
                     "chest: the cell key joins OpenedChests");
                 Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(1, 13, 9)),
                     "chest: the cell key joins Visited");
-                Checks.Equal(0, events.Count(e => e.Kind == TileEventKind.FlagSet),
-                    "chest: NO flag fires ((13,9) carries no placement — the barkeep's "
-                    + "chest-purpose placement sits at (11,0))");
+                Checks.Equal(1, events.Count(e => e.Kind == TileEventKind.FlagSet),
+                    "chest: exactly one flag fires (barkeeps_lost_locket on (13,9))");
+                Checks.True(runner.State.Flags.Contains("barkeeps_lost_locket"),
+                    "chest: barkeeps_lost_locket fired");
 
                 // Re-step: off and back on — silent (D6: an opened chest never re-fires).
                 StepResult off = runner.Move(Direction.East);
@@ -525,30 +542,30 @@ public sealed class Poc2WalkTests
                 var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
                 {
                     FloorIndex = 1,
-                    X = 6, // the probe-pinned approach cell (6,16), moving South onto the pad
-                    Y = 16,
+                    X = 8, // the probe-pinned approach cell (8,17), moving West onto the pad
+                    Y = 17,
                     Facing = (int)Direction.West,
                 });
                 runner.DrainEvents();
                 int stepsBefore = runner.State.StepsTaken;
 
-                StepResult result = runner.Move(Direction.South);
-                Checks.Equal(StepResult.Moved, result, "teleport: stepping onto floor 1's 'T' (6,17) moves");
+                StepResult result = runner.Move(Direction.West);
+                Checks.Equal(StepResult.Moved, result, "teleport: stepping onto floor 1's 'T' (7,17) moves");
                 IReadOnlyList<TileEvent> events = runner.DrainEvents();
                 Checks.Equal(2, events.Count, "teleport: the pad step emits exactly two events");
                 Checks.True(events.Count == 2
                         && events[0].Kind == TileEventKind.FlagSet && events[0].Detail == "slain_crypt_warden"
                         && events[1].Kind == TileEventKind.Teleported
-                        && events[1].Detail == "teleport 1:6,17 -> 2:23,12",
-                    "teleport: the events are [FlagSet slain_crypt_warden, Teleported \"teleport 1:6,17 -> 2:23,12\"] "
+                        && events[1].Detail == "teleport 1:7,17 -> 2:23,12",
+                    "teleport: the events are [FlagSet slain_crypt_warden, Teleported \"teleport 1:7,17 -> 2:23,12\"] "
                     + "in that order (the flag fires on the SOURCE cell, before the warp)");
                 Checks.Equal(2, runner.FloorIndex, "teleport: the warp lands on floor 2");
                 Checks.Equal((23, 12), runner.Position, "teleport: the warp lands on the seeded partner (23,12)");
-                Checks.Equal(Direction.South, runner.Facing,
+                Checks.Equal(Direction.West, runner.Facing,
                     "teleport: facing preserved — the move set it and the warp never touches it");
                 Checks.Equal(stepsBefore + 1, runner.State.StepsTaken,
                     "teleport: StepsTaken incremented once (the warp counts no extra step)");
-                Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(1, 6, 17)),
+                Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(1, 7, 17)),
                     "teleport: the source pad cell key joins Visited");
                 Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(2, 23, 12)),
                     "teleport: the partner cell key joins Visited");
@@ -566,10 +583,10 @@ public sealed class Poc2WalkTests
                         && backEvents[0].Kind == TileEventKind.FlagSet
                         && backEvents[0].Detail == "opened_crypt_vault"
                         && backEvents[1].Kind == TileEventKind.Teleported
-                        && backEvents[1].Detail == "teleport 2:23,12 -> 1:6,17",
-                    "teleport partner: the events are [FlagSet opened_crypt_vault, Teleported \"teleport 2:23,12 -> 1:6,17\"]");
+                        && backEvents[1].Detail == "teleport 2:23,12 -> 1:7,17",
+                    "teleport partner: the events are [FlagSet opened_crypt_vault, Teleported \"teleport 2:23,12 -> 1:7,17\"]");
                 Checks.Equal(1, runner.FloorIndex, "teleport partner: the warp lands back on floor 1");
-                Checks.Equal((6, 17), runner.Position, "teleport partner: the warp lands on the floor-1 pad");
+                Checks.Equal((7, 17), runner.Position, "teleport partner: the warp lands on the floor-1 pad");
                 Checks.Equal(2, runner.State.Flags.Count, "teleport partner: both teleport flags fired");
             }
 
@@ -577,21 +594,22 @@ public sealed class Poc2WalkTests
                 var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
                 {
                     FloorIndex = 1,
-                    X = 6,
-                    Y = 16,
+                    X = 8,
+                    Y = 17,
                     Facing = (int)Direction.West,
                     Flags = ["slain_crypt_warden"],
                 });
                 runner.DrainEvents();
 
-                StepResult result = runner.Move(Direction.South);
+                StepResult result = runner.Move(Direction.West);
                 Checks.Equal(StepResult.Moved, result, "pre-fired: stepping onto the pad moves");
                 IReadOnlyList<TileEvent> events = runner.DrainEvents();
                 Checks.Equal(1, events.Count, "pre-fired: only the warp event fires");
                 Checks.True(events.Count == 1 && events[0].Kind == TileEventKind.Teleported
-                        && events[0].Detail == "teleport 1:6,17 -> 2:23,12",
+                        && events[0].Detail == "teleport 1:7,17 -> 2:23,12",
                     "pre-fired: the Teleported event fires (the warp is not once-only)");
                 Checks.Equal(2, runner.FloorIndex, "pre-fired: the warp still lands on floor 2");
+                Checks.Equal((23, 12), runner.Position, "pre-fired: the warp still lands on the partner (23,12)");
                 Checks.True(runner.State.Flags.SequenceEqual(new[] { "slain_crypt_warden" }),
                     "pre-fired: no FlagSet re-fires — Flags stay exactly the pre-set list "
                     + "(the warp arrival on the partner cell fires nothing)");
@@ -601,13 +619,13 @@ public sealed class Poc2WalkTests
                 var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
                 {
                     FloorIndex = 0,
-                    X = 14, // the probe-pinned approach cell (14,14), moving West onto the 'M'
-                    Y = 14,
+                    X = 10, // the probe-pinned approach cell (10,18), moving North onto the 'M'
+                    Y = 18,
                 });
                 runner.DrainEvents();
 
-                StepResult result = runner.Move(Direction.West);
-                Checks.Equal(StepResult.Moved, result, "monster: stepping onto floor 0's 'M' (13,14) moves");
+                StepResult result = runner.Move(Direction.North);
+                Checks.Equal(StepResult.Moved, result, "monster: stepping onto floor 0's 'M' (10,17) moves");
                 IReadOnlyList<TileEvent> events = runner.DrainEvents();
                 Checks.Equal(1, events.Count, "monster: the marker emits exactly one event");
                 Checks.True(events.Count == 1 && events[0].Kind == TileEventKind.MonsterMarker
@@ -622,16 +640,16 @@ public sealed class Poc2WalkTests
                 IReadOnlyList<TileEvent> winEvents = runner.DrainEvents();
                 Checks.Equal(1, winEvents.Count, "monster: the victory emits exactly one event");
                 Checks.True(winEvents.Count == 1 && winEvents[0].Kind == TileEventKind.SimulatedVictory
-                        && winEvents[0].Detail == "simulated victory at 0:13,14",
-                    "monster: the single event is SimulatedVictory \"simulated victory at 0:13,14\" "
+                        && winEvents[0].Detail == "simulated victory at 0:10,17",
+                    "monster: the single event is SimulatedVictory \"simulated victory at 0:10,17\" "
                     + "(no flag — this dungeon carries no monster-purpose placement)");
-                Checks.True(runner.State.ClearedCells.Contains(DungeonCells.CellKey(0, 13, 14)),
+                Checks.True(runner.State.ClearedCells.Contains(DungeonCells.CellKey(0, 10, 17)),
                     "monster: the cell key joins ClearedCells");
 
-                StepResult off = runner.Move(Direction.East);
+                StepResult off = runner.Move(Direction.South);
                 Checks.Equal(StepResult.Moved, off, "monster re-step: stepping off the cleared cell moves");
                 runner.DrainEvents();
-                StepResult back = runner.Move(Direction.West);
+                StepResult back = runner.Move(Direction.North);
                 Checks.Equal(StepResult.Moved, back, "monster re-step: stepping back onto the cleared cell moves");
                 Checks.Equal(0, runner.DrainEvents().Count,
                     "monster re-step: the cleared cell re-fires nothing (D7 guard)");
@@ -904,7 +922,7 @@ public sealed class Poc2WalkTests
 
         // Seed 5153: the same M9 rule picks its arc quest 0's dungeon first —
         // the only entry (side dungeons locked while posted).
-        Fixture fx2 = CreateFixture(OddLeftoverSeed);
+        Fixture fx2 = CreateFixture(PairedTeleportSeed);
         try
         {
             WorldState world = fx2.Repo.ReadWorld(fx2.CampaignId);
@@ -1013,15 +1031,17 @@ public sealed class Poc2WalkTests
 
 
     /// <summary>
-    /// Seed 5153 (campaign_00001421): the dungeon carries ONE 'T' cell —
-    /// (0,23,12) — so the D4 pairing makes it the odd leftover warping
-    /// destination-only to floor 0's first 'E' (0,11). Checks identity,
-    /// tile coordinates, the two flag placements (recovered_chalice + the
-    /// barkeep's), the warp mechanics, 'E' inertness, and the full tour.
+    /// Seed 5153 (campaign_00001421): the dungeon carries TWO 'T' cells —
+    /// (0,22,12) and (0,6,19) — so the D4 pairing warps each pad to the
+    /// other (the Phase 1 roster size draw turned the former lone pad into
+    /// a pair; the odd-leftover-to-entrance case is no longer generated
+    /// here). Checks identity, tile coordinates, the two flag placements
+    /// (recovered_chalice + the barkeep's), the warp mechanics, 'E'
+    /// inertness, and the full tour.
     /// </summary>
-    private static void OddLeftoverTeleportWarpsToTheEntrance()
+    private static void PairedTeleportWarpsBetweenPads()
     {
-        Fixture fx = CreateFixture(OddLeftoverSeed);
+        Fixture fx = CreateFixture(PairedTeleportSeed);
         try
         {
             DungeonFile dungeon = fx.Repo.ReadDungeon(fx.CampaignId, fx.TravelableDungeonId);
@@ -1040,54 +1060,59 @@ public sealed class Poc2WalkTests
             Checks.Equal(24, floor1.Width, "floor 1 is 24 wide");
             Checks.Equal(24, floor1.Height, "floor 1 is 24 tall");
 
-            Checks.Equal(TileCode.LockedDoor, floor0.Get(5, 21), "floor 0 'D' at (5,21)");
-            Checks.Equal(TileCode.Chest, floor0.Get(6, 19), "floor 0 'C' at (6,19)");
+            Checks.Equal(TileCode.Chest, floor0.Get(5, 21), "floor 0 'C' at (5,21) — the barkeep chest overrides the former 'D' dead end");
+            Checks.Equal(TileCode.Teleport, floor0.Get(6, 19), "floor 0 'T' at (6,19)");
             Checks.Equal(TileCode.StairsDown, floor0.Get(14, 13), "floor 0 'N' at (14,13)");
-            Checks.Equal(TileCode.Teleport, floor0.Get(23, 12), "floor 0 'T' at (23,12)");
+            Checks.Equal(TileCode.Teleport, floor0.Get(22, 12), "floor 0 'T' at (22,12)");
             Checks.Equal(TileCode.MonsterSpawn, floor0.Get(21, 7), "floor 0 'M' at (21,7)");
             Checks.Equal(TileCode.Entrance, floor0.Get(0, 11), "floor 0 'E' at (0,11)");
             Checks.Equal(TileCode.Exit, floor0.Get(15, 14), "floor 0 'X' at (15,14)");
-            Checks.Equal(TileCode.LockedDoor, floor1.Get(23, 16), "floor 1 'D' at (23,16)");
+            Checks.Equal(TileCode.MonsterSpawn, floor1.Get(23, 16), "floor 1 'M' at (23,16)");
+            Checks.Equal(TileCode.MonsterSpawn, floor1.Get(9, 0), "floor 1 'M' at (9,0) — kept as a monster_party (the ≥8 guarantee)");
             Checks.Equal(TileCode.StairsUp, floor1.Get(11, 21), "floor 1 'U' at (11,21)");
             Checks.Equal(TileCode.MonsterSpawn, floor1.Get(23, 7), "floor 1 'M' at (23,7)");
             Checks.Equal(TileCode.MonsterSpawn, floor1.Get(14, 15), "floor 1 'M' at (14,15)");
             Checks.Equal(TileCode.Exit, floor1.Get(14, 19), "floor 1 'X' at (14,19)");
 
-            // ONE 'T' cell only — the odd leftover; floor 0's first 'E' is the destination.
+            // TWO 'T' cells — they pair with each other (no odd leftover).
             List<(int Floor, int X, int Y)> cells = CollectTeleportCells(dungeon);
-            Checks.Equal(1, cells.Count, "the campaign carries exactly one 'T' cell");
-            Checks.True(cells.Count == 1 && cells[0] == (0, 23, 12),
-                "the single 'T' cell is (0,23,12)");
+            Checks.Equal(2, cells.Count, "the campaign carries exactly two 'T' cells");
+            Checks.True(cells.Contains((0, 22, 12)) && cells.Contains((0, 6, 19)),
+                "the 'T' cells are (0,22,12) and (0,6,19)");
             (int x, int y)? entrance = FindFirstTile(floor0, TileCode.Entrance);
             Checks.True(entrance is not null && entrance.Value == (0, 11),
                 "floor 0's first 'E' (row-major) is (0,11)");
 
-            // The reproduced D4 pairing: leftover ↔ entrance, destination-only.
+            // The reproduced D4 pairing: the two pads pair with each other.
             var pairs = ReproduceD4Pairs(dungeon);
             Checks.Equal(1, pairs.Count, "the reproduced pairing has exactly one pair");
-            Checks.True(pairs.Count == 1 && pairs[0] == ((0, 23, 12), (0, 0, 11)),
-                "the pair is (0,23,12) <-> (0,0,11) — the leftover warps to the entrance");
+            Checks.True(pairs.Count == 1
+                    && new HashSet<(int Floor, int X, int Y)> { pairs[0].A, pairs[0].B }
+                        .SetEquals(new[] { (0, 22, 12), (0, 6, 19) }),
+                "the pair is (0,22,12) <-> (0,6,19) — the pads warp to each other");
 
-            // Two flag placements (T2.2/D9): quest 1's pad flag + the barkeep's chest flag.
-            Checks.Equal(2, dungeon.Flags.Count, "the campaign file carries exactly two flag placements");
+            // Three flag placements (T2.2/D9): quest 1's pad flag + the barkeep's chest and poi flags.
+            Checks.Equal(3, dungeon.Flags.Count, "the campaign file carries exactly three flag placements");
+            FlagPlacement poi = dungeon.Flags.First(p => p.Name == "barkeeps_lost_locket_poi");
+            Checks.Equal("poi", poi.Purpose, "the barkeep poi flag is poi-purpose");
             FlagPlacement pad = dungeon.Flags.First(p => p.Name == "recovered_chalice");
             Checks.Equal("recovered_chalice", pad.Name, "the pad flag is recovered_chalice");
             Checks.Equal("teleport", pad.Purpose, "the pad flag is teleport-purpose");
             Checks.Equal(0, pad.Floor, "the pad flag sits on floor 0");
-            Checks.Equal(23, pad.X, "the pad flag sits at x 23");
+            Checks.Equal(22, pad.X, "the pad flag sits at x 22");
             Checks.Equal(12, pad.Y, "the pad flag sits at y 12");
             Checks.True(pad.PartyId is null, "the pad flag carries no party id");
             FlagPlacement barkeep = dungeon.Flags.First(p => p.Name == "barkeeps_lost_locket");
             Checks.Equal("chest", barkeep.Purpose, "the barkeep flag is chest-purpose");
-            Checks.Equal(1, barkeep.Floor, "the barkeep flag sits on floor 1");
-            Checks.Equal(9, barkeep.X, "the barkeep flag sits at x 9");
-            Checks.Equal(0, barkeep.Y, "the barkeep flag sits at y 0");
+            Checks.Equal(0, barkeep.Floor, "the barkeep flag sits on floor 0");
+            Checks.Equal(5, barkeep.X, "the barkeep flag sits at x 5");
+            Checks.Equal(21, barkeep.Y, "the barkeep flag sits at y 21");
             Checks.True(barkeep.PartyId is null, "the barkeep flag carries no party id");
 
             var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
             {
                 FloorIndex = 0,
-                X = 23,
+                X = 22,
                 Y = 11,
                 Facing = (int)Direction.West,
             });
@@ -1095,26 +1120,26 @@ public sealed class Poc2WalkTests
             int stepsBefore = runner.State.StepsTaken;
 
             StepResult result = runner.Move(Direction.South);
-            Checks.Equal(StepResult.Moved, result, "odd leftover: stepping onto the 'T' cell moves");
+            Checks.Equal(StepResult.Moved, result, "paired teleport: stepping onto the 'T' cell moves");
             IReadOnlyList<TileEvent> events = runner.DrainEvents();
-            Checks.Equal(2, events.Count, "odd leftover: the pad step emits exactly two events");
+            Checks.Equal(2, events.Count, "paired teleport: the pad step emits exactly two events");
             Checks.True(events.Count == 2
                     && events[0].Kind == TileEventKind.FlagSet && events[0].Detail == "recovered_chalice"
                     && events[1].Kind == TileEventKind.Teleported
-                    && events[1].Detail == "teleport 0:23,12 -> 0:0,11",
-                "odd leftover: the events are [FlagSet recovered_chalice, Teleported \"teleport 0:23,12 -> 0:0,11\"]");
-            Checks.Equal(0, runner.FloorIndex, "odd leftover: the warp stays on floor 0");
-            Checks.Equal((0, 11), runner.Position, "odd leftover: the warp lands on the entrance (0,11)");
+                    && events[1].Detail == "teleport 0:22,12 -> 0:6,19",
+                "paired teleport: the events are [FlagSet recovered_chalice, Teleported \"teleport 0:22,12 -> 0:6,19\"]");
+            Checks.Equal(0, runner.FloorIndex, "paired teleport: the warp stays on floor 0");
+            Checks.Equal((6, 19), runner.Position, "paired teleport: the warp lands on the partner pad (6,19)");
             Checks.Equal(Direction.South, runner.Facing,
-                "odd leftover: facing preserved — the move set it and the warp never touches it");
+                "paired teleport: facing preserved — the move set it and the warp never touches it");
             Checks.Equal(stepsBefore + 1, runner.State.StepsTaken,
-                "odd leftover: StepsTaken incremented once (the warp counts no extra step)");
-            Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(0, 23, 12)),
-                "odd leftover: the pad cell key joins Visited");
-            Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(0, 0, 11)),
-                "odd leftover: the entrance cell key is visited");
+                "paired teleport: StepsTaken incremented once (the warp counts no extra step)");
+            Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(0, 22, 12)),
+                "paired teleport: the pad cell key joins Visited");
+            Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(0, 6, 19)),
+                "paired teleport: the partner pad cell key is visited");
             Checks.True(runner.State.Flags.Contains("recovered_chalice"),
-                "odd leftover: recovered_chalice fired");
+                "paired teleport: recovered_chalice fired");
 
             // E-inertness: stepping onto 'E' fires nothing — the entrance is
             // a warp destination only (D4).
@@ -1152,25 +1177,113 @@ public sealed class Poc2WalkTests
 
             Checks.True(visitedFloors.SetEquals(new[] { 0, 1 }),
                 "5153 tour: the visited floors are {0, 1}");
-            Checks.Equal(2, tourRunner.State.OpenedChests.Count, "5153 tour: OpenedChests holds 2");
-            Checks.Equal(2, tourRunner.State.UnlockedDoors.Count, "5153 tour: UnlockedDoors holds 2");
-            Checks.Equal(3, tourRunner.State.ClearedCells.Count, "5153 tour: ClearedCells holds 3");
-            Checks.True(tourRunner.State.Flags.SequenceEqual(new[] { "recovered_chalice", "barkeeps_lost_locket" }),
-                "5153 tour: the fired flags are recovered_chalice then barkeeps_lost_locket (probe fire order)");
-            Checks.Equal(1, CountEventLines(transcript, TileEventKind.Teleported),
-                "5153 tour: the transcript holds 1 Teleported line");
+            Checks.Equal(15, WalkTour.CollectTargets(tourRunner.Dungeon).Count, "5153 tour: the tour collects 15 targets (incl. the barkeep poi)");
+            Checks.Equal(329, tourRunner.State.StepsTaken, "5153 tour: StepsTaken is 329");
+            Checks.Equal(1, tourRunner.State.OpenedChests.Count, "5153 tour: OpenedChests holds 1");
+            Checks.Equal(0, tourRunner.State.UnlockedDoors.Count, "5153 tour: UnlockedDoors holds 0 (the former 'D' cell is now the chest)");
+            Checks.Equal(8, tourRunner.State.ClearedCells.Count, "5153 tour: ClearedCells holds 8 (floor 1's (9,0) party is kept)");
+            Checks.True(tourRunner.State.Flags.SequenceEqual(new[] { "barkeeps_lost_locket", "recovered_chalice" }),
+                "5153 tour: the fired flags are barkeeps_lost_locket then recovered_chalice (probe fire order)");
+            Checks.Equal(2, CountEventLines(transcript, TileEventKind.Teleported),
+                "5153 tour: the transcript holds 2 Teleported lines");
             Checks.Equal(2, CountEventLines(transcript, TileEventKind.FlagSet),
                 "5153 tour: the transcript holds 2 FlagSet lines");
             Checks.Equal(1, CountEventLines(transcript, TileEventKind.FloorChanged),
                 "5153 tour: the transcript holds 1 FloorChanged line");
             Checks.Equal(1, tourRunner.FloorIndex, "5153 tour: the run ends on floor 1");
             Checks.Equal((23, 16), tourRunner.Position,
-                "5153 tour: the run ends at (23,16) — the last door crossing");
+                "5153 tour: the run ends at (23,16) — the last monster target");
         }
         finally
         {
             CleanupTempRoot(fx.Root);
         }
+    }
+
+
+    /// <summary>
+    /// D4 odd leftover (synthetic): a dungeon with exactly ONE 'T' cell
+    /// pairs it destination-only with floor 0's first 'E' — stepping on the
+    /// pad fires its teleport flag and warps to the entrance, while stepping
+    /// onto 'E' itself fires nothing. No generated seed in the current
+    /// layout has a lone 'T', so the pairing is exercised directly on a
+    /// hand-built file instead of a probe pin.
+    /// </summary>
+    private static void OddLeftoverTeleportWarpsToTheEntrance()
+    {
+        var dungeon = new DungeonFile(
+            Id: "dg_synthetic_odd",
+            Name: "Synthetic Odd Leftover",
+            ThemeId: "crypt",
+            Level: 1,
+            Seed: 99,
+            EncounterRate: 0,
+            CreatedDay: 1,
+            Status: "accessible",
+            Floors:
+            [
+                new FloorFile(
+                    Index: 0,
+                    Width: 5,
+                    Height: 5,
+                    Tiles: "#####\n#E..#\n#...#\n#..T#\n#####",
+                    Features: []),
+            ],
+            Flags:
+            [
+                new FlagPlacement("leftover_flag", "teleport", 0, 3, 3, null),
+            ]);
+
+        var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
+        {
+            X = 3, // approach cell (3,2), moving South onto the lone 'T'
+            Y = 2,
+            Facing = (int)Direction.West,
+        });
+        runner.DrainEvents();
+        int stepsBefore = runner.State.StepsTaken;
+
+        StepResult result = runner.Move(Direction.South);
+        Checks.Equal(StepResult.Moved, result, "odd leftover: stepping onto the lone 'T' moves");
+        IReadOnlyList<TileEvent> events = runner.DrainEvents();
+        Checks.Equal(2, events.Count, "odd leftover: the pad step emits exactly two events");
+        Checks.True(events.Count == 2
+                && events[0].Kind == TileEventKind.FlagSet && events[0].Detail == "leftover_flag"
+                && events[1].Kind == TileEventKind.Teleported
+                && events[1].Detail == "teleport 0:3,3 -> 0:1,1",
+            "odd leftover: the events are [FlagSet leftover_flag, Teleported \"teleport 0:3,3 -> 0:1,1\"]");
+        Checks.Equal(0, runner.FloorIndex, "odd leftover: the warp stays on floor 0");
+        Checks.Equal((1, 1), runner.Position, "odd leftover: the warp lands on the entrance (1,1)");
+        Checks.Equal(Direction.South, runner.Facing,
+            "odd leftover: facing preserved — the move set it and the warp never touches it");
+        Checks.Equal(stepsBefore + 1, runner.State.StepsTaken,
+            "odd leftover: StepsTaken incremented once (the warp counts no extra step)");
+        Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(0, 3, 3)),
+            "odd leftover: the pad cell key joins Visited");
+        Checks.True(runner.State.Visited.Contains(DungeonCells.CellKey(0, 1, 1)),
+            "odd leftover: the entrance cell key is visited");
+        Checks.True(runner.State.Flags.Contains("leftover_flag"),
+            "odd leftover: leftover_flag fired");
+
+        // E-inertness: stepping onto 'E' fires nothing — the entrance is a
+        // warp destination only (D4).
+        var entranceRunner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon) with
+        {
+            X = 1, // approach cell (1,2), moving North onto 'E'
+            Y = 2,
+        });
+        entranceRunner.DrainEvents();
+        int entranceSteps = entranceRunner.State.StepsTaken;
+
+        StepResult ontoE = entranceRunner.Move(Direction.North);
+        Checks.Equal(StepResult.Moved, ontoE, "E-inertness: stepping onto 'E' moves");
+        Checks.Equal(0, entranceRunner.DrainEvents().Count,
+            "E-inertness: stepping onto 'E' fires zero events (destination-only — D4)");
+        Checks.Equal((1, 1), entranceRunner.Position, "E-inertness: the party stands on 'E'");
+        Checks.Equal(entranceSteps + 1, entranceRunner.State.StepsTaken,
+            "E-inertness: StepsTaken incremented once");
+        Checks.Equal(0, entranceRunner.State.Flags.Count,
+            "E-inertness: no flag fires on 'E'");
     }
 
 
@@ -1755,7 +1868,14 @@ public sealed class Poc2WalkTests
             return OpPhase.Skipped;
         }
 
-        (int X, int Y)? stairsCell = stairsCells.FirstOrDefault(cell => cell != runner.Position);
+        // Value-tuple FirstOrDefault would return (0,0) when standing on
+        // the only stairs cell — search explicitly so that case falls
+        // through to leave-and-reenter below.
+        (int X, int Y)? stairsCell = null;
+        foreach ((int X, int Y) cell in stairsCells)
+        {
+            if (cell != runner.Position) { stairsCell = cell; break; }
+        }
         if (stairsCell is (int sx, int sy))
         {
             IReadOnlyList<Direction>? path =

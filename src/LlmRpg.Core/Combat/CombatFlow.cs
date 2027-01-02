@@ -31,7 +31,7 @@ public static class CombatFlow
 {
     /// <summary>Runs one battle end-to-end: load the persisted party + inventory, project the ACTIVE members into combatants (the guild reserves sit out), build the enemy party via MonsterStats.ForParty, simulate with CombatEngine.Simulate under the placeholder always-attack policy, then delegate the outcome resolution, FinalState overlay and persistence verbatim to (an interactive BattleSession reuses the exact same branch).</summary>
     /// <exception cref="ArgumentNullException">repo is null (the ThrowIfNull idiom).</exception>
-    /// <exception cref="ArgumentException">campaignId is bad (the repository guard), or partyId does not belong to themeId, or size &lt; 1 (the MonsterStats guards — the message names the offending id/value).</exception>
+    /// <exception cref="ArgumentException">campaignId is bad (the repository guard), or partyId does not belong to themeId, or size &lt; 1 (the MonsterStats guards — the message names the offending id/value), or a combatant Id repeats across the projected party and the generated enemies (CombatEngine.Simulate's uniqueness invariant — the message names the duplicate).</exception>
     /// <exception cref="KeyNotFoundException">Unknown themeId — ThemeCatalog.ById's exception propagates.</exception>
     /// <exception cref="FileNotFoundException">The campaign's party.json or inventory.json is missing (the repository reader's documented behavior).</exception>
     /// <exception cref="ArgumentOutOfRangeException">dungeonLevel is &lt; 1 on the victory path (CombatRewards.ForVictory's guard).</exception>
@@ -163,15 +163,23 @@ public static class CombatFlow
         return count;
     }
 
-    /// <summary>Overlays the engine's FinalState Hp/Tp onto the active members: each member is mapped to its combatant snapshot BY Id (robust — the FinalState order is Party-then-Enemies, so the first active.Count entries correspond to the members in order, and the roster ids are unique). The persisted Hp is CLAMPED to Math.Max(0, Hp) — the engine's dead = Hp ≤ 0 may overshoot below 0 and a fallen member persists Hp 0 (the card's defeat note; D8); Tp persists as-is.</summary>
-    /// <exception cref="InvalidOperationException">The snapshot carries no combatant for a member's Id — impossible in practice (the engine snapshots EVERY combatant), thrown loudly if it ever happens (the codebase's state-violation idiom).</exception>
+    /// <summary>Overlays the engine's FinalState Hp/Tp onto the active members: each member is mapped to its combatant snapshot BY Id (robust — the FinalState order is Party-then-Enemies, so the first active.Count entries correspond to the members in order, and the roster ids are unique). The persisted Hp is CLAMPED to Math.Max(0, Hp) — the engine's dead = Hp ≤ 0 may overshoot below 0 and a fallen member persists Hp 0 (the card's defeat note; D8); Tp persists as-is. Production FinalStates come from Simulate / BattleSession, which enforce unique Ids at battle construction; ResolveOutcome is also public, so a hand-built FinalState carrying two snapshots for one member's Id is rejected here rather than silently overlaying the first match.</summary>
+    /// <exception cref="InvalidOperationException">The snapshot carries no combatant for a member's Id — impossible in practice (the engine snapshots EVERY combatant), thrown loudly if it ever happens (the codebase's state-violation idiom) — or it carries more than one combatant for a member's Id (a duplicate-Id FinalState bypassing battle construction).</exception>
     private static List<Character> OverlayFinalStatePools(
         IReadOnlyList<Character> active, IReadOnlyList<Combatant> finalState)
     {
         var updated = new List<Character>(active.Count);
         foreach (Character member in active)
         {
-            Combatant? snapshot = finalState.FirstOrDefault(c => c.Id == member.Id);
+            List<Combatant> matches = [.. finalState.Where(c => c.Id == member.Id)];
+            if (matches.Count > 1)
+            {
+                throw new InvalidOperationException(
+                    $"The FinalState snapshot carries {matches.Count} combatants for '{member.Id}' — "
+                    + "combatant Ids must be unique, so this is a bug (or a hand-built result bypassing battle construction).");
+            }
+
+            Combatant? snapshot = matches.Count == 1 ? matches[0] : null;
             if (snapshot is null)
             {
                 throw new InvalidOperationException(

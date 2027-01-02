@@ -32,6 +32,8 @@ public static class AffixesTests
         ThemeWeightingFavorsMatchingThemes();
         TempestIsReachableOnEveryV1Theme();
         StatAndResistanceTransformsArePure();
+        ApplySetsAffixIdCarriersAndEngineSeesThem();
+        StoredIdsResolveAndApplyByIds();
         BonusLootIsDeterministicAndMonotonic();
         PresentationDataIsComplete();
         InvalidInputsThrowNamingThem();
@@ -564,12 +566,145 @@ public static class AffixesTests
         Checks.Equal(fixtureSnapshot, fixture, "the input combatant is never mutated");
         Checks.Equal(resistancesBefore, fixture.Resistances, "the input resistances are never mutated");
 
-        Checks.Equal(baseCombatant, Affixes.Apply(baseCombatant, [Row("enraged")]),
-            "the enraged row applies no unconditional stats (the conditional buff is a descriptor)");
-        Checks.Equal(baseCombatant, Affixes.Apply(baseCombatant, [Row("venomous")]),
-            "the venomous row applies no unconditional stats");
-        Checks.Equal(baseCombatant, Affixes.Apply(baseCombatant, [Row("cursed")]),
-            "the cursed row applies no unconditional stats");
+        // Descriptor-only rows apply no unconditional stats; the only delta
+        // vs the base is the AffixId1 carrier Apply now sets (pinned in
+        // ApplySetsAffixIdCarriersAndEngineSeesThem).
+        foreach (string id in new[] { "enraged", "venomous", "cursed" })
+        {
+            Combatant applied = Affixes.Apply(baseCombatant, [Row(id)]);
+            Checks.Equal(baseCombatant, applied with { AffixId1 = null, AffixId2 = null },
+                $"the '{id}' row applies no unconditional stats (the conditional/hook effect is a descriptor)");
+            Checks.Equal(id, applied.AffixId1, $"the '{id}' row sets AffixId1");
+            Checks.True(applied.AffixId2 is null, $"the '{id}' row leaves AffixId2 null");
+        }
+    }
+
+    /// <summary>Apply sets the engine-readable AffixId1/AffixId2 carriers
+    /// itself (issue #4): input order → AffixId1 then AffixId2, capped at
+    /// two (extra affixes still fold stats but get no carrier), empty/single
+    /// inputs clear the other carrier. End-to-end: an Apply-only Venomous
+    /// monster poisons through the CombatEngine with no manual id
+    /// re-attach.</summary>
+    private static void ApplySetsAffixIdCarriersAndEngineSeesThem()
+    {
+        Combatant fixture = new(
+            Id: "fixture", Name: "Fixture", IsPlayer: false, IsBoss: false,
+            Hp: 50, Tp: 0, MaxHp: 50, MaxTp: 0,
+            Agi: 7, Atk: 20, Def: 10, MDef: 4, Hit: 65, Eva: 8, Crt: 5,
+            Resistances: CharacterResistances.None);
+
+        // One affix → AffixId1 only.
+        Combatant one = Affixes.Apply(fixture, [Row("venomous")]);
+        Checks.Equal("venomous", one.AffixId1, "Apply with one affix sets AffixId1");
+        Checks.True(one.AffixId2 is null, "Apply with one affix leaves AffixId2 null");
+
+        // Two affixes → both, in input order (reversed input reverses carriers).
+        Combatant two = Affixes.Apply(fixture, [Row("venomous"), Row("armored")]);
+        Checks.Equal("venomous", two.AffixId1, "Apply with two affixes sets AffixId1 from position 0");
+        Checks.Equal("armored", two.AffixId2, "Apply with two affixes sets AffixId2 from position 1");
+        Combatant reversed = Affixes.Apply(fixture, [Row("armored"), Row("venomous")]);
+        Checks.Equal("armored", reversed.AffixId1, "carrier order follows input order (reversed)");
+        Checks.Equal("venomous", reversed.AffixId2, "carrier order follows input order (reversed)");
+
+        // >2 affixes → carriers cap at the first two, but stats still fold
+        // ALL inputs (unchanged folding: brute Hp + armored Def both apply).
+        Combatant three = Affixes.Apply(fixture, [Row("venomous"), Row("armored"), Row("brute")]);
+        Checks.Equal("venomous", three.AffixId1, "Apply with >2 affixes caps AffixId1 at position 0");
+        Checks.Equal("armored", three.AffixId2, "Apply with >2 affixes caps AffixId2 at position 1 (third affix has no carrier)");
+        Checks.Equal(fixture.MaxHp + (int)Math.Round(
+                fixture.MaxHp * (double)Row("brute").Stats.HpPercent / 100.0, MidpointRounding.AwayFromZero),
+            three.MaxHp, "Apply with >2 affixes still folds the third affix's stats");
+        Checks.Equal(fixture.Def + (int)Math.Round(
+                fixture.Def * (double)Row("armored").Stats.DefPercent / 100.0, MidpointRounding.AwayFromZero),
+            three.Def, "Apply with >2 affixes still folds the second affix's stats");
+
+        // Empty / single inputs clear stale pre-existing carriers.
+        Combatant stale = fixture with { AffixId1 = "cursed", AffixId2 = "armored" };
+        Combatant cleared = Affixes.Apply(stale, []);
+        Checks.True(cleared.AffixId1 is null && cleared.AffixId2 is null,
+            "Apply with an empty stack clears pre-existing carriers");
+        Combatant single = Affixes.Apply(stale, [Row("venomous")]);
+        Checks.Equal("venomous", single.AffixId1, "Apply with one affix overwrites a stale AffixId1");
+        Checks.True(single.AffixId2 is null, "Apply with one affix clears a stale AffixId2");
+
+        // End-to-end, Apply-only: no manual `with { AffixId1 = ... }` anywhere.
+        // Venomous Poison has BaseChance 1.0 and no resist axis, so a landed
+        // hit must poison the party member.
+        Combatant enemyPlain = new(
+            Id: "enemy", Name: "enemy", IsPlayer: false, IsBoss: false,
+            Hp: 200, Tp: 0, MaxHp: 200, MaxTp: 0,
+            Agi: 100, Atk: 5, Def: 0, MDef: 0, Hit: 100, Eva: 0, Crt: 0,
+            Resistances: CharacterResistances.None);
+        Combatant partyPlain = new(
+            Id: "party", Name: "party", IsPlayer: true, IsBoss: false,
+            Hp: 1000, Tp: 0, MaxHp: 1000, MaxTp: 0,
+            Agi: 0, Atk: 1, Def: 0, MDef: 0, Hit: 100, Eva: 0, Crt: 0,
+            Resistances: CharacterResistances.None);
+
+        bool sawPoisonHit = false;
+        for (long seed = 1; seed <= 100 && !sawPoisonHit; seed++)
+        {
+            Combatant venomous = Affixes.Apply(enemyPlain, [Row("venomous")]);
+            Checks.Equal("venomous", venomous.AffixId1, "the Apply-only monster carries venomous (no manual re-attach)");
+            var session = new BattleSession(new BattleRequest(seed, [partyPlain], [venomous]));
+            IReadOnlyList<BattleLogEntry> turn = session.DrainNewEntries();
+            bool landed = turn.Any(e => e.ActorName == "enemy"
+                && e.Detail.Contains("damage", StringComparison.Ordinal));
+            if (!landed)
+            {
+                Checks.True(session.StatusesOf("party").Count == 0,
+                    $"seed {seed}: a missed Apply-only Venomous attack applies no status");
+                continue;
+            }
+
+            sawPoisonHit = true;
+            Checks.True(session.StatusesOf("party").Any(s => s.Kind == StatusEffectKind.Poison),
+                $"seed {seed}: a landed Apply-only Venomous hit applies Poison — the engine reads the carrier Apply set");
+        }
+
+        Checks.True(sawPoisonHit, "the Apply-only Venomous scan observed a landed hit");
+    }
+
+    /// <summary>Phase 4 stored-id helpers: <see cref="Affixes.RollIds"/>
+    /// returns exactly the ids of <see cref="Affixes.Roll"/> for the same
+    /// inputs (empty, never null, for unmodified spawns);
+    /// <see cref="Affixes.ResolveIds"/> round-trips those ids in order,
+    /// resolves null/empty to empty and skips unknown ids;
+    /// <see cref="Affixes.ApplyByIds"/> equals Apply over the resolved
+    /// defs and clears carriers for a null/empty list.</summary>
+    private static void StoredIdsResolveAndApplyByIds()
+    {
+        foreach (AffixSpawnClass spawnClass in Enum.GetValues<AffixSpawnClass>())
+        {
+            IReadOnlyList<string> ids = Affixes.RollIds("ember", SampleCampaignSeed, 7, spawnClass);
+            Checks.NotNull(ids, $"RollIds ({spawnClass}) is never null");
+            Checks.True(ids.SequenceEqual(
+                    Affixes.Roll("ember", SampleCampaignSeed, 7, spawnClass).Select(a => a.Id)),
+                $"RollIds ({spawnClass}) matches Roll's ids in order");
+            Checks.True(Affixes.ResolveIds(ids).Select(a => a.Id).SequenceEqual(ids),
+                $"ResolveIds round-trips RollIds ({spawnClass})");
+        }
+
+        Checks.Equal(0, Affixes.ResolveIds(null).Count, "ResolveIds(null) is empty");
+        Checks.Equal(0, Affixes.ResolveIds([]).Count, "ResolveIds(empty) is empty");
+        Checks.True(Affixes.ResolveIds(["venomous", "no_such_affix", "armored"])
+                .Select(a => a.Id).SequenceEqual(["venomous", "armored"]),
+            "ResolveIds skips unknown ids, preserving order");
+
+        Combatant fixture = new(
+            Id: "fixture", Name: "Fixture", IsPlayer: false, IsBoss: false,
+            Hp: 50, Tp: 0, MaxHp: 50, MaxTp: 0,
+            Agi: 7, Atk: 20, Def: 10, MDef: 4, Hit: 65, Eva: 8, Crt: 5,
+            Resistances: CharacterResistances.None);
+        Checks.Equal(Affixes.Apply(fixture, [Row("venomous"), Row("armored")]),
+            Affixes.ApplyByIds(fixture, ["venomous", "armored"]),
+            "ApplyByIds equals Apply over the resolved defs");
+        Combatant cleared = Affixes.ApplyByIds(fixture with { AffixId1 = "cursed" }, []);
+        Checks.True(cleared.AffixId1 is null && cleared.AffixId2 is null,
+            "ApplyByIds with an empty list clears stale carriers");
+        Checks.Equal(fixture with { AffixId1 = null, AffixId2 = null },
+            Affixes.ApplyByIds(fixture, null),
+            "ApplyByIds with null ids leaves stats untouched and clears carriers");
     }
 
     /// <summary>The bonus-loot helper: deterministic, monotonic in the affix

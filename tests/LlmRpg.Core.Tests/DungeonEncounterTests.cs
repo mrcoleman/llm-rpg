@@ -35,6 +35,7 @@ public static class DungeonEncounterTests
         StairsAndTeleportStepsCountExactlyOnce();
         IntervalZeroNeverCountsOrFires();
         PromotedHelpersResolvePartyAndFlagPlacements();
+        EncounterPoolAdvancesCyclesAndDefaults();
     }
 
     private static void RollIntervalStaysInRangeAndIsDeterministic()
@@ -109,6 +110,9 @@ public static class DungeonEncounterTests
         }
     }
 
+    // Legacy-only: DrawParty is the deprecated v1 fallback; v2 dungeons
+    // consume the persisted encounter pool instead.
+#pragma warning disable CS0618
     private static void DrawPartyMatchesBandAndSizeRange()
     {
         // Levels {3, 15, 30} map to bands {0, 1, 2}; every theme's band
@@ -171,6 +175,7 @@ public static class DungeonEncounterTests
             Checks.Equal(sizeA, sizeB, $"DrawParty draw {i}: same stream seed → same size");
         }
     }
+#pragma warning restore CS0618
 
     private static void BattleSeedIsDeterministicAndDistinctPerStep()
     {
@@ -208,10 +213,12 @@ public static class DungeonEncounterTests
         DungeonFile dungeon = MakeDungeon("crypt", 12, 12, 1);
         Checks.True(Throws<ArgumentNullException>(() => DungeonEncounters.RollInterval(1, null!)),
             "RollInterval rejects a null dungeon");
+#pragma warning disable CS0618 // legacy guard under test
         Checks.True(Throws<ArgumentNullException>(() => DungeonEncounters.DrawParty(null!, dungeon)),
             "DrawParty rejects a null rng");
         Checks.True(Throws<ArgumentNullException>(() => DungeonEncounters.DrawParty(new SeededRng(1), null!)),
             "DrawParty rejects a null dungeon");
+#pragma warning restore CS0618
         Checks.True(Throws<ArgumentNullException>(() => DungeonEncounters.BattleSeed(1, null!, 0)),
             "BattleSeed rejects a null dungeon");
     }
@@ -240,17 +247,21 @@ public static class DungeonEncounterTests
             ClearedCells: [],
             Flags: ["slain_crypt_warden"],
             EncounterInterval: 9,
-            StepsSinceEncounter: 3);
+            StepsSinceEncounter: 3,
+            NextEncounterPoolIndex: 2);
 
         string json = DungeonStateIo.ToJson(original);
         Checks.True(json.Contains("\"encounter_interval\": 9", StringComparison.Ordinal),
             "T1.2 JSON carries encounter_interval");
         Checks.True(json.Contains("\"steps_since_encounter\": 3", StringComparison.Ordinal),
             "T1.2 JSON carries steps_since_encounter");
+        Checks.True(json.Contains("\"next_encounter_pool_index\": 2", StringComparison.Ordinal),
+            "Phase 3 JSON carries next_encounter_pool_index");
 
         DungeonState roundTripped = DungeonStateIo.FromJson(json);
         Checks.Equal(9, roundTripped.EncounterInterval, "T1.2 round-trip: EncounterInterval");
         Checks.Equal(3, roundTripped.StepsSinceEncounter, "T1.2 round-trip: StepsSinceEncounter");
+        Checks.Equal(2, roundTripped.NextEncounterPoolIndex, "Phase 3 round-trip: NextEncounterPoolIndex");
         Checks.Equal(json, DungeonStateIo.ToJson(roundTripped),
             "T1.2 round-trip: re-serialize matches byte-for-byte");
 
@@ -275,6 +286,7 @@ public static class DungeonEncounterTests
         Checks.Equal(14, legacy.StepsTaken, "T1.2 legacy document: existing fields still load");
         Checks.Equal(0, legacy.EncounterInterval, "T1.2 legacy document: missing encounter_interval defaults to 0");
         Checks.Equal(0, legacy.StepsSinceEncounter, "T1.2 legacy document: missing steps_since_encounter defaults to 0");
+        Checks.Equal(0, legacy.NextEncounterPoolIndex, "Phase 3 legacy document: missing next_encounter_pool_index defaults to 0");
         string legacyReserialized = DungeonStateIo.ToJson(legacy);
         Checks.True(legacyReserialized.Contains("\"encounter_interval\": 0", StringComparison.Ordinal),
             "T1.2 legacy re-serialization writes encounter_interval 0");
@@ -296,6 +308,65 @@ public static class DungeonEncounterTests
         DungeonState spawn = DungeonState.Spawn(spawnDungeon);
         Checks.Equal(0, spawn.EncounterInterval, "T1.2 Spawn: EncounterInterval is 0 (un-rolled)");
         Checks.Equal(0, spawn.StepsSinceEncounter, "T1.2 Spawn: StepsSinceEncounter is 0");
+        Checks.Equal(0, spawn.NextEncounterPoolIndex, "Phase 3 Spawn: NextEncounterPoolIndex is 0");
+    }
+
+    /// <summary>
+    /// Phase 3: <see cref="DungeonRunner.NextEncounterRoster"/> returns the
+    /// pool entry at the persisted index; <see
+    /// cref="DungeonRunner.AdvanceEncounterPool"/> increments modulo the
+    /// pool length (wraps without throwing or reshuffling); null/empty
+    /// pools yield null and advance is a no-op.
+    /// </summary>
+    private static void EncounterPoolAdvancesCyclesAndDefaults()
+    {
+        PartyRoster[] pool =
+        [
+            new("enc_0", "crypt_band0_vermin", 3, [new RosterMember("giant_rat", false)]),
+            new("enc_1", "crypt_band0_goblins", 3, [new RosterMember("crypt_goblin", false)]),
+            new("enc_2", "crypt_band0_vermin", 3, [new RosterMember("cave_bat", false)]),
+        ];
+        DungeonFile dungeon = MakeCorridorDungeon("crypt", 3, 12, 4242)
+            with { EncounterPool = pool, FormatVersion = 2 };
+
+        var runner = new DungeonRunner(dungeon, DungeonState.Spawn(dungeon));
+        Checks.Equal("enc_0", runner.NextEncounterRoster()?.InstanceId, "pool: starts at index 0");
+        runner.AdvanceEncounterPool();
+        Checks.Equal(1, runner.State.NextEncounterPoolIndex, "pool: advance increments the index");
+        Checks.Equal("enc_1", runner.NextEncounterRoster()?.InstanceId, "pool: next entry after advance");
+        runner.AdvanceEncounterPool();
+        Checks.Equal("enc_2", runner.NextEncounterRoster()?.InstanceId, "pool: advance again");
+        runner.AdvanceEncounterPool();
+        Checks.Equal(0, runner.State.NextEncounterPoolIndex, "pool: advance wraps modulo pool length");
+        Checks.Equal("enc_0", runner.NextEncounterRoster()?.InstanceId, "pool: cycle repeats as-is");
+        // No exhaustion: many advances never throw and stay in range.
+        for (int i = 0; i < 10; i++)
+        {
+            runner.AdvanceEncounterPool();
+            Checks.Between(runner.State.NextEncounterPoolIndex, 0, pool.Length - 1,
+                $"pool: index stays in range after {i + 1} extra advances");
+        }
+        Checks.Equal("enc_1", runner.NextEncounterRoster()?.InstanceId,
+            "pool: 10 advances from index 0 land on index 1 (10 mod 3)");
+
+        // Persisted index is honored directly (not re-derived).
+        var resumed = new DungeonRunner(dungeon,
+            DungeonState.Spawn(dungeon) with { NextEncounterPoolIndex = 2 });
+        Checks.Equal("enc_2", resumed.NextEncounterRoster()?.InstanceId,
+            "pool: persisted index 2 resolves pool[2]");
+
+        // Null / empty pools: null roster, advance is a no-op.
+        DungeonFile noPool = MakeCorridorDungeon("crypt", 3, 12, 4242);
+        var legacyRunner = new DungeonRunner(noPool, DungeonState.Spawn(noPool));
+        Checks.True(legacyRunner.NextEncounterRoster() is null, "pool: null pool yields no roster");
+        legacyRunner.AdvanceEncounterPool();
+        Checks.Equal(0, legacyRunner.State.NextEncounterPoolIndex, "pool: advance is a no-op on a null pool");
+
+        DungeonFile emptyPool = noPool with { EncounterPool = Array.Empty<PartyRoster>(), FormatVersion = 2 };
+        var emptyRunner = new DungeonRunner(emptyPool, DungeonState.Spawn(emptyPool));
+        Checks.True(emptyRunner.NextEncounterRoster() is null, "pool: empty pool yields no roster");
+        emptyRunner.AdvanceEncounterPool();
+        Checks.Equal(0, emptyRunner.State.NextEncounterPoolIndex, "pool: advance is a no-op on an empty pool");
     }
 
     /// <summary>

@@ -34,7 +34,13 @@ public static class DungeonEncounters
     /// theme/level band (§12.8 / §12.3): one <c>Pick</c> over the band's
     /// parties, then one size roll — draw order is part of the contract.
     /// </summary>
+    /// <remarks>
+    /// Deprecated: legacy fallback only, for dungeons with no encounter
+    /// pool or FormatVersion &lt; 2. v2 dungeons consume the persisted
+    /// encounter pool via <see cref="DungeonRunner.NextEncounterRoster"/>.
+    /// </remarks>
     /// <exception cref="KeyNotFoundException">Unknown <see cref="DungeonFile.ThemeId"/>.</exception>
+    [Obsolete("Legacy fallback only: v2 dungeons consume the persisted encounter pool via DungeonRunner.NextEncounterRoster.")]
     public static (string PartyId, int Size) DrawParty(SeededRng rng, DungeonFile dungeon)
     {
         ArgumentNullException.ThrowIfNull(rng);

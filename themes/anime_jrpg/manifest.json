@@ -8614,6 +8614,11 @@
           "name": "barkeeps_star_charm",
           "purpose": "chest",
           "detail": "a dead-end chest holding Gino's star charm"
+        },
+        {
+          "name": "barkeeps_star_charm_poi",
+          "purpose": "poi",
+          "detail": "a starlit shrine the barkeep's charm was left beside"
         }
       ],
       "reward": {
@@ -8636,6 +8641,11 @@
           "name": "sky_ash_courier",
           "purpose": "monster",
           "detail": "a special trigger tile hosting the sky-courier's party"
+        },
+        {
+          "name": "sky_ash_courier_poi",
+          "purpose": "poi",
+          "detail": "a sky-road relay where the courier's route breaks off"
         }
       ],
       "reward": {
@@ -8658,6 +8668,11 @@
           "name": "inn_whisper_lead",
           "purpose": "teleport",
           "detail": "a floor-to-floor teleport the whisper-monger used"
+        },
+        {
+          "name": "inn_whisper_lead_poi",
+          "purpose": "poi",
+          "detail": "a moonlit listening post where the whisper-monger's trail surfaces"
         }
       ],
       "reward": {

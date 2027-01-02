@@ -42,7 +42,7 @@ public static class M5AcceptanceTests
 
     private const int StarterMonsterFloor = 0;
 
-    private const int StarterMonsterX = 7;
+    private const int StarterMonsterX = 8;
 
     private const int StarterMonsterY = 19;
 
@@ -53,7 +53,7 @@ public static class M5AcceptanceTests
 
     private const string BossFlag = "kindled_goblin_warrens_beacon";
 
-    private const string StarterMonsterCellKey = "0:7,19";
+    private const string StarterMonsterCellKey = "0:8,19";
 
     private const string BossCellKey = "2:7,11";
 
@@ -173,7 +173,7 @@ public static class M5AcceptanceTests
 
         FlagPlacement? monsterPlacement = runner.FindFlagPlacement(
             StarterMonsterFloor, StarterMonsterX, StarterMonsterY, "monster");
-        Checks.NotNull(monsterPlacement, "dive: the monster-purpose placement sits at 0:(7,19)");
+        Checks.NotNull(monsterPlacement, "dive: the monster-purpose placement sits at 0:(8,19)");
         Checks.Equal(StarterFlag, monsterPlacement!.Name,
             "dive: the monster placement is the starter quest's opened_crypt_vault flag");
         Checks.Equal(StarterMonsterParty, monsterPlacement.PartyId ?? string.Empty,
@@ -191,14 +191,14 @@ public static class M5AcceptanceTests
             runner, (StarterMonsterFloor, StarterMonsterX, StarterMonsterY),
             "fight: walk to the starter monster tile");
         int arrivalStep = runner.State.StepsTaken;
-        Checks.Equal(8, arrivalStep, "fight: the hand-crafted tour reaches the monster tile in 8 steps");
+        Checks.Equal(9, arrivalStep, "fight: the hand-crafted tour reaches the monster tile in 9 steps");
         Checks.Equal(StarterMonsterFloor, runner.FloorIndex, "fight: the party stands on floor 0");
         Checks.Equal((StarterMonsterX, StarterMonsterY), runner.Position,
-            "fight: the party stands on the Q tile 0:(7,19)");
-        Checks.Equal(8, runner.State.StepsSinceEncounter,
-            "fight: after 8 steps the counter is 8 (below interval 10 — no random encounter yet)");
+            "fight: the party stands on the Q tile 0:(8,19)");
+        Checks.Equal(9, runner.State.StepsSinceEncounter,
+            "fight: after 9 steps the counter is 9 (below interval 10 — no random encounter yet)");
         Checks.True(!walkEvents.Any(e => e.Kind == TileEventKind.RandomEncounter),
-            "fight: the 8-step walk fires no random encounter (8 < 10)");
+            "fight: the 9-step walk fires no random encounter (9 < 10)");
         Checks.Equal(0, runner.State.Flags.Count,
             "fight: stepping onto the Q tile alone does not fire the flag (battle not won yet)");
         Checks.Equal(0, runner.State.ClearedCells.Count, "fight: the Q cell is not cleared before victory");
@@ -209,14 +209,14 @@ public static class M5AcceptanceTests
             "fight: MonsterMarker detail pins the resolved party id");
 
         long tileBattleSeed = DungeonEncounters.BattleSeed(FixtureSeed, starterDungeon, runner.State.StepsTaken);
-        Checks.Equal(DungeonEncounters.BattleSeed(FixtureSeed, starterDungeon, 8), tileBattleSeed,
-            "fight: the D5 battle seed derives from the trigger step (StepsTaken = 8)");
-        Checks.True(tileBattleSeed != DungeonEncounters.BattleSeed(FixtureSeed, starterDungeon, 9),
+        Checks.Equal(DungeonEncounters.BattleSeed(FixtureSeed, starterDungeon, 9), tileBattleSeed,
+            "fight: the D5 battle seed derives from the trigger step (StepsTaken = 9)");
+        Checks.True(tileBattleSeed != DungeonEncounters.BattleSeed(FixtureSeed, starterDungeon, 10),
             "fight: the D5 battle seed is distinct per trigger step");
         DungeonBattlePlan tilePlan = DungeonBattleFlow.PrepareTileBattle(
             repo, campaignId, runner, tileBattleSeed);
         Checks.Equal(StarterMonsterCellKey, tilePlan.SourceTileKey,
-            "fight: the tile plan carries the current cell key (0:7,19)");
+            "fight: the tile plan carries the current cell key (0:8,19)");
         Checks.Equal(tileBattleSeed, tilePlan.BattleSeed, "fight: the tile plan carries the D5 battle seed");
         PartyFile partyBeforeTile = repo.ReadParty(campaignId);
         List<Combatant> expectedTileParty = [.. partyBeforeTile.Active.Select(Combatant.FromCharacter)];
@@ -225,10 +225,18 @@ public static class M5AcceptanceTests
         Checks.Equal(6, tilePlan.Party.Count, "fight: all 6 active members enter the tile battle");
         Checks.True(tilePlan.Enemies.Count is >= 2 and <= 4,
             "fight: the rolled tile party size lies in [2,4] (§12.3)");
-        IReadOnlyList<Combatant> expectedTileEnemies = MonsterStats.ForParty(
-            starterDungeon.ThemeId, StarterMonsterParty, starterDungeon.Level, tilePlan.Enemies.Count);
+        // Phase 4: the Q tile's feature roster carries pre-rolled
+        // affixes — enemies are ApplyByIds over ForRoster, not raw
+        // ForParty (which would only match when every member is
+        // unmodified).
+        PartyRoster tileRoster = runner.ResolvePartyRoster(StarterMonsterX, StarterMonsterY)!;
+        Checks.Equal(tileRoster.Members.Count, tilePlan.Enemies.Count,
+            "fight: the tile enemy count is the bound roster's member count");
+        IReadOnlyList<Combatant> expectedTileEnemies = MonsterStats.ForRoster(
+            starterDungeon.ThemeId, tileRoster, starterDungeon.Level)
+            .Select((baseEnemy, i) => Affixes.ApplyByIds(baseEnemy, tileRoster.Members[i].AffixIds)).ToArray();
         Checks.True(tilePlan.Enemies.SequenceEqual(expectedTileEnemies),
-            "fight: tile enemies = MonsterStats.ForParty(crypt, crypt_band0_vermin, Lv 3, rolled size)");
+            "fight: tile enemies = ApplyByIds(ForRoster(bound roster, Lv 3), stored AffixIds)");
         Checks.Equal($"{StarterMonsterParty}_0", tilePlan.Enemies[0].Id,
             "fight: enemy ids follow the {partyId}_{i} convention");
         Checks.True(tilePlan.Enemies.All(e => !e.IsPlayer && !e.IsBoss),
@@ -335,22 +343,13 @@ public static class M5AcceptanceTests
             $"tileReward={tileResolved.Rewards!.Xp}/{tileResolved.Rewards.Gold}/{tileResolved.Rewards.Items.Count};" +
             $"gold={tileResolved.Inventory.Gold};flag={StarterFlag};cleared={StarterMonsterCellKey}");
 
-        // From the cleared Q tile 0:(7,19): West to (6,19) is step 9 (silent),
-        // East back to (7,19) is step 10 — the interval fires and the cleared
-        // Q cell stays silent (no MonsterMarker re-trigger).
-        StepResult step9 = runner.Move(Direction.West);
-        List<TileEvent> step9Events = [.. runner.DrainEvents()];
-        Checks.Equal(StepResult.Moved, step9, "random: step 9 (West) moves");
-        Checks.Equal((6, 19), runner.Position, "random: step 9 lands on (6,19)");
-        Checks.Equal(9, runner.State.StepsTaken, "random: step 9 counts as the 9th step");
-        Checks.Equal(9, runner.State.StepsSinceEncounter, "random: the counter is 9 after step 9");
-        Checks.Equal(0, step9Events.Count, "random: step 9 (below interval 10) emits no event");
-
-        StepResult step10 = runner.Move(Direction.East);
+        // From the cleared Q tile 0:(8,19): West to (7,19) is step 10 — the
+        // interval fires there; East back to (8,19) is step 11 and the
+        // cleared Q cell stays silent (no MonsterMarker re-trigger).
+        StepResult step10 = runner.Move(Direction.West);
         List<TileEvent> step10Events = [.. runner.DrainEvents()];
-        Checks.Equal(StepResult.Moved, step10, "random: step 10 (East) moves");
-        Checks.Equal((StarterMonsterX, StarterMonsterY), runner.Position,
-            "random: step 10 returns to the cleared Q tile (7,19)");
+        Checks.Equal(StepResult.Moved, step10, "random: step 10 (West) moves");
+        Checks.Equal((7, 19), runner.Position, "random: step 10 lands on (7,19)");
         Checks.Equal(10, runner.State.StepsTaken, "random: the encounter fires at exactly step 10");
         Checks.Equal(0, runner.State.StepsSinceEncounter,
             "random: the step counter resets to 0 after firing");
@@ -358,13 +357,25 @@ public static class M5AcceptanceTests
             "random: the interval holds for the visit (D4 — no re-roll)");
         Checks.Equal(1, step10Events.Count(e => e.Kind == TileEventKind.RandomEncounter),
             "random: exactly one RandomEncounter event fires on the interval step");
-        Checks.True(!step10Events.Any(e => e.Kind == TileEventKind.MonsterMarker),
-            "random: the cleared Q cell stays silent (no MonsterMarker re-trigger)");
         TileEvent randomEvent = step10Events.Single(e => e.Kind == TileEventKind.RandomEncounter);
         Checks.Equal("random encounter after 10 steps — from around the corner",
             randomEvent.Detail, "random: the RandomEncounter detail pins the interval");
 
-        long randomBattleSeed = DungeonEncounters.BattleSeed(FixtureSeed, starterDungeon, runner.State.StepsTaken);
+        StepResult step11 = runner.Move(Direction.East);
+        List<TileEvent> step11Events = [.. runner.DrainEvents()];
+        Checks.Equal(StepResult.Moved, step11, "random: step 11 (East) moves");
+        Checks.Equal((StarterMonsterX, StarterMonsterY), runner.Position,
+            "random: step 11 returns to the cleared Q tile (8,19)");
+        Checks.Equal(11, runner.State.StepsTaken, "random: step 11 counts as the 11th step");
+        Checks.Equal(1, runner.State.StepsSinceEncounter, "random: the counter is 1 after step 11");
+        Checks.Equal(0, step11Events.Count, "random: step 11 emits no event");
+        Checks.True(!step11Events.Any(e => e.Kind == TileEventKind.MonsterMarker),
+            "random: the cleared Q cell stays silent (no MonsterMarker re-trigger)");
+
+        // The trigger was step 10 (the step 11 re-step to the cleared Q
+        // tile is incidental), so the seed derives from 10, not the
+        // current StepsTaken.
+        long randomBattleSeed = DungeonEncounters.BattleSeed(FixtureSeed, starterDungeon, 10);
         Checks.Equal(DungeonEncounters.BattleSeed(FixtureSeed, starterDungeon, 10), randomBattleSeed,
             "random: the D5 seed derives from the trigger step (10)");
         DungeonBattlePlan randomPlan = DungeonBattleFlow.PrepareRandomBattle(
@@ -376,15 +387,20 @@ public static class M5AcceptanceTests
         PartyFile partyBeforeRandom = repo.ReadParty(campaignId);
         Checks.True(randomPlan.Party.SequenceEqual(partyBeforeRandom.Active.Select(Combatant.FromCharacter)),
             "random: the battle party is the persisted active roster (post-tile state)");
-        (string drawnPartyId, int drawnSize) = DungeonEncounters.DrawParty(
-            new SeededRng(randomBattleSeed), starterDungeon);
-        Checks.Equal(drawnSize, randomPlan.Enemies.Count,
-            "random: the enemy count honors DungeonEncounters.DrawParty");
+        // Phase 3: the starter dungeon is v2 — the random encounter
+        // consumes the encounter pool at NextEncounterPoolIndex (0 here).
+        PartyRoster poolEntry = runner.NextEncounterRoster()!;
+        Checks.Equal(starterDungeon.EncounterPool![runner.State.NextEncounterPoolIndex].InstanceId,
+            poolEntry.InstanceId, "random: the pool entry is at NextEncounterPoolIndex");
+        Checks.Equal(poolEntry.Members.Count, randomPlan.Enemies.Count,
+            "random: the enemy count is the pool roster's member count");
+        // Phase 4: pool rosters carry pre-rolled affixes.
         Checks.True(randomPlan.Enemies.SequenceEqual(
-                MonsterStats.ForParty(starterDungeon.ThemeId, drawnPartyId, starterDungeon.Level, drawnSize)),
-            "random: enemies = MonsterStats.ForParty(drawn party, dungeon level, drawn size)");
-        Checks.True(randomPlan.Enemies.All(e => e.Id.StartsWith(drawnPartyId + "_", StringComparison.Ordinal)),
-            "random: enemy ids carry the drawn party id");
+                MonsterStats.ForRoster(starterDungeon.ThemeId, poolEntry, starterDungeon.Level)
+                    .Select((baseEnemy, i) => Affixes.ApplyByIds(baseEnemy, poolEntry.Members[i].AffixIds))),
+            "random: enemies = ApplyByIds(ForRoster(pool entry, dungeon level), stored AffixIds)");
+        Checks.True(randomPlan.Enemies.All(e => e.Id.StartsWith(poolEntry.TemplateId + "_", StringComparison.Ordinal)),
+            "random: enemy ids carry the pool roster's template id");
 
         BattleSession randomSession = DungeonBattleFlow.StartSession(randomPlan);
         List<BattleLogEntry> randomLog = PlayAllAttack(randomSession);
@@ -428,8 +444,8 @@ public static class M5AcceptanceTests
             "random: the cleared Q cell stays cleared");
 
         // Random victory persistence (T4.2: PersistDungeonState — state save +
-        // D12 flag union merge) then one more resumed step: step 11 leaves the
-        // counter at 1 (next fire at step 20) for the return round-trip.
+        // D12 flag union merge) then two more resumed steps: step 13 leaves
+        // the counter at 3 (next fire at step 20) for the return round-trip.
         runner.Save(repo, campaignId);
         WorldState postRandomWorld = repo.ReadWorld(campaignId);
         foreach (string fired in runner.State.Flags)
@@ -439,13 +455,22 @@ public static class M5AcceptanceTests
         repo.WriteWorld(campaignId, postRandomWorld);
         Checks.Equal(1, repo.ReadWorld(campaignId).Flags.Count,
             "random: the D12 merge keeps world.json at one fired flag");
-        StepResult step11 = runner.Move(Direction.West);
-        List<TileEvent> step11Events = [.. runner.DrainEvents()];
-        Checks.Equal(StepResult.Moved, step11, "random: the resumed walk's step 11 moves");
-        Checks.Equal(11, runner.State.StepsTaken, "random: step 11 advances the total step count");
-        Checks.Equal(1, runner.State.StepsSinceEncounter,
-            "random: the post-encounter counter restarts at 1 (step 11)");
-        Checks.Equal(0, step11Events.Count, "random: step 11 emits no event");
+        StepResult step12 = runner.Move(Direction.West);
+        List<TileEvent> step12Events = [.. runner.DrainEvents()];
+        Checks.Equal(StepResult.Moved, step12, "random: the resumed walk's step 12 moves");
+        Checks.Equal((7, 19), runner.Position, "random: step 12 lands on (7,19)");
+        Checks.Equal(12, runner.State.StepsTaken, "random: step 12 advances the total step count");
+        Checks.Equal(2, runner.State.StepsSinceEncounter,
+            "random: the post-encounter counter is 2 (step 12)");
+        Checks.Equal(0, step12Events.Count, "random: step 12 emits no event");
+        StepResult step13 = runner.Move(Direction.West);
+        List<TileEvent> step13Events = [.. runner.DrainEvents()];
+        Checks.Equal(StepResult.Moved, step13, "random: the resumed walk's step 13 moves");
+        Checks.Equal((6, 19), runner.Position, "random: step 13 lands on (6,19)");
+        Checks.Equal(13, runner.State.StepsTaken, "random: step 13 advances the total step count");
+        Checks.Equal(3, runner.State.StepsSinceEncounter,
+            "random: the post-encounter counter is 3 (step 13)");
+        Checks.Equal(0, step13Events.Count, "random: step 13 emits no event");
 
         transcript.AppendLine(
             $"random: step={runner.State.StepsTaken};fireStep=10;randomOutcome={randomOutcome};" +
@@ -478,9 +503,9 @@ public static class M5AcceptanceTests
         DungeonRunner resumed = DungeonRunner.Load(repo, campaignId, StarterDungeonId);
         Checks.Equal(0, resumed.FloorIndex, "return: re-entry resumes floor 0");
         Checks.Equal((6, 19), resumed.Position, "return: re-entry resumes the position (6,19)");
-        Checks.Equal(11, resumed.State.StepsTaken, "return: re-entry keeps the total step count (11)");
-        Checks.Equal(1, resumed.State.StepsSinceEncounter,
-            "return: re-entry keeps the persisted encounter counter (1)");
+        Checks.Equal(13, resumed.State.StepsTaken, "return: re-entry keeps the total step count (13)");
+        Checks.Equal(3, resumed.State.StepsSinceEncounter,
+            "return: re-entry keeps the persisted encounter counter (3)");
         Checks.Equal(StarterInterval, resumed.State.EncounterInterval,
             "return: re-entry keeps the rolled interval (10 — no re-roll while persisted > 0)");
         Checks.True(resumed.State.Visited.SequenceEqual(runner.State.Visited),
@@ -488,7 +513,7 @@ public static class M5AcceptanceTests
         Checks.True(resumed.State.ClearedCells.SequenceEqual(runner.State.ClearedCells),
             "return: cleared cells are intact across re-entry");
         Checks.True(resumed.State.ClearedCells.Contains(StarterMonsterCellKey),
-            "return: the Q cell 0:7,19 stays cleared");
+            "return: the Q cell 0:8,19 stays cleared");
         Checks.True(resumed.State.Flags.SequenceEqual(runner.State.Flags),
             "return: fired flags are intact across re-entry");
         Checks.True(resumed.State.Flags.Contains(StarterFlag, StringComparer.Ordinal),
@@ -504,16 +529,19 @@ public static class M5AcceptanceTests
         Checks.Equal(1, repo.ReadWorld(campaignId).Flags.Count(f => f == StarterFlag),
             "return: the exit D12 merge is idempotent");
 
+        // Resumed at (6,19): one East step reaches (7,19) — the Q tile
+        // itself is one more East away, so this step only proves the
+        // persisted state keeps stepping cleanly.
         StepResult resumedStep = resumed.Move(Direction.East);
         List<TileEvent> resumedEvents = [.. resumed.DrainEvents()];
         Checks.Equal(StepResult.Moved, resumedStep, "return: the resumed runner moves again");
-        Checks.Equal((StarterMonsterX, StarterMonsterY), resumed.Position,
-            "return: the resumed step re-enters the cleared Q tile");
-        Checks.Equal(12, resumed.State.StepsTaken, "return: the resumed step advances the step count");
-        Checks.Equal(2, resumed.State.StepsSinceEncounter,
-            "return: the persisted counter continues (1 → 2)");
+        Checks.Equal((StarterMonsterX - 1, StarterMonsterY), resumed.Position,
+            "return: the resumed step moves east toward the cleared Q tile");
+        Checks.Equal(14, resumed.State.StepsTaken, "return: the resumed step advances the step count");
+        Checks.Equal(4, resumed.State.StepsSinceEncounter,
+            "return: the persisted counter continues (3 → 4)");
         Checks.Equal(0, resumedEvents.Count,
-            "return: stepping back onto the cleared Q cell is silent (cleared guard)");
+            "return: stepping east emits no event");
 
         transcript.AppendLine(
             $"return: day={savedMeta.Day};time={savedMeta.Time};" +
@@ -578,13 +606,16 @@ public static class M5AcceptanceTests
             repo, campaignId, finalRunner, tpkSeed);
         Checks.True(tpkPlan.SourceTileKey is null,
             "TPK: the high-level random encounter consumes no tile (SourceTileKey null)");
-        (string tpkDrawParty, int tpkDrawSize) = DungeonEncounters.DrawParty(
-            new SeededRng(tpkSeed), finalDungeon);
-        Checks.Equal(tpkDrawSize, tpkPlan.Enemies.Count,
-            "TPK: the enemy count honors DungeonEncounters.DrawParty");
+        // Phase 3: the final dungeon is v2 — the TPK encounter consumes
+        // the encounter pool at NextEncounterPoolIndex (0 here).
+        PartyRoster tpkPoolEntry = finalRunner.NextEncounterRoster()!;
+        Checks.Equal(tpkPoolEntry.Members.Count, tpkPlan.Enemies.Count,
+            "TPK: the enemy count is the pool roster's member count");
+        // Phase 4: pool rosters carry pre-rolled affixes.
         Checks.True(tpkPlan.Enemies.SequenceEqual(
-                MonsterStats.ForParty(finalDungeon.ThemeId, tpkDrawParty, finalDungeon.Level, tpkDrawSize)),
-            "TPK: enemies = MonsterStats.ForParty(drawn party, Lv 45, drawn size)");
+                MonsterStats.ForRoster(finalDungeon.ThemeId, tpkPoolEntry, finalDungeon.Level)
+                    .Select((baseEnemy, i) => Affixes.ApplyByIds(baseEnemy, tpkPoolEntry.Members[i].AffixIds))),
+            "TPK: enemies = ApplyByIds(ForRoster(pool entry, Lv 45), stored AffixIds)");
 
         BattleSession tpkSession = DungeonBattleFlow.StartSession(tpkPlan);
         List<BattleLogEntry> tpkLog = PlayAllAttack(tpkSession);
@@ -742,19 +773,38 @@ public static class M5AcceptanceTests
         DungeonBattlePlan bossPlan = DungeonBattleFlow.PrepareTileBattle(
             repo, campaignId, bossRunner, bossBattleSeed);
         Checks.Equal(BossCellKey, bossPlan.SourceTileKey, "boss: the boss plan's SourceTileKey is 2:7,11");
-        Checks.Equal(1, bossPlan.Enemies.Count, "boss: D6 ForBoss composition is ONE elite combatant");
-        IReadOnlyList<Combatant> expectedBoss = MonsterStats.ForBoss(
-            finalDungeon.ThemeId, finalQuest.BossId!, finalDungeon.Level);
+        // Phase 2: the bound boss feature carries a persisted roster —
+        // boss + minions (not the legacy single ForBoss elite).
+        FeatureEntry bossFeature = finalDungeon.Floors[bossPlacement.Floor].Features
+            .Single(f => f.Kind == "monster_party" && f.X == bossPlacement.X && f.Y == bossPlacement.Y);
+        PartyRoster bossRoster = bossFeature.Roster!;
+        BossDef bossDef = BossCatalog.All.Single(b => b.Id == finalQuest.BossId);
+        Checks.Between(bossRoster.Members.Count - 1, bossDef.MinionCountMin, bossDef.MinionCountMax,
+            "boss: the bound roster's minion count lies within the BossDef band");
+        Checks.Equal(bossRoster.Members.Count, bossPlan.Enemies.Count,
+            "boss: enemies = the bound boss roster (boss + minions)");
+        // Phase 4: the bound boss roster carries pre-rolled affixes.
+        IReadOnlyList<Combatant> expectedBoss = MonsterStats.ForRoster(
+            finalDungeon.ThemeId, bossRoster, finalDungeon.Level)
+            .Select((baseEnemy, i) => Affixes.ApplyByIds(baseEnemy, bossRoster.Members[i].AffixIds)).ToArray();
         Checks.True(bossPlan.Enemies.SequenceEqual(expectedBoss),
-            "boss: enemies = MonsterStats.ForBoss(goblin_warrens, pitmaster_grok, Lv 45)");
+            "boss: enemies = ApplyByIds(ForRoster(goblin_warrens, boss roster, Lv 45), stored AffixIds)");
         Combatant boss = bossPlan.Enemies[0];
-        Checks.True(boss.IsBoss, "boss: the single elite carries IsBoss");
+        Checks.True(boss.IsBoss, "boss: slot 0 carries IsBoss");
         Checks.True(!boss.IsPlayer, "boss: the elite is an enemy combatant");
         Checks.Equal("pitmaster_grok", boss.Id, "boss: the combatant id is the BossCatalog id (prefix stripped)");
         Checks.Equal("Pitmaster Grok", boss.Name, "boss: the combatant name comes from BossCatalog");
+        for (int i = 1; i < bossPlan.Enemies.Count; i++)
+        {
+            Checks.True(!bossPlan.Enemies[i].IsBoss, $"boss: minion {i} is not a boss");
+            Checks.Equal(bossRoster.Members[i].Name, bossPlan.Enemies[i].Name,
+                $"boss: minion {i} name is per roster member");
+            Checks.True(bossDef.MinionSpecies!.Contains(bossPlan.Enemies[i].Name),
+                $"boss: minion {i} species is in MinionSpecies");
+        }
         Checks.True(bossPlan.Party.SequenceEqual(persistedStrong.Active.Select(Combatant.FromCharacter)),
             "boss: the battle party is the persisted strong active roster");
-        Checks.Equal(6, bossPlan.Party.Count, "boss: 6 active members face the single elite");
+        Checks.Equal(6, bossPlan.Party.Count, "boss: 6 active members face the boss + minions");
 
         BattleSession bossSession = DungeonBattleFlow.StartSession(bossPlan);
         Checks.True(bossSession.Outcome is null, "boss: the fresh boss session starts unfinished");
@@ -764,7 +814,7 @@ public static class M5AcceptanceTests
             "boss: the scripted all-Attack playthrough (strong roster) wins the boss battle");
         Checks.True(bossLog.Count > 0, "boss: the boss battle log is non-empty");
         Checks.True(bossSession.FinalState.Skip(bossPlan.Party.Count).All(c => c.Hp <= 0),
-            "boss: the single elite boss falls");
+            "boss: the boss + minions fall");
 
         BattleResult bossResult = new(bossOutcome, bossSession.Round, bossLog, bossSession.FinalState);
         int goldBeforeBoss = repo.ReadInventory(campaignId).Gold;

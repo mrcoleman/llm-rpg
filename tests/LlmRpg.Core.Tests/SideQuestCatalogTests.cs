@@ -142,12 +142,14 @@ public static class SideQuestCatalogTests
     }
 
     /// <summary>
-    /// The flag declarations: each def carries the card's single flag with
-    /// the pinned purpose (barkeep → chest, veteran_patron → monster,
-    /// inn_patron → teleport — §11.2's placement table); every name is
-    /// snake_case (FlagRegistry.IsValidName — D4) and NOT reserved
-    /// (!IsReserved — castle_variant); the three names are pairwise
-    /// DISTINCT (side-vs-side uniqueness — D4); the details are non-empty.
+    /// The flag declarations: each def carries the card's pinned objective
+    /// flag (barkeep → chest, veteran_patron → monster, inn_patron →
+    /// teleport — §11.2's placement table) plus a poi flag (QuestBinder's
+    /// only 'P' source, so every pack-seeded side quest has a discoverable
+    /// point of interest); every name is snake_case
+    /// (FlagRegistry.IsValidName — D4) and NOT reserved (!IsReserved —
+    /// castle_variant); the names are pairwise DISTINCT (side-vs-side
+    /// uniqueness — D4); the details are non-empty.
     /// </summary>
     private static void FlagDeclsAreValidDistinctAndPurposed()
     {
@@ -159,20 +161,24 @@ public static class SideQuestCatalogTests
         {
             SideQuestDef def = SideQuestCatalog.All[i];
             string ctx = $"def {i} ('{def.Title}')";
-            Checks.Equal(1, def.Flags.Count,
-                $"{ctx}: the card pins exactly 1 flag per def");
+            Checks.Equal(2, def.Flags.Count,
+                $"{ctx}: the def pins its objective flag plus one poi flag");
             Checks.Equal(expectedPurposes[i], def.Flags[0].Purpose,
                 $"{ctx}: the purpose matches the card's pin (§11.2)");
+            Checks.Equal(FlagPurpose.Poi, def.Flags[1].Purpose,
+                $"{ctx}: the second flag is the poi flag");
 
-            FlagDecl flag = def.Flags[0];
-            Checks.True(FlagRegistry.IsValidName(flag.Name),
-                $"{ctx}: the flag name '{flag.Name}' is snake_case (D4)");
-            Checks.True(!FlagRegistry.IsReserved(flag.Name),
-                $"{ctx}: the flag name '{flag.Name}' is not reserved (D4)");
-            Checks.True(names.Add(flag.Name),
-                $"{ctx}: the flag name '{flag.Name}' is distinct side-vs-side (D4)");
-            Checks.True(flag.Detail.Length > 0,
-                $"{ctx}: the flag detail is non-empty (§11.2 — purpose detail)");
+            foreach (FlagDecl flag in def.Flags)
+            {
+                Checks.True(FlagRegistry.IsValidName(flag.Name),
+                    $"{ctx}: the flag name '{flag.Name}' is snake_case (D4)");
+                Checks.True(!FlagRegistry.IsReserved(flag.Name),
+                    $"{ctx}: the flag name '{flag.Name}' is not reserved (D4)");
+                Checks.True(names.Add(flag.Name),
+                    $"{ctx}: the flag name '{flag.Name}' is distinct side-vs-side (D4)");
+                Checks.True(flag.Detail.Length > 0,
+                    $"{ctx}: the flag detail is non-empty (§11.2 — purpose detail)");
+            }
         }
     }
 

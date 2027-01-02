@@ -1,3 +1,4 @@
+using LlmRpg.Core.Dungeons;
 using LlmRpg.Core.Models;
 using LlmRpg.Core.Themes;
 
@@ -80,7 +81,34 @@ public static class StubScriptGenerator
             }
 
             string dungeonRef = def.Id;
-            var dungeon = new SideQuestDungeon(dungeonRef, themeId, floors, def.Flags, existingDungeon);
+            // Every side quest carries a poi flag (QuestBinder's only 'P'
+            // source) paired with a PoiDef below, so stepping on it opens
+            // dialogue instead of silently resolving. Pack defs may already
+            // declare one; synthesize one for packs that do not, so stub
+            // campaigns never ship a POI-less side quest.
+            List<FlagDecl> flags = def.Flags.ToList();
+            if (!flags.Any(f => f.Purpose == FlagPurpose.Poi))
+            {
+                string baseName = flags.Count > 0 ? $"{flags[0].Name}_poi" : $"{def.Id}_poi";
+                string poiName = baseName;
+                int suffix = 2;
+                while (flags.Any(f => f.Name == poiName))
+                {
+                    poiName = $"{baseName}_{suffix++}";
+                }
+                flags.Add(new FlagDecl(poiName, FlagPurpose.Poi,
+                    $"A point of interest tied to {def.Title}", null));
+            }
+            var dungeon = new SideQuestDungeon(dungeonRef, themeId, floors, flags, existingDungeon);
+            var pois = flags
+                .Where(f => f.Purpose == FlagPurpose.Poi)
+                .Select(f => new PoiDef(
+                    f.Name,
+                    f.Detail,
+                    [$"The party pauses at {f.Detail.ToLowerInvariant()}. {def.Description}"],
+                    f.Encounter,
+                    null))
+                .ToList();
             string giverLine = pack.NpcById(def.Giver)?.CannedLines?.FirstOrDefault() ?? def.Description;
 
             var sideStates = new List<SideQuestState>
@@ -102,7 +130,7 @@ public static class StubScriptGenerator
                     dungeonRef,
                     null,
                     [
-                        new ScriptTransition("done", def.Flags.Select(f => f.Name).ToList()),
+                        new ScriptTransition("done", flags.Select(f => f.Name).ToList()),
                     ],
                     []),
                 new(
@@ -128,7 +156,7 @@ public static class StubScriptGenerator
                 InitialState: "available",
                 States: sideStates,
                 Dungeons: [dungeon],
-                Pois: []));
+                Pois: pois));
         }
 
         string outline = pack.Story.CampaignTheme + " " +

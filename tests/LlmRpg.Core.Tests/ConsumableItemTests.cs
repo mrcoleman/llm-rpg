@@ -45,6 +45,7 @@ public static class ConsumableItemTests
         FlatHealAndTurnConsumption();
         PercentHealAndMaxHpCap();
         TpRestoreAndMaxTpCap();
+        CappedRestoresLogActualDeltas();
         StatusCuresAreSelective();
         GuardFromItemHalvesIncomingDamage();
         AllyTargetingAndSelfFallback();
@@ -165,15 +166,17 @@ public static class ConsumableItemTests
         Checks.Equal("p2", session.CurrentActor?.Id, "the turn passed to the next party actor (turn consumed)");
         Checks.Equal(1, session.Round, "still round 1 before the slower enemy acts");
 
-        // Cap: a full-HP target never exceeds MaxHp even though the log still
-        // reports the effect-table heal amount.
+        // Cap (issue #6): a full-HP target never exceeds MaxHp and the log
+        // reports the ACTUAL capped delta (+0 HP), not the effect-table
+        // heal amount; the item is still consumed.
         Combatant full = MakeCombatant("p1", "Hero", true, agi: 20, hp: 100, maxHp: 100);
         BattleSession capped = new(new BattleRequest(
             17, [full, ally], [enemy], Items: [new InventoryItem("minor_healing_herb", 1)]));
         capped.Submit(new BattleAction(BattleActionKind.Item, "p1", ItemId: "minor_healing_herb"));
         Checks.Equal(100, capped.FinalState[0].Hp, "healing caps at MaxHp");
-        Checks.True(capped.DrainNewEntries()[0].Detail.EndsWith("+12 HP", StringComparison.Ordinal),
-            "the log reports the effect-table amount even when capped");
+        Checks.True(capped.DrainNewEntries()[0].Detail.EndsWith("+0 HP", StringComparison.Ordinal),
+            "a full-HP heal logs the zero-delta token (+0 HP), not the uncapped amount");
+        Checks.Equal(0, capped.RemainingItems.Count, "a full-HP heal still consumes the herb");
     }
 
     /// <summary>
@@ -204,6 +207,9 @@ public static class ConsumableItemTests
             21, [nearlyFull, ally], [enemy], Items: [new InventoryItem("potion_minor_heal", 1)]));
         capped.Submit(new BattleAction(BattleActionKind.Item, "p1", ItemId: "potion_minor_heal"));
         Checks.Equal(100, capped.FinalState[0].Hp, "the potion heal caps at MaxHp");
+        int cappedDelta = Math.Min(100, 90 + amount) - 90;
+        Checks.True(capped.DrainNewEntries()[0].Detail.EndsWith($"+{cappedDelta} HP", StringComparison.Ordinal),
+            "the capped potion heal logs the actual delta, not the uncapped amount");
     }
 
     /// <summary>
@@ -232,6 +238,62 @@ public static class ConsumableItemTests
             33, [nearlyFullTp, ally], [enemy], Items: [new InventoryItem("warming_salve", 1)]));
         capped.Submit(new BattleAction(BattleActionKind.Item, "p1", ItemId: "warming_salve"));
         Checks.Equal(20, capped.FinalState[0].Tp, "TP restore caps at MaxTp");
+        int tpDelta = Math.Min(20, 19 + effect.RestoreTp) - 19;
+        Checks.True(capped.DrainNewEntries()[0].Detail.EndsWith($"+{tpDelta} TP", StringComparison.Ordinal),
+            "the capped TP restore logs the actual delta, not the uncapped RestoreTp");
+    }
+
+    /// <summary>
+    /// Issue #6 — item restores log the ACTUAL capped delta: HP at
+    /// MaxHp−1 logs "+1 HP" (not the uncapped heal amount) and ends at
+    /// MaxHp; TP at MaxTp−1 logs "+1 TP" (not RestoreTp) and ends at
+    /// MaxTp; full-HP / full-TP uses still log the zero-delta tokens
+    /// ("+0 HP" / "+0 TP") and still consume the item.
+    /// </summary>
+    private static void CappedRestoresLogActualDeltas()
+    {
+        Combatant enemy = MakeCombatant("e1", "Foe", false, agi: 5, hp: 1000, atk: 1, hit: 0);
+        Combatant ally = MakeCombatant("p2", "Ally", true, agi: 12, hp: 100, maxHp: 100);
+
+        ConsumableEffect herb = ConsumableEffects.Find("minor_healing_herb")!;
+        Combatant nearlyFullHp = MakeCombatant("p1", "Hero", true, agi: 20, hp: 99, maxHp: 100);
+        BattleSession hpSession = new(new BattleRequest(
+            35, [nearlyFullHp, ally], [enemy], Items: [new InventoryItem("minor_healing_herb", 1)]));
+        hpSession.Submit(new BattleAction(BattleActionKind.Item, "p1", ItemId: "minor_healing_herb"));
+        Checks.Equal(100, hpSession.FinalState[0].Hp, "item HP at MaxHp-1 ends at MaxHp");
+        int hpDelta = Math.Min(100, 99 + herb.HealAmount(100)) - 99;
+        Checks.True(hpSession.DrainNewEntries()[0].Detail.EndsWith($"+{hpDelta} HP", StringComparison.Ordinal),
+            "item HP at MaxHp-1 logs the actual delta, not the uncapped heal amount");
+        Checks.Equal(0, hpSession.RemainingItems.Count, "the near-cap HP heal still consumes the herb");
+
+        ConsumableEffect salve = ConsumableEffects.Find("warming_salve")!;
+        Combatant nearlyFullTp = MakeCombatant("p1", "Hero", true, agi: 20, hp: 100, maxHp: 100, tp: 19, maxTp: 20);
+        BattleSession tpSession = new(new BattleRequest(
+            37, [nearlyFullTp, ally], [enemy], Items: [new InventoryItem("warming_salve", 1)]));
+        tpSession.Submit(new BattleAction(BattleActionKind.Item, "p1", ItemId: "warming_salve"));
+        Checks.Equal(20, tpSession.FinalState[0].Tp, "item TP at MaxTp-1 ends at MaxTp");
+        int tpDelta = Math.Min(20, 19 + salve.RestoreTp) - 19;
+        Checks.True(tpSession.DrainNewEntries()[0].Detail.EndsWith($"+{tpDelta} TP", StringComparison.Ordinal),
+            "item TP at MaxTp-1 logs the actual delta, not the uncapped RestoreTp");
+        Checks.Equal(0, tpSession.RemainingItems.Count, "the near-cap TP restore still consumes the salve");
+
+        Combatant fullHp = MakeCombatant("p1", "Hero", true, agi: 20, hp: 100, maxHp: 100);
+        BattleSession fullHpSession = new(new BattleRequest(
+            39, [fullHp, ally], [enemy], Items: [new InventoryItem("minor_healing_herb", 1)]));
+        fullHpSession.Submit(new BattleAction(BattleActionKind.Item, "p1", ItemId: "minor_healing_herb"));
+        Checks.Equal(100, fullHpSession.FinalState[0].Hp, "full-HP item heal leaves HP at MaxHp");
+        Checks.True(fullHpSession.DrainNewEntries()[0].Detail.EndsWith("+0 HP", StringComparison.Ordinal),
+            "full-HP item heal logs the zero-delta token (+0 HP)");
+        Checks.Equal(0, fullHpSession.RemainingItems.Count, "full-HP item heal still consumes the herb");
+
+        Combatant fullTp = MakeCombatant("p1", "Hero", true, agi: 20, hp: 100, maxHp: 100, tp: 20, maxTp: 20);
+        BattleSession fullTpSession = new(new BattleRequest(
+            41, [fullTp, ally], [enemy], Items: [new InventoryItem("warming_salve", 1)]));
+        fullTpSession.Submit(new BattleAction(BattleActionKind.Item, "p1", ItemId: "warming_salve"));
+        Checks.Equal(20, fullTpSession.FinalState[0].Tp, "full-TP item restore leaves TP at MaxTp");
+        Checks.True(fullTpSession.DrainNewEntries()[0].Detail.EndsWith("+0 TP", StringComparison.Ordinal),
+            "full-TP item restore logs the zero-delta token (+0 TP)");
+        Checks.Equal(0, fullTpSession.RemainingItems.Count, "full-TP item restore still consumes the salve");
     }
 
     /// <summary>

@@ -476,7 +476,7 @@ public static class QuestDungeonsTests
                 }
                 else
                 {
-                    int bandIndex = Math.Clamp(bound.Level / 10, 0, 2);
+                    int bandIndex = DungeonGenerator.EffectiveBandIndex(bound.Level, p.Floor);
                     var bandPartyIds = new HashSet<string>(
                         ThemeCatalog.ById(bound.ThemeId)
                             .Bands.First(b => b.LevelBandIndex == bandIndex).Parties.Select(party => party.Id));

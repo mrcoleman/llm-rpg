@@ -924,8 +924,10 @@ public static class M7AcceptanceTests
                     != DungeonEncounters.BattleSeed(campaignSeed, dungeon, 2),
                 $"M7 gate: campaign {campaignSeed}: BattleSeed distinct across trigger steps");
 
+#pragma warning disable CS0618 // legacy DrawParty determinism gate on a v1 fixture
             (string PartyIdA, int SizeA) = DungeonEncounters.DrawParty(new SeededRng(999), dungeon);
             (string PartyIdB, int SizeB) = DungeonEncounters.DrawParty(new SeededRng(999), dungeon);
+#pragma warning restore CS0618
             Checks.Equal(PartyIdA, PartyIdB, $"M7 gate: campaign {campaignSeed}: DrawParty equal-seed party id");
             Checks.Equal(SizeA, SizeB, $"M7 gate: campaign {campaignSeed}: DrawParty equal-seed size");
             Checks.Between(SizeA, 1, 8, $"M7 gate: campaign {campaignSeed}: DrawParty size in [1..8]");

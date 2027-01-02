@@ -889,14 +889,27 @@ public sealed class DiveScene : ITownScene
 
     private void OnPoiDialogueClosed(PoiDef poi)
     {
-        if (!string.IsNullOrEmpty(poi.Encounter))
+        // poi.Encounter is authoritative when present; ResolvePoiPartyId
+        // validates it (or, for a null/empty encounter, the cell's
+        // feature/placement fallback) against the dungeon's theme and
+        // returns null for "unknown"/invalid ids — a POI with no usable
+        // party id resolves without a battle instead of pushing a plan
+        // that would throw in MonsterStats from this dialog callback.
+        string? partyId = DungeonBattleFlow.ResolvePoiPartyId(_runner, poi.Encounter);
+        if (partyId is not null)
         {
             long battleSeed = DungeonEncounters.BattleSeed(
                 _campaignSeed, _runner.Dungeon, _runner.State.StepsTaken);
-            DungeonBattlePlan plan = DungeonBattleFlow.PrepareTileBattle(
-                _host.Repository, _campaignId, _runner, battleSeed, applyAffixes: true);
+            DungeonBattlePlan plan = DungeonBattleFlow.PreparePoiBattle(
+                _host.Repository, _campaignId, _runner, battleSeed, partyId);
             PushBattle(plan);
             return;
+        }
+
+        if (!string.IsNullOrEmpty(poi.Encounter))
+        {
+            Console.Error.WriteLine(
+                $"[dive] POI '{poi.Flag}' encounter '{poi.Encounter}' has no usable party id for theme '{_runner.Dungeon.ThemeId}' — resolving without a battle");
         }
 
         _runner.SimulateVictory();
@@ -964,17 +977,18 @@ public sealed class DiveScene : ITownScene
             long battleSeed = DungeonEncounters.BattleSeed(
                 _campaignSeed, _runner.Dungeon, _runner.State.StepsTaken);
             DungeonBattlePlan plan = DungeonBattleFlow.PrepareTileBattle(
-                _host.Repository, _campaignId, _runner, battleSeed, applyAffixes: true);
+                _host.Repository, _campaignId, _runner, battleSeed);
             PushBattle(plan);
             return true;
         }
 
         if (hasRandomEncounter)
         {
-            long drawSeed = DungeonEncounters.BattleSeed(
+            long battleSeed = DungeonEncounters.BattleSeed(
                 _campaignSeed, _runner.Dungeon, _runner.State.StepsTaken);
             DungeonBattlePlan plan = DungeonBattleFlow.PrepareRandomBattle(
-                _host.Repository, _campaignId, _runner, drawSeed, applyAffixes: true);
+                _host.Repository, _campaignId, _runner, battleSeed);
+            _runner.AdvanceEncounterPool();
             PushBattle(plan);
             return true;
         }
